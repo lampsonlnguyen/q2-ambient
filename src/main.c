@@ -20,11 +20,13 @@ static const int banks[BANKS][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHI
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
-#define WALL_COUNT 7
+#define WALL_COUNT 37
+#define WALL_CUSTOM 6
+#define WORLD_FIRST 7
 #define MENU_COUNT 14
 #define SAMPLE_SLOTS 8
-static int wallpaper, wall_mode, wall_cached=-1;
-static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM"};
+static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
+static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","MT FUJI JAPAN","KYOTO JAPAN","HA LONG VIETNAM","HOI AN VIETNAM","SAPA VIETNAM","BALI INDONESIA","HIMALAYAS NEPAL","GOBI MONGOLIA","SANTORINI GREECE","DOLOMITES ITALY","VENICE ITALY","PARIS FRANCE","SWISS ALPS","LOFOTEN NORWAY","ICELAND","SCOTLAND","SAHARA MOROCCO","SERENGETI TANZANIA","GIZA EGYPT","CAPE TOWN","MACHU PICCHU PERU","PATAGONIA","BANFF CANADA","YOSEMITE USA","MONUMENT VALLEY USA","HAWAII USA","MILFORD NEW ZEALAND","ULURU AUSTRALIA","SYDNEY AUSTRALIA","FIJI"};
 #define ART_W 320
 #define ART_H 375
 static unsigned short wall_pixels[ART_W*ART_H];
@@ -32,7 +34,7 @@ static int wall_valid;
 static void save_wall(void){char p[512],t[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());snprintf(t,sizeof t,"%s/wallpaper.tmp",plat_dir());FILE *f=fopen(t,"w");if(!f)return;int ok=fprintf(f,"%d %d\n",wallpaper,wall_mode)>0;if(fclose(f)!=0)ok=0;if(ok)rename(t,p);else unlink(t);}
 static void load_wall(void){char p[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());FILE *f=fopen(p,"r");if(!f)return;int w,m;if(fscanf(f,"%d%d",&w,&m)==2&&w>=0&&w<WALL_COUNT&&m>=0&&m<4){wallpaper=w;wall_mode=m;}fclose(f);}
 static void choose_wall(int w){wallpaper=(w+WALL_COUNT)%WALL_COUNT;wall_cached=-1;save_wall();}
-static int read_wall(void){if(wall_cached==wallpaper)return wall_valid;wall_cached=wallpaper;wall_valid=0;char p[512];if(wallpaper==6)snprintf(p,sizeof p,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,sizeof p,"%s/wallpapers/%d.rgb565",plat_dir(),wallpaper);FILE *f=fopen(p,"rb");if(!f)return 0;wall_valid=fread(wall_pixels,2,ART_W*ART_H,f)==ART_W*ART_H&&fgetc(f)==EOF;fclose(f);return wall_valid;}
+static int read_wall(void){if(wall_cached==wallpaper)return wall_valid;wall_cached=wallpaper;wall_valid=0;char p[512];if(wallpaper==WALL_CUSTOM)snprintf(p,sizeof p,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,sizeof p,"%s/wallpapers/%d.rgb565",plat_dir(),wallpaper);FILE *f=fopen(p,"rb");if(!f)return 0;wall_valid=fread(wall_pixels,2,ART_W*ART_H,f)==ART_W*ART_H&&fgetc(f)==EOF;fclose(f);return wall_valid;}
 static pix wall_color(unsigned v){unsigned r=(v>>11)&31,g=(v>>5)&63,b=v&31;return 0xff000000u|((r*255/31)<<16)|((g*255/63)<<8)|(b*255/31);}
 static int menu, menu_row, preset_slot, sample_available, sample_on;
 static char sample_paths[SAMPLE_SLOTS][512];
@@ -93,7 +95,7 @@ static void landscape(long long ms,int top,int h){
   int crop=ART_W*h/W, offset=(ART_H-crop)/2;
   for(int y=0;y<h;y++) {
    for(int x=0;x<W;x++) {
-    canvas[(top+y)*W+x]=wall_color(wall_pixels[(offset+y*crop/h)*ART_W+x*ART_W/W]);
+    canvas[(top+y)*W+x]=wall_color(wall_pixels[wallpaper>=WORLD_FIRST?(y*H/h)*W+x:(offset+y*crop/h)*ART_W+x*ART_W/W]);
    }
   }
   /* Small audio-reactive highlights, preserving the original image and rotation. */
@@ -170,6 +172,13 @@ static const char *chapters[]={"STILL WATER","LANTERNS","CATHEDRAL","STARS","DEE
 static void draw(long long ms){
  static const pix accent[]={0xffffbd91,0xff9edcd4,0xffbec4ff};
  pix c=accent[scene], white=0xffe8e9f2, muted=0xff9aa6bb;
+ if(wall_picker){
+  landscape(ms,0,H);tint(0,48,0xff101622,185);tint(266,H,0xff101622,185);
+  center(W/2,15,"WORLD WALLPAPERS",2,white);center(W/2,36,wall_names[wallpaper],1,c);
+  char count[24];snprintf(count,sizeof count,"%d OF %d",wallpaper+1,WALL_COUNT);center(W/2,272,count,1,white);
+  center(70,290,"PREV",1,white);center(W/2,290,"SELECT",1,c);center(305,290,"NEXT",1,white);
+  center(W/2,304,"RETURN CANCEL",1,muted);plat_show(canvas);return;
+ }
  if(menu){
  rect(0,0,W,H,0xff101622);center(W/2,18,"AMBIENT MENU",2,white);
  char slot[24],sample_label[24];snprintf(slot,sizeof slot,"PRESET SLOT %d",preset_slot+1);
@@ -265,7 +274,7 @@ static int preset_io(int write){
 static void menu_action(int row){
  message="";
  switch(row){
- case 0:wall_mode=0;choose_wall(wallpaper+1);message=read_wall()?"WALLPAPER CHANGED":"ART MISSING";break;
+ case 0:wall_picker=1;wall_previous=wallpaper;wall_previous_mode=wall_mode;wall_mode=0;break;
  case 1:wall_mode=(wall_mode+1)%4;if(wall_mode==3)choose_wall(scene*2);save_wall();break;
  case 2:preset_slot=(preset_slot+1)%4;break;
  case 3:message=preset_io(1)?"PRESET SAVED":"SAVE FAILED";break;
@@ -318,6 +327,14 @@ int main(int argc,char **argv){
  if(e.kind=='w'||(e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')){hidden=0;last_input=now;}
  if(e.kind!='w'&&((e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')))wheel_reset(&wheel);
  if(was_hidden&&((e.kind=='t'&&e.what=='d')||e.kind=='w'||(e.kind=='k'&&e.what=='d'&&e.a==218))){wheel_reset(&wheel);}
+ else if(wall_picker){
+  int step=0,accept=0,cancel=0;
+  if(e.kind=='w')step=wheel_steps(&wheel,e.a,now);
+  else if(e.kind=='k'&&e.what=='d'){if(e.a==222)step=-1;else if(e.a==223)step=1;else if(e.a==218)accept=1;else if(e.a==170)cancel=1;}
+  else if(e.kind=='t'&&e.what=='d'&&e.b>=266){if(e.a<125)step=-1;else if(e.a>250)step=1;else accept=1;}
+  if(step){wallpaper=wheel_clamp(wallpaper,step,WALL_COUNT-1);wall_cached=-1;}
+  if(accept||cancel){if(cancel){wallpaper=wall_previous;wall_mode=wall_previous_mode;wall_cached=-1;}else save_wall();wall_picker=0;wheel_reset(&wheel);}
+ }
  else if(menu){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);menu_row=wheel_clamp(menu_row,n,MENU_COUNT-1);}
  else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+16*MENU_COUNT){menu_row=(e.b-36)/16;menu_action(menu_row);}
@@ -361,8 +378,8 @@ int main(int argc,char **argv){
  }
  if(now>=next_save){next_save=now+15000;save();}
  if(wall_mode==3&&wallpaper!=scene*2)choose_wall(scene*2);
- if(now>=next_wall){next_wall=now+180000;if(wall_mode==1)choose_wall((wallpaper+1)%6);else if(wall_mode==2)choose_wall((wallpaper+1+rand()%5)%6);}
+ if(now>=next_wall){next_wall=now+180000;if(wall_mode==1||wall_mode==2){int w=(wallpaper+1+(wall_mode==2?rand()%(WALL_COUNT-2):0))%WALL_COUNT;if(w==WALL_CUSTOM)w=(w+1)%WALL_COUNT;if(w==wallpaper)w=(w+1)%WALL_COUNT;if(w==WALL_CUSTOM)w++;choose_wall(w);}}
  if(now>=next){draw(now);next=now+(hidden?200:100);}
  }
- ambient_play(0);plat_audio_stop();if(ambient_record_status()==3)export_record();save();save_wall();plat_close();return 0;
+ ambient_play(0);plat_audio_stop();if(ambient_record_status()==3)export_record();save();if(wall_picker){wallpaper=wall_previous;wall_mode=wall_previous_mode;}save_wall();plat_close();return 0;
 }

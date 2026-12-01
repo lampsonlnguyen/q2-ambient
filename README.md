@@ -103,3 +103,7 @@ This is a free independent alpha release, not a claim of sound-for-sound parity 
 ### Clickwheel sensitivity
 
 Ambient reads `[Q2POD] WHEELSENSITIVITY` from `/mnt/data/config.ini` at launch (10–200%, default 50%). The firmware sends raw wheel travel; Ambient uses the same fixed-point conversion as Q2 Pod, 28 raw units per tick at 50%. Each accepted tick changes a knob by one percentage point or moves one row/pad; short menus stop at their ends. Carry resets on direction reversal, a 140 ms idle gap, page/control changes and wake. Raw card-app input does not expose the wheel lift event, so the idle gap approximates a new gesture. Desktop simulation uses the default sensitivity.
+
+### World wallpaper collection
+
+36 built-in wallpapers (six originals plus 30 original procedural pixel-art destinations), and one custom slot. Open Menu → Wall to browse a full-screen preview using the clickwheel or Previous/Next, Centre to confirm, Return to cancel. Rotate and Random include all built-ins; Match Mood keeps the original three mood wallpapers. New world images are landscape 375×320 RGB565; legacy and custom art remain 320×375. All files occupy 240,000 bytes, and only one is loaded into RAM at a time. `python3 tools/world_wallpapers.py /tmp/wallpapers /tmp/previews` generates originals and a contact sheet. Illustrations are stylized, not geographic reconstructions.

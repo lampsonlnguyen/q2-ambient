@@ -11,6 +11,8 @@
 21000 t d 260 30
 21100 shot menu
 21200 t d 180 44
+21220 k d 223
+21240 k d 218
 21300 shot wallpaper
 21400 t d 180 251
 21500 shot back

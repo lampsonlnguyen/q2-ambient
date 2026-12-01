@@ -48,7 +48,12 @@ static pix blend(pix a,pix b,int t){
 static void landscape(long long ms,int top,int h){
  if(read_wall()){ /* Cover-fit legacy portrait artwork without stretching. */
   int crop=ART_W*h/W, offset=(ART_H-crop)/2;
-  for(int y=0;y<h;y++)for(int x=0;x<W;x++)canvas[(top+y)*W+x]=wall_color(wall_pixels[(offset+y*crop/h)*ART_W+x*ART_W/W]);return;
+  for(int y=0;y<h;y++) {
+   for(int x=0;x<W;x++) {
+    canvas[(top+y)*W+x]=wall_color(wall_pixels[(offset+y*crop/h)*ART_W+x*ART_W/W]);
+   }
+  }
+  return;
  }
  static const pix zenith[]={0xff292343,0xff122c46,0xff0f1634};
  static const pix horizon[]={0xffab6575,0xff467b88,0xff49456f};

@@ -209,6 +209,15 @@ The next three milestones are the agreed implementation priorities, in order. Al
 
 ### V6 — Community sharing and external control
 
+**V6 native Quick Settings compatibility (required)**
+
+Mixtape uses the firmware-rendered card-app UI; Ambient uses `game=1`, `audio=1` and a directly mapped framebuffer. In Q2 Pod's `patch/navigation.c`, `ringnav_input` calls `addon_game_input` before stock touch dispatch, and `ringnav_wm_paint` skips firmware painting while `addon_game_front()` is true. Consequently, an Ambient-only swipe handler cannot open the native panel on the current firmware. The existing `gameview=1` / `.view` handoff in `patch/addon.c` supports Now Playing, not Quick Settings, and refuses the request while the game owns audio. Do not enable it as a workaround or release ALSA merely to show settings.
+
+Proposed coordinated firmware/app change: add an opt-in fullscreen Quick Settings capability and a negotiated screen/input handoff. Firmware claims a top-edge downward gesture in logical 375x320 coordinates before forwarding it to the app, cancels any pending app touch, asks the app to stop framebuffer writes, and waits for acknowledgement before allowing its native panel to paint. Audio ownership remains with Ambient. On dismissal, firmware returns display and input ownership; Ambient repaints its complete canvas and resets transient touch/wheel state. Include timeout, process-exit cleanup, and old-firmware fallback. Do not assume brightness, volume or Bluetooth route changes are equivalent: validate route changes separately and negotiate output changes safely where supported. Native menu/card screens should retain their existing behavior.
+
+Acceptance: open from control and wallpaper views; no accidental knob/menu activation; dismiss without exiting or losing the session; no framebuffer contention or audio dropout for brightness-only changes; verify native lock, Wi-Fi, volume and Bluetooth behavior, including route changes, on hardware. The protocol is a proposal, not an implemented firmware API. No firmware or Ambient runtime change is claimed yet.
+
+
 | Milestone | Feature | Priority |
 |---|---|---|
 | V6.1 | Shareable sound presets | High |

@@ -8,33 +8,62 @@
 #include <unistd.h>
 static unsigned u16(const unsigned char *p){return (unsigned)p[0]|(unsigned)p[1]<<8;}
 static uint32_t u32(const unsigned char *p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
-static int sample(const unsigned char *p){unsigned n=u16(p);return n>=32768u?(int)n-65536:(int)n;}
 static void put16(unsigned char *p,unsigned v){p[0]=v;p[1]=v>>8;}
 static void put32(unsigned char *p,uint32_t v){for(int i=0;i<4;i++)p[i]=v>>(8*i);}
+static int read_frame(FILE *f,unsigned channels,unsigned bits,short *out){
+ unsigned char b[4];unsigned bytes=bits/8,n=channels*bytes;
+ if(fread(b,1,n,f)!=n)return 0;
+ int a=bits==8?((int)b[0]-128)*256:(int)(int16_t)u16(b);
+ if(channels==1){*out=(short)a;return 1;}
+ int c=bits==8?((int)b[1]-128)*256:(int)(int16_t)u16(b+2);
+ *out=(short)((a+c)/2);return 1;
+}
 unsigned wav_load_mono(const char *path,short *dest,unsigned cap){
+ if(!path||!dest||!cap)return 0;
  FILE *f=fopen(path,"rb");if(!f)return 0;
- unsigned char b[16];unsigned channels=0,frames=0;int fmt=0;
+ unsigned char b[16];unsigned channels=0,rate=0,bits=0,align=0;
+ uint32_t remain=0,data_len=0;long data_pos=-1;int format=0,ok=0;
  if(fread(b,1,12,f)!=12||memcmp(b,"RIFF",4)||memcmp(b+8,"WAVE",4))goto done;
- uint32_t remain=u32(b+4);if(remain<4)goto done;remain-=4;
- while(remain>=8&&fread(b,1,8,f)==8){
-  uint32_t len=u32(b+4);remain-=8;
-  if(len>remain||((len&1u)&&len==remain)||len>INT_MAX)break;
+ remain=u32(b+4);if(remain<4)goto done;remain-=4;
+ while(remain>=8){
+  if(fread(b,1,8,f)!=8)goto done;
+  remain-=8;uint32_t len=u32(b+4);
+  if(len>remain||len>INT_MAX)goto done;
   if(!memcmp(b,"fmt ",4)){
-   if(len<16||fread(b,1,16,f)!=16)break;
-   channels=u16(b+2);
-   fmt=u16(b)==1&&(channels==1||channels==2)&&u32(b+4)==FS&&u16(b+14)==16&&u16(b+12)==channels*2;
-   if(fseek(f,(long)(len-16+(len&1u)),SEEK_CUR))break;
-  }else if(!memcmp(b,"data",4)&&fmt){
-   unsigned n=len/(channels*2);if(n>cap)n=cap;
-   for(unsigned i=0;i<n;i++){
-    if(fread(b,1,channels*2,f)!=channels*2){frames=0;goto done;}
-    int v=sample(b);if(channels==2)v=(v+sample(b+2))/2;dest[frames++]=(short)v;
-   }
-   break;
-  }else if(fseek(f,(long)(len+(len&1u)),SEEK_CUR))break;
+   if(len<16||fread(b,1,16,f)!=16)goto done;
+   format=u16(b);channels=u16(b+2);rate=u32(b+4);align=u16(b+12);bits=u16(b+14);
+   if(fseek(f,(long)(len-16+(len&1u)),SEEK_CUR))goto done;
+  }else if(!memcmp(b,"data",4)){
+   data_pos=ftell(f);data_len=len;
+   if(fseek(f,(long)(len+(len&1u)),SEEK_CUR))goto done;
+  }else if(fseek(f,(long)(len+(len&1u)),SEEK_CUR))goto done;
   remain-=len+(len&1u);
+  if(data_pos>=0&&format)break;
  }
- done:fclose(f);return frames;
+ if(data_pos<0||format!=1||(channels!=1&&channels!=2)||
+    (bits!=8&&bits!=16)||rate<8000||rate>192000||
+    align!=channels*(bits/8)||!align)goto done;
+ uint64_t src_frames=data_len/align;
+ if(!src_frames||fseek(f,data_pos,SEEK_SET))goto done;
+ uint64_t out_frames=(src_frames*FS+rate-1u)/rate;
+ if(out_frames>cap)out_frames=cap;
+ short current=0,next=0;
+ if(!read_frame(f,channels,bits,&current))goto done;
+ if(src_frames>1){if(!read_frame(f,channels,bits,&next))goto done;}else next=current;
+ uint64_t current_index=0;
+ for(uint64_t j=0;j<out_frames;j++){
+  uint64_t num=j*(uint64_t)rate,index=num/FS,rem=num%FS;
+  if(index>=src_frames)break;
+  while(current_index<index){
+   current=next;current_index++;
+   if(current_index+1<src_frames){if(!read_frame(f,channels,bits,&next))goto done;}
+   else next=current;
+  }
+  float frac=(float)rem/(float)FS;
+  dest[j]=(short)(current+(next-current)*frac);
+  ok=(int)(j+1);
+ }
+ done:fclose(f);return (unsigned)ok;
 }
 int wav_save_stereo(const char *path,const short *data,unsigned frames){
  if(!data||!frames||frames>(UINT32_MAX-36u)/4u)return 0;
@@ -42,14 +71,14 @@ int wav_save_stereo(const char *path,const short *data,unsigned frames){
  put32(h+16,16);put16(h+20,1);put16(h+22,2);put32(h+24,FS);put32(h+28,FS*4);put16(h+32,4);put16(h+34,16);
  memcpy(h+36,"data",4);put32(h+40,frames*4);
  FILE *f=fopen(path,"wb");if(!f)return 0;
- int ok=fwrite(h,1,sizeof h,f)==sizeof h;unsigned char b[4096];
- for(unsigned i=0;ok&&i<frames;){
+ int good=fwrite(h,1,sizeof h,f)==sizeof h;unsigned char b[4096];
+ for(unsigned i=0;good&&i<frames;){
   unsigned n=frames-i;if(n>1024)n=1024;
   for(unsigned j=0;j<n*2;j++)put16(b+2*j,(unsigned short)data[i*2+j]);
-  ok=fwrite(b,4,n,f)==n;i+=n;
+  good=fwrite(b,4,n,f)==n;i+=n;
  }
- if(fflush(f)!=0)ok=0;
- if(fclose(f)!=0)ok=0;
- if(!ok)unlink(path);
- return ok;
+ if(fflush(f)!=0)good=0;
+ if(fclose(f)!=0)good=0;
+ if(!good)unlink(path);
+ return good;
 }

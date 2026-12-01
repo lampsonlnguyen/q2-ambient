@@ -48,6 +48,7 @@ static void scan_samples(void){
   struct stat st;if(stat(path,&st)||!S_ISREG(st.st_mode))continue;
   memcpy(sample_paths[sample_count],path,dl+nl+2);sample_count++;
  }closedir(d);}
+ for(int i=1;i<sample_count;i++)for(int j=i;j>0&&strcasecmp(sample_paths[j-1],sample_paths[j])>0;j--){char tmp[512];memcpy(tmp,sample_paths[j-1],sizeof tmp);memcpy(sample_paths[j-1],sample_paths[j],sizeof tmp);memcpy(sample_paths[j],tmp,sizeof tmp);}
  if(!sample_count){snprintf(path,sizeof path,"%s/sample.wav",plat_dir());if(access(path,R_OK)==0){snprintf(sample_paths[0],sizeof sample_paths[0],"%s",path);sample_count=1;}}
 }
 static int load_sample(int restart){
@@ -63,7 +64,7 @@ static int load_sample(int restart){
 static void next_sample(void){
  if(!sample_count){message="ADD WAV TO SAMPLES";return;}
  sample_index=(sample_index+1)%sample_count;
- message=load_sample(1)?"SAMPLE LOADED":"SAMPLE LOAD FAILED";
+ if(load_sample(1)){static char result[48];int root=ambient_sample_root();const char *keys[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};if(root>=0)snprintf(result,sizeof result,"TUNED FROM %s",keys[root%12]);else snprintf(result,sizeof result,"SAMPLE LOADED UNTUNED");message=result;}else message="SAMPLE LOAD FAILED";
 }
 static void menu_action(int row);
 static const int sleep_minutes[]={0,15,30,60,120};
@@ -74,7 +75,10 @@ static const unsigned char glyph[36][7]={
 {14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},{17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},{30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},{17,17,17,21,21,21,10},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31},
 {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,1,14}};
 static void rect(int x,int y,int w,int h,pix c){for(int j=y;j<y+h;j++)if(j>=0&&j<H)for(int i=x;i<x+w;i++)if(i>=0&&i<W)canvas[j*W+i]=c;}
-static void text(int x,int y,const char *s,int z,pix c){for(;*s;s++,x+=6*z){int n=*s>='A'&&*s<='Z'?*s-'A':*s>='0'&&*s<='9'?26+*s-'0':-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}
+static void text(int x,int y,const char *s,int z,pix c){for(;*s;s++,x+=6*z){unsigned char ch=(unsigned char)*s;if(ch>='a'&&ch<='z')ch-=32;
+ if(ch=='#'){rect(x+z,y+z,z,5*z,c);rect(x+3*z,y+z,z,5*z,c);rect(x,y+2*z,5*z,z,c);rect(x,y+4*z,5*z,z,c);continue;}
+ if(ch=='-'){rect(x,y+3*z,5*z,z,c);continue;}if(ch=='/'){for(int j=0;j<5;j++)rect(x+(4-j)*z,y+(j+1)*z,z,z,c);continue;}
+ int n=ch>='A'&&ch<='Z'?ch-'A':ch>='0'&&ch<='9'?26+ch-'0':-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}
 static void center(int x,int y,const char*s,int z,pix c){text(x-(int)strlen(s)*3*z,y,s,z,c);}
 static void apply(void){for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);}
 static pix blend(pix a,pix b,int t){
@@ -171,7 +175,7 @@ static void draw(long long ms){
  if(sample_count)snprintf(sample_label,sizeof sample_label,"SAMPLE %d/%d",sample_index+1,sample_count);else snprintf(sample_label,sizeof sample_label,"NO WAV FILES");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF","BACK"};
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF","BACK"};
  for(int i=0;i<MENU_COUNT;i++){int y=36+i*17;rect(38,y,W-76,15,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
  center(W/2,263,message,1,muted);
  center(W/2,292,"WHEEL  CENTRE  RETURN",1,muted);
@@ -265,8 +269,8 @@ static void menu_action(int row){
  case 2:preset_slot=(preset_slot+1)%4;break;
  case 3:message=preset_io(1)?"PRESET SAVED":"SAVE FAILED";break;
  case 4:message=preset_io(0)?"PRESET LOADED":"NO VALID PRESET";break;
- case 5:if(sample_available){sample_on=!sample_on;ambient_source(sample_on);}else message="ADD WAV TO SAMPLES";break;
- case 6:next_sample();break;
+ case 5:if(values[TIMBRE]*13/101){values[TIMBRE]=0;sample_on=sample_available;}else if(sample_available)sample_on=!sample_on;else message="ADD WAV TO SAMPLES";ambient_source(sample_on);break;
+ case 6:values[TIMBRE]=0;next_sample();break;
  case 7:if(!playing||!audio_ok)message="START PLAYBACK";else message=ambient_record_start()?"SAVING LAST AUDIO":"RECORD BUSY";break;
  case 8:cycle_sleep(plat_ms());break;
  case 9:auto_dj=!auto_dj;break;

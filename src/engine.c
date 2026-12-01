@@ -64,14 +64,18 @@ static const int notes[3][4][4]={
 static uint32_t rnd(void){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return rng;}
 static float osc(uint32_t p){return wave_table[0][p>>21];}
 static float voice(uint32_t p){unsigned i=p>>21;int a=(int)wave_select;if(a<0)a=0;if(a>3)a=3;int b=a<3?a+1:a;float f=wave_select-a;return wave_table[a][i]*(1.f-f)+wave_table[b][i]*f;}
-static int musical_note(int n){
+/* Diatonic chord tones: the progression supplies a root, then stack scale thirds.
+ * Pentatonic scales use their own five-note degree cycle. */
+static int chord_note(unsigned s,unsigned c,int voice,int extra_octaves){
  static const unsigned char sc[7][7]={{0,2,4,5,7,9,11},{0,2,3,5,7,8,10},{0,2,4,7,9,0,0},{0,3,5,7,10,0,0},{0,2,3,5,7,9,10},{0,2,4,5,7,9,10},{0,2,4,6,7,9,11}};
  int key=atomic_load(&params[KEY])*12/101,scale=atomic_load(&params[SCALE])*7/101,oct=atomic_load(&params[OCTAVE])*3/101-1;
- int len=(scale==2||scale==3)?5:7,pc=n%12,best=0,dist=99;
- for(int i=0;i<len;i++){int d=pc-sc[scale][i];if(d<0)d=-d;if(d<dist){dist=d;best=sc[scale][i];}}
- return (n/12)*12+key+best+12*oct;
+ int root=notes[s][c][0],len=(scale==2||scale==3)?5:7,pc=root%12,best=0,dist=99;
+ for(int i=0;i<len;i++){int d=pc-sc[scale][i];if(d<0)d=-d;if(d<dist){dist=d;best=i;}}
+ int degree=best+2*voice;
+ int n=(root/12+oct+extra_octaves+degree/len)*12+key+sc[scale][degree%len];
+ return n<0?0:n>127?127:n;
 }
-static uint32_t step(int n){n=musical_note(n);return pitch_table[n<0?0:n>127?127:n];}
+static uint32_t chord_step(unsigned s,unsigned c,int voice,int extra_octaves){return pitch_table[chord_note(s,c,voice,extra_octaves)];}
 /* All twelve sounds are synthesized from original oscillator/noise recipes at startup. */
 static void build_instruments(void){
  uint32_t seed=0x12345678u;float filtered=0;
@@ -154,7 +158,7 @@ void ambient_init(unsigned seed){
  int defaults[PARAMS]=AMBIENT_DEFAULTS;
  for(int i=0;i<PARAMS;i++){atomic_store(&params[i],defaults[i]);smooth[i]=defaults[i]/100.f;}
  wave_select=smooth[WAVEFORM]*3.f;
- for(int i=0;i<4;i++)inc[i]=step(notes[0][0][i]);
+ for(int i=0;i<4;i++)inc[i]=chord_step(0,0,i,0);
  chord_length=(unsigned)(FS*(4.f+20.f*(1.f-smooth[TEMPO])));
  
  atomic_store(&scene,0);atomic_store(&playing,1);atomic_store(&freeze,0);atomic_store(&pending,0);
@@ -186,16 +190,16 @@ void ambient_note_off(int note){atomic_fetch_and(&held_notes,~(1u<<clamp(note,0,
 void ambient_notes_off(void){atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);}
 static void grain(int n){
  for(int i=0;i<GRAINS;i++)if(grains[i].age>=grains[i].len){
-  grains[i].phase=rnd();grains[i].step=step(notes[current_scene][chord][n]+12+(rnd()%3==0?12:0));
+  grains[i].phase=rnd();grains[i].step=chord_step(current_scene,chord,n,1+(rnd()%3==0?1:0));
   grains[i].age=0;grains[i].len=(unsigned)(FS*(.04f+1.46f*smooth[SIZE]));
   grains[i].shape=smooth[WINDOW];grains[i].reverse=(rnd()%100u)<(unsigned)(smooth[REVERSE]*100.f);
   float pitch=powf(2.f,2.f*smooth[PITCH]-1.f);
-  grains[i].step=(uint32_t)(grains[i].step*pitch);
+  double scaled_step=(double)grains[i].step*pitch;grains[i].step=scaled_step>2147483647.0?2147483647u:(uint32_t)scaled_step;
   grains[i].pan=.5f+((rnd()%1000)/1000.f-.5f)*smooth[SPREAD];grains[i].amp=.10f;
   grains[i].sampled=hist_count>=FS*4u && rnd()%4!=0;
   int timbre=atomic_load(&params[TIMBRE])*13/101;
   if(timbre>0)grains[i].sampled=timbre+2;
-  if(external_len>=2&&atomic_load(&source_enabled))grains[i].sampled=2;
+  else if(external_len>=2&&atomic_load(&source_enabled))grains[i].sampled=2;
   if(grains[i].sampled){
    float loc=smooth[POSITION]+((int)(rnd()%2001)-1000)/2000.f*smooth[SPRAY]+osc(roam_phase)*.5f*smooth[ROAM];
    if(loc<0)loc=0;
@@ -208,7 +212,7 @@ static void grain(int n){
    }else{
     unsigned len=grains[i].sampled==2?external_len:BUILTIN_LEN;
     int root=grains[i].sampled==2?external_root:grains[i].sampled<=12?60:-1;
-    if(root>=0){float ratio=powf(2.f,(musical_note(notes[current_scene][chord][n])-root)/12.f)*pitch;
+    if(root>=0){float ratio=powf(2.f,(chord_note(current_scene,chord,n,0)-root)/12.f)*pitch;
      if(ratio<.125f)ratio=.125f;
      if(ratio>4.f)ratio=4.f;
      grains[i].rate=(unsigned)(ratio*65536.f);}
@@ -220,14 +224,14 @@ static void grain(int n){
  }
 }
 static void change_chord(unsigned next_scene,unsigned next_chord){
- for(int i=0;i<4;i++){old_phase[i]=phase[i];old_inc[i]=inc[i];inc[i]=step(notes[next_scene][next_chord][i]);}
+ for(int i=0;i<4;i++){old_phase[i]=phase[i];old_inc[i]=inc[i];inc[i]=chord_step(next_scene,next_chord,i,0);}
  current_scene=next_scene;chord=next_chord;tick=0;
  chord_length=(unsigned)(FS*(4.f+20.f*(1.f-smooth[TEMPO])))*(85u+rnd()%31u)/100u;
  transition=0;
 }
 static void bell(int n){
  for(int i=0;i<6;i++)if(bells[i].age>=bells[i].len){
- bells[i].phase=0; bells[i].step=step(notes[current_scene][chord][n]+12+((rnd()%100)<(unsigned)(smooth[SPREAD]*60)?12:0));
+ bells[i].phase=0; bells[i].step=chord_step(current_scene,chord,n,1+((rnd()%100)<(unsigned)(smooth[SPREAD]*60)?1:0));
  bells[i].age=0;bells[i].len=FS*(3u+rnd()%5u);
  bells[i].env=.045f+(rnd()%30)*.001f;bells[i].pan=.5f+((rnd()%1000)/1000.f-.5f)*smooth[SPREAD];break;
  }
@@ -243,7 +247,7 @@ void ambient_render(short *out,int frames){
  if((key!=tune_key||scale!=tune_scale||octave!=tune_octave)&&transition>=TRANSITION){tune_key=key;tune_scale=scale;tune_octave=octave;change_chord(current_scene,chord);}
  unsigned held=atomic_load(&held_notes),pressed=atomic_exchange(&pressed_notes,0),style=(unsigned)atomic_load(&params[STYLE])*6u/101u;
  for(int i=0;i<4;i++)if(on&&(pressed&(1u<<i))){if(style!=2)bell(i);if(style==0||style==5)grain(i);perf_wait=0;}
- uint32_t perf_pitch[4];for(int i=0;i<4;i++)perf_pitch[i]=step(notes[current_scene][chord][i]+12);
+ uint32_t perf_pitch[4];for(int i=0;i<4;i++)perf_pitch[i]=chord_step(current_scene,chord,i,1);
  /* RT60 mapping, recalculated once per callback rather than per sample. */
  float rt=1.5f+58.5f*smooth[DECAY]*smooth[DECAY];
  float decay=powf(.001f,18285.f/(FS*rt));

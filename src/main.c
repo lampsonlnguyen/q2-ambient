@@ -18,9 +18,9 @@ enum { BANKS=9 };
 static const int banks[BANKS][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHIMMER,TONE},{RATE,SPREAD,LAYERS,DRIFT},{WOW,FLUTTER,HISS,DRIVE},{PAD_GAIN,GRAIN_GAIN,BELL_GAIN,VOLUME},{KEY,SCALE,WAVEFORM,TEMPO},{PITCH,REVERSE,ROAM,WINDOW},{WIND,ENSEMBLE,LOWCUT,DIFFUSE},{TIMBRE,OCTAVE,STYLE,DJ_DEPTH}};
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
-static int touch_note=-1,key_note=-1,dj_chapter;
+static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 #define WALL_COUNT 7
-#define MENU_COUNT 13
+#define MENU_COUNT 14
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1;
 static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM"};
@@ -80,7 +80,7 @@ static void text(int x,int y,const char *s,int z,pix c){for(;*s;s++,x+=6*z){unsi
  if(ch=='-'){rect(x,y+3*z,5*z,z,c);continue;}if(ch=='/'){for(int j=0;j<5;j++)rect(x+(4-j)*z,y+(j+1)*z,z,z,c);continue;}
  int n=ch>='A'&&ch<='Z'?ch-'A':ch>='0'&&ch<='9'?26+ch-'0':-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}
 static void center(int x,int y,const char*s,int z,pix c){text(x-(int)strlen(s)*3*z,y,s,z,c);}
-static void apply(void){for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);}
+static void apply(void){for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);ambient_recycle_enable(dj_recycle&&auto_dj);}
 static pix blend(pix a,pix b,int t){
  unsigned rr=(((a>>16)&255)*(256-t)+((b>>16)&255)*t)>>8;
  unsigned gg=(((a>>8)&255)*(256-t)+((b>>8)&255)*t)>>8;
@@ -175,8 +175,8 @@ static void draw(long long ms){
  if(sample_count)snprintf(sample_label,sizeof sample_label,"SAMPLE %d/%d",sample_index+1,sample_count);else snprintf(sample_label,sizeof sample_label,"NO WAV FILES");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF","BACK"};
- for(int i=0;i<MENU_COUNT;i++){int y=36+i*17;rect(38,y,W-76,15,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF","BACK"};
+ for(int i=0;i<MENU_COUNT;i++){int y=36+i*16;rect(38,y,W-76,14,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
  center(W/2,263,message,1,muted);
  center(W/2,292,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
@@ -231,18 +231,18 @@ static void draw(long long ms){
  plat_show(canvas);
 }
 static int write_extra(FILE *fp){
- if(fprintf(fp,"V5 %d %d",page,auto_dj)<0)return 0;
+ if(fprintf(fp,"V6 %d %d %d",page,auto_dj,dj_recycle)<0)return 0;
  for(int i=4;i<PARAMS;i++)if(fprintf(fp," %d",values[i])<0)return 0;
  return fputc('\n',fp)!=EOF;
 }
 static void read_extra(FILE *fp){
- int p,v[PARAMS-4],dj=1;char mark[8];
- if(fscanf(fp,"%7s%d",mark,&p)!=2||(strcmp(mark,"V2")&&strcmp(mark,"V3")&&strcmp(mark,"V4")&&strcmp(mark,"V5"))||p<0||p>=BANKS)return;
+ int p,v[PARAMS-4],dj=1,recycle=0;char mark[8];
+ if(fscanf(fp,"%7s%d",mark,&p)!=2||(strcmp(mark,"V2")&&strcmp(mark,"V3")&&strcmp(mark,"V4")&&strcmp(mark,"V5")&&strcmp(mark,"V6"))||p<0||p>=BANKS)return;
  int count=PARAMS-4;
  if(!strcmp(mark,"V2"))count=17;
- else {if(fscanf(fp,"%d",&dj)!=1)return;if(!strcmp(mark,"V3"))count=21;else if(!strcmp(mark,"V4"))count=29;}
+ else {if(fscanf(fp,"%d",&dj)!=1)return;if(!strcmp(mark,"V3"))count=21;else if(!strcmp(mark,"V4"))count=29;else if(!strcmp(mark,"V6")&&fscanf(fp,"%d",&recycle)!=1)return;}
  for(int i=0;i<count;i++)if(fscanf(fp,"%d",&v[i])!=1||v[i]<0||v[i]>100)return;
- memcpy(values+4,v,(size_t)count*sizeof v[0]);page=p;auto_dj=!!dj;
+ memcpy(values+4,v,(size_t)count*sizeof v[0]);page=p;auto_dj=!!dj;dj_recycle=!!recycle;
 }
 static int preset_io(int write){
  char path[512],tmp[512];snprintf(path,sizeof path,"%s/preset%d.txt",plat_dir(),preset_slot+1);
@@ -276,10 +276,12 @@ static void menu_action(int row){
  case 9:auto_dj=!auto_dj;break;
  case 10:live_mode=!live_mode;if(live_mode)tape_view=0;ambient_notes_off();touch_note=key_note=-1;break;
  case 11:tape_view=!tape_view;if(tape_view)live_mode=0;ambient_notes_off();touch_note=key_note=-1;break;
- case 12:menu=0;break;
+ case 12:dj_recycle=!dj_recycle;break;
+ case 13:menu=0;break;
  }
 }
 static void export_record(void){
+ if(dj_capture_pending){dj_capture_pending=0;message=ambient_recycle_recording()?"DJ CAPTURED TEXTURE":"DJ CAPTURE SKIPPED";ambient_record_done();return;}
  const short *pcm=ambient_record_data();if(!pcm)return;
  char path[512],tmp[512],dir[512];snprintf(dir,sizeof dir,"%s/recordings",plat_dir());mkdir(dir,0755);
  int ok=0;for(int i=1;i<=999;i++){
@@ -316,7 +318,7 @@ int main(int argc,char **argv){
  if(was_hidden&&((e.kind=='t'&&e.what=='d')||e.kind=='w'||(e.kind=='k'&&e.what=='d'&&e.a==218))){acc=0;}
  else if(menu){
  if(e.kind=='w'){int d=e.a;if(d>200)d=200;if(d< -200)d=-200;acc-=d;int n=acc/13;acc%=13;menu_row=(menu_row+n%MENU_COUNT+MENU_COUNT)%MENU_COUNT;}
- else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+17*MENU_COUNT){menu_row=(e.b-36)/17;menu_action(menu_row);}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+16*MENU_COUNT){menu_row=(e.b-36)/16;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
  }else if(e.kind=='w'){
  if(now-lastwheel>250)acc=0;
@@ -350,7 +352,9 @@ int main(int argc,char **argv){
  if(auto_dj&&playing&&!frozen&&now>=next_evolve){
   static const int evolve[]={DENSITY,DECAY,SHIMMER,RATE,ENSEMBLE,ROAM};
   static const int targets[6][6]={{18,55,10,15,12,10},{38,65,22,42,20,30},{50,95,45,25,35,25},{65,80,60,60,25,55},{22,85,12,12,40,18},{62,70,28,50,45,45}};
-  if(now>=next_chapter){dj_chapter=(dj_chapter+1)%6;next_chapter=now+180000;}
+  if(now>=next_chapter){dj_chapter=(dj_chapter+1)%6;next_chapter=now+180000;
+   if(dj_recycle&&audio_ok&&values[DJ_DEPTH]>0&&ambient_record_start())dj_capture_pending=1;
+  }
   int depth=values[DJ_DEPTH];for(int k=0;k<6;k++){int p=evolve[k],delta=targets[dj_chapter][k]-values[p];int maxstep=(depth+9)/10;if(delta>maxstep)delta=maxstep;if(delta< -maxstep)delta=-maxstep;values[p]+=delta;}
 
   next_evolve=now+25000+(rand()%20001);apply();

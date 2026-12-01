@@ -24,6 +24,8 @@ void ambient_note_on(int note);
 void ambient_note_off(int note);
 void ambient_notes_off(void);
 unsigned ambient_record_frames(void);
+int ambient_recycle_recording(void);
+void ambient_recycle_enable(int enabled);
 int ambient_sample_root(void);
 const char *ambient_timbre_name(int value);
 void ambient_render(short *out, int frames);

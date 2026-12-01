@@ -72,6 +72,10 @@ int main(void){
  assert(ambient_record_start());assert(!ambient_record_start());block();
  assert(ambient_record_status()==3&&ambient_record_frames()==AMBIENT_SAMPLE_MAX);
  const short *saved=ambient_record_data();assert(saved!=NULL);assert(memcmp(saved+2*AMBIENT_SAMPLE_MAX-512,last,sizeof last)==0);
+ assert(ambient_recycle_recording());assert(!ambient_recycle_recording());ambient_recycle_enable(1);
  ambient_record_done();assert(ambient_record_status()==0);
+ ambient_source(0);ambient_param(TIMBRE,0);ambient_param(DENSITY,100);ambient_param(REVERSE,100);ambient_param(PITCH,100);
+ for(unsigned i=0;i<500;i++)block();
+ assert(ambient_record_start());block();assert(ambient_recycle_recording());ambient_record_done();for(unsigned i=0;i<500;i++)block();
  puts("ambient DSP deterministic reset, stress, mute and pause checks passed");return 0;
 }

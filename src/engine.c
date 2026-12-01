@@ -15,6 +15,10 @@ static unsigned external_len;
 static short recording[SAMPLE_MAX*2u];
 static unsigned rec_frames, rec_pos;
 static int rec_ordered;
+#define RECYCLE_MAX (FS*8u)
+static short recycled[2][RECYCLE_MAX];
+static unsigned recycled_len[2];
+static atomic_int recycle_active,recycle_requested,recycle_enabled;
 #define BUILTIN_LEN (FS*2u)
 #define BUILTIN_COUNT 12
 static short instruments[BUILTIN_COUNT][BUILTIN_LEN];
@@ -126,7 +130,8 @@ int ambient_sample_root(void){return external_root;}
 static int clamp(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
 int bt_gain(int v){v=clamp(v,0,100);return 65536*(v<50?2*v:18*v-800)/1000;}
 void ambient_init(unsigned seed){
- external_len=rec_frames=rec_pos=0;rec_ordered=0;external_root=-1;atomic_store(&rec_state,0);atomic_store(&source_enabled,0);
+ external_len=rec_frames=rec_pos=0;rec_ordered=0;
+ recycled_len[0]=recycled_len[1]=0;atomic_store(&recycle_active,-1);atomic_store(&recycle_requested,-1);atomic_store(&recycle_enabled,0);external_root=-1;atomic_store(&rec_state,0);atomic_store(&source_enabled,0);
  atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);memset(held_env,0,sizeof held_env);memset(held_phase,0,sizeof held_phase);perf_wait=perf_index=0;
  hist_write=hist_count=wow=flutter=0;memset(history,0,sizeof history);sleep_level=1;atomic_store(&sleep_gain,1000);atomic_store(&meter,0);
  noise_rng=(seed^0x9e3779b9u)|1u;shimmer_pos=shimmer_phase=diff_pos=0;
@@ -184,6 +189,17 @@ const short *ambient_record_data(void){
  return recording;
 }
 void ambient_record_done(void){if(atomic_load(&rec_state)==3)atomic_store(&rec_state,0);}
+void ambient_recycle_enable(int enabled){atomic_store(&recycle_enabled,!!enabled);}
+/* Main-thread publication: write only a slot that the render thread has released. */
+int ambient_recycle_recording(void){
+ const short *data=ambient_record_data();if(!data)return 0;
+ int active=atomic_load(&recycle_active);if(active!=atomic_load(&recycle_requested))return 0;
+ int slot=active==0?1:0;unsigned n=rec_frames>RECYCLE_MAX?RECYCLE_MAX:rec_frames;
+ if(n<FS)return 0;
+ unsigned start=rec_frames-n;
+ for(unsigned i=0;i<n;i++)recycled[slot][i]=(short)(((int)data[2*(start+i)]+data[2*(start+i)+1])/2);
+ recycled_len[slot]=n;atomic_store(&recycle_requested,slot);return 1;
+}
 void ambient_note(int note){atomic_store(&pending,clamp(note,0,3)+1);}
 void ambient_note_on(int note){unsigned bit=1u<<clamp(note,0,3);atomic_fetch_or(&held_notes,bit);atomic_fetch_or(&pressed_notes,bit);}
 void ambient_note_off(int note){atomic_fetch_and(&held_notes,~(1u<<clamp(note,0,3)));}
@@ -200,6 +216,7 @@ static void grain(int n){
   int timbre=atomic_load(&params[TIMBRE])*13/101;
   if(timbre>0)grains[i].sampled=timbre+2;
   else if(external_len>=2&&atomic_load(&source_enabled))grains[i].sampled=2;
+  else if(atomic_load(&recycle_enabled)){int slot=atomic_load(&recycle_active);if(slot>=0&&rnd()%4u==0)grains[i].sampled=15+slot;}
   if(grains[i].sampled){
    float loc=smooth[POSITION]+((int)(rnd()%2001)-1000)/2000.f*smooth[SPRAY]+osc(roam_phase)*.5f*smooth[ROAM];
    if(loc<0)loc=0;
@@ -210,7 +227,7 @@ static void grain(int n){
     if(hist_count<=span*2u){grains[i].sampled=0;grains[i].amp=.10f;}
     else {unsigned delay=span+(unsigned)((hist_count-2u*span)*loc);grains[i].read=(hist_write-delay)&HIST_MASK;}
    }else{
-    unsigned len=grains[i].sampled==2?external_len:BUILTIN_LEN;
+    unsigned len=grains[i].sampled==2?external_len:grains[i].sampled>=15?recycled_len[grains[i].sampled-15]:BUILTIN_LEN;
     int root=grains[i].sampled==2?external_root:grains[i].sampled<=12?60:-1;
     if(root>=0){float ratio=powf(2.f,(chord_note(current_scene,chord,n,0)-root)/12.f)*pitch;
      if(ratio<.125f)ratio=.125f;
@@ -238,6 +255,12 @@ static void bell(int n){
 }
 static short pcm(float x){if(x>0.95f)x=.95f;if(x<-.95f)x=-.95f;return (short)(x*32767.f);}
 void ambient_render(short *out,int frames){
+ int requested=atomic_load(&recycle_requested);
+ if(requested!=atomic_load(&recycle_active)){
+  /* Retire old grains before releasing their immutable sample slot to the UI. */
+  for(int i=0;i<GRAINS;i++)if(grains[i].sampled>=15)grains[i].age=grains[i].len;
+  atomic_store(&recycle_active,requested);
+ }
  float p[PARAMS];for(int j=0;j<PARAMS;j++)p[j]=atomic_load(&params[j])/100.f;
  float sleep_target=atomic_load(&sleep_gain)/1000.f;int peak=0;
  int capture=atomic_load(&rec_state);if(capture==1&&rec_frames){rec_ordered=0;atomic_store(&rec_state,3);capture=3;}
@@ -318,8 +341,8 @@ void ambient_render(short *out,int frames){
     float frac=grains[i].fraction/65536.f;
     unsigned advance=grains[i].fraction+grains[i].rate;
     if(grains[i].sampled>=2){
-     unsigned len=grains[i].sampled==2?external_len:BUILTIN_LEN;
-     const short *src=grains[i].sampled==2?external:instruments[grains[i].sampled-3];
+     unsigned len=grains[i].sampled==2?external_len:grains[i].sampled>=15?recycled_len[grains[i].sampled-15]:BUILTIN_LEN;
+     const short *src=grains[i].sampled==2?external:grains[i].sampled>=15?recycled[grains[i].sampled-15]:instruments[grains[i].sampled-3];
      if(len<2||read>=len){grains[i].age=grains[i].len;continue;}
      unsigned next=grains[i].reverse?(read?read-1:len-1):(read+1==len?0:read+1);
      source=(src[read]*(1-frac)+src[next]*frac)/32768.f;

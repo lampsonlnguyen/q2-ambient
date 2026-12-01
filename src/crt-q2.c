@@ -78,3 +78,25 @@ int fstatat(int d, const char *p, struct stat *s, int f)
     return __fxstatat(_STAT_VER, d, p, s, f);
 }
 int mknod(const char *p, mode_t m, dev_t d) { return __xmknod(_MKNOD_VER, p, m, &d); }
+
+/* New glibc headers redirect these functions to C23 symbols unavailable in
+ * the Q2's 2.28 runtime. Ambient parses decimal integers and its existing
+ * scanf formats only; the legacy functions provide the required semantics.
+ * Explicit assembler names bypass the header redirections on both old and
+ * new sysroots. These are compatibility shims, not general C23 parsers. */
+#include <stdio.h>
+#include <stdarg.h>
+extern int q2_vfscanf(FILE *, const char *, va_list) __asm__("__isoc99_vfscanf");
+extern long q2_strtol(const char *, char **, int) __asm__("strtol");
+int __isoc23_fscanf(FILE *stream, const char *format, ...)
+{
+    va_list args;
+    va_start(args, format);
+    int result = q2_vfscanf(stream, format, args);
+    va_end(args);
+    return result;
+}
+long __isoc23_strtol(const char *s, char **end, int base)
+{
+    return q2_strtol(s, end, base);
+}

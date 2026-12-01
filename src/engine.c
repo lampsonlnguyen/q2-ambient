@@ -36,6 +36,7 @@ static unsigned hist_write,hist_count;
 static uint32_t wow,flutter,noise_rng;
 static float shimmer_buf[4096], diff_buf[4][512];
 static unsigned shimmer_pos, shimmer_phase, diff_pos;
+static float shimmer_feedback, shimmer_low;
 static float chorus[2][2048], hp[2], grain_norm;
 static unsigned chorus_pos;
 static uint32_t wind_phase, chorus_phase, roam_phase;
@@ -81,24 +82,29 @@ static int chord_note(unsigned s,unsigned c,int voice,int extra_octaves){
 }
 static uint32_t chord_step(unsigned s,unsigned c,int voice,int extra_octaves){return pitch_table[chord_note(s,c,voice,extra_octaves)];}
 /* All twelve sounds are synthesized from original oscillator/noise recipes at startup. */
+static float fm(uint32_t p,uint32_t mod,float depth){int32_t shift=(int32_t)(osc(mod)*depth*341782638.f);return osc(p+(uint32_t)shift);}
 static void build_instruments(void){
  uint32_t seed=0x12345678u;float filtered=0;
  for(unsigned k=0;k<BUILTIN_COUNT;k++){
   uint32_t p=0,det=0;float peak=0;uint32_t base=pitch_table[60];
+  /* Fractional-period Karplus–Strong string, and two formant resonators. */
+  float pluck[169],f1=0,f1z=0,f2=0,f2z=0;unsigned kp=0;
+  for(unsigned j=0;j<169;j++){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;pluck[j]=((int)(seed&65535u)-32768)/32768.f;}
+  filtered=0;
   for(unsigned i=0;i<BUILTIN_LEN;i++){
    float t=(float)i/BUILTIN_LEN,tail=1.f-t,attack=t<.03f?t/.03f:1.f;
    p+=base;det+=base+base/127u;seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
    float noise=((int)(seed&65535u)-32768)/32768.f;filtered+=.035f*(noise-filtered);
    float a=osc(p),b=osc(p*2u),c=osc(p*3u),d=osc(p*5u),x=0;
    switch(k){
-    case 0:x=(a+.35f*b*tail+.13f*c*tail*tail)*tail*tail;break;
-    case 1:x=(a+.25f*osc(p*2u+p/9u)+.10f*osc(p*5u+p/7u))*tail;break;
-    case 2:x=(a+.32f*osc(p*4u+p/3u)+.15f*d)*tail*tail;break;
-    case 3:x=(a+.30f*osc(det)+.16f*c+.08f*d)*attack*tail;break;
-    case 4:x=(a+.23f*b+.18f*osc(det*2u)+.11f*c)*attack*tail;break;
+    case 0:{float env=tail*tail;float index=.25f+2.2f*env*env;x=(.65f*fm(p,p*2u,index)+.23f*fm(det,det*3u,index*.45f)+.12f*a)*env;break;}
+    case 1:x=(.62f*a+.22f*osc(p*2u+p/9u)*tail+.10f*osc(p*5u+p/7u)*tail*tail+.06f*fm(p,p*3u,tail))*tail;break;
+    case 2:x=(.68f*fm(p,p*3u+p/3u,1.4f*tail)+.22f*osc(p*4u+p/3u)*tail+.10f*d*tail*tail)*tail*tail;break;
+    case 3:{float excitation=.55f*a+.23f*b+.12f*c+.08f*osc(p*4u)+.06f*d;float y1=.012f*excitation+1.97f*f1-.978f*f1z;float y2=.015f*excitation+1.92f*f2-.967f*f2z;f1z=f1;f1=y1;f2z=f2;f2=y2;x=(.48f*a+.22f*y1+.12f*y2+.08f*osc(det))*attack*tail;break;}
+    case 4:{uint32_t vib=(uint32_t)i*439000u;int32_t phase_mod=(int32_t)(osc(vib)*18000000.f);uint32_t q=p+(uint32_t)phase_mod;float bow=osc(q)+.35f*osc(q*2u)+.20f*osc(q*3u)+.12f*osc(q*4u);x=(.55f*bow+.30f*osc(det)+.11f*filtered)*attack*tail;break;}
     case 5:x=(a+.25f*b+.12f*c+.08f*osc(p/2u))*attack*tail;break;
     case 6:x=(a+.45f*c*tail+.15f*d*tail)*tail*tail;break;
-    case 7:x=(a+.28f*b+.12f*c+.06f*d)*tail*tail*tail;break;
+    case 7:{unsigned next=(kp+1)%169u;float z=pluck[kp];pluck[kp]=.997f*(.56f*z+.44f*pluck[next]);kp=next;x=(.75f*z+.25f*a*tail)*tail;break;}
     case 8:x=(.7f*a+.35f*osc(det)+.20f*osc(p/2u))*attack*tail;break;
     case 9:x=(a+.30f*osc(p*3u+p/4u)+.18f*d)*tail*tail;break;
     case 10:x=(noise*.32f+filtered*.9f)*(.65f+.35f*osc((uint32_t)i*32000u))*attack*tail;break;
@@ -135,7 +141,7 @@ void ambient_init(unsigned seed){
  atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);memset(held_env,0,sizeof held_env);memset(held_phase,0,sizeof held_phase);perf_wait=perf_index=0;
  hist_write=hist_count=wow=flutter=0;memset(history,0,sizeof history);sleep_level=1;atomic_store(&sleep_gain,1000);atomic_store(&meter,0);
  noise_rng=(seed^0x9e3779b9u)|1u;shimmer_pos=shimmer_phase=diff_pos=0;
- memset(shimmer_buf,0,sizeof shimmer_buf);memset(diff_buf,0,sizeof diff_buf);
+ shimmer_feedback=shimmer_low=0;memset(shimmer_buf,0,sizeof shimmer_buf);memset(diff_buf,0,sizeof diff_buf);
  memset(chorus,0,sizeof chorus);memset(hp,0,sizeof hp);chorus_pos=wind_phase=chorus_phase=roam_phase=0;grain_norm=1; tune_key=tune_scale=0;tune_octave=50;
  rng=seed?seed:1;pos=tick=chord=grainwait=current_scene=0;level=0;
  chord_length=FS*14u;bell_wait=FS*2u;transition=TRANSITION;
@@ -360,7 +366,8 @@ void ambient_render(short *out,int frames){
    float x=source*env*grains[i].amp*smooth[GRAIN_GAIN];
    ga+=x*(1-grains[i].pan);gb+=x*grains[i].pan;
   }
-  float norm=1.f/(1.f+.18f*(active>1?active-1:0));grain_norm+=(norm-grain_norm)*.001f;
+  static const float norms[17]={1,1,.84746f,.73529f,.64935f,.58140f,.52632f,.48077f,.44248f,.40984f,.38168f,.35714f,.33557f,.31646f,.29940f,.28409f,.27027f};
+  float norm=norms[active];grain_norm+=(norm-grain_norm)*.001f;
   a+=ga*grain_norm;b+=gb*grain_norm;
   float cut=.035f+.30f*smooth[TONE];
   lp[0]+=cut*(a-lp[0]);lp[1]+=cut*(b-lp[1]);
@@ -405,12 +412,14 @@ void ambient_render(short *out,int frames){
   }
   diff_pos=(diff_pos+1)&511u;
   diffuse=dry_send*(1-smooth[DIFFUSE])+diffuse*smooth[DIFFUSE];
-  shimmer_buf[shimmer_pos]=diffuse;
+  /* Bounded feedback: damped octave-up return plus the new diffuse input. */
+  shimmer_buf[shimmer_pos]=diffuse+.28f*smooth[SHIMMER]*shimmer_feedback;
   unsigned q1=shimmer_phase&1023u,q2=(q1+512u)&1023u;
   float w1=1.f-(float)(q1>512u?q1-512u:512u-q1)/512.f;
   float sh=shimmer_buf[(shimmer_pos-2048u+q1)&4095u]*w1+
            shimmer_buf[(shimmer_pos-2048u+q2)&4095u]*(1.f-w1);
   shimmer_pos=(shimmer_pos+1)&4095u;shimmer_phase++;
+  shimmer_low+=.014f*(sh-shimmer_low);shimmer_feedback=(sh-shimmer_low)*.65f+.35f*shimmer_feedback;
   for(int j=0;j<4;j++)rev[j][revpos]=.13f*(diffuse+sh*.5f*smooth[SHIMMER])+(v[j]-.5f*sum)*decay;
   revpos=(revpos+1)&(REV_SIZE-1);
   sleep_level+=(sleep_target-sleep_level)*.0002f;

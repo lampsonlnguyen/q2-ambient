@@ -232,3 +232,7 @@ Keep development in small testable milestones. All releases must pass portable r
 ### Wallpaper installation and validation
 
 The original v0.3.0-alpha release predates the 30 world wallpapers. Build the current source or install a newer verified release. Extract the entire `ambient.zip` at the SD root, merging `.ambient/` and its `wallpapers/` directory (back up personal files first). Copying only the executable does not install the artwork. The 36 built-in files are IDs 0–5 and 7–36; the optional custom slot is ID 6 and is skipped if absent. The picker reports missing or malformed files and refuses to select them. `make host && python3 tests/wallpapers.py` verifies all 36 through the actual picker by comparing rendered pixels and saved selection. `make` verifies the installation ZIP, including all 36 distinct files.
+
+### V4 sound engine progress
+
+The original generated instrument library now uses phase modulation for piano and glass bells, modal partials for bowls, resonant formant filters for choir, detuned vibrato-rich strings, and a Karplus–Strong harp model. The shimmer path has a bounded damped feedback return; overlap normalization uses a precomputed table. These are first-pass sound designs, not acoustic emulation guarantees. WAV import accepts PCM 8/16/24/32-bit and IEEE 32-bit float mono/stereo, rejects truncated data and handles nonfinite float samples safely. All sources still run at 44.1 kHz pending the independent sample-rate milestone. The 36-wallpaper package and picker checks remain mandatory.

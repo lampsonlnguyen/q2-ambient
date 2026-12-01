@@ -5,18 +5,24 @@
 #include <stdio.h>
 #include <string.h>
 #include <limits.h>
+#include <math.h>
 #include <unistd.h>
 static unsigned u16(const unsigned char *p){return (unsigned)p[0]|(unsigned)p[1]<<8;}
 static uint32_t u32(const unsigned char *p){return (uint32_t)p[0]|(uint32_t)p[1]<<8|(uint32_t)p[2]<<16|(uint32_t)p[3]<<24;}
 static void put16(unsigned char *p,unsigned v){p[0]=v;p[1]=v>>8;}
 static void put32(unsigned char *p,uint32_t v){for(int i=0;i<4;i++)p[i]=v>>(8*i);}
-static int read_frame(FILE *f,unsigned channels,unsigned bits,short *out){
- unsigned char b[4];unsigned bytes=bits/8,n=channels*bytes;
+static int decode(const unsigned char *p,unsigned bits,int format){
+ if(format==3){uint32_t u=u32(p);float x;memcpy(&x,&u,sizeof x);if(!isfinite(x))return 0;if(x>=1.f)return 32767;if(x<=-1.f)return -32768;return (int)(x*32768.f);}
+ if(bits==8)return ((int)p[0]-128)*256;
+ if(bits==16)return (int)(int16_t)u16(p);
+ /* Keep the high sixteen signed bits, without signed left-shift overflow. */
+ return (int)(int16_t)u16(p+bits/8-2);
+}
+static int read_frame(FILE *f,unsigned channels,unsigned bits,int format,short *out){
+ unsigned char b[8];unsigned bytes=bits/8,n=channels*bytes;
  if(fread(b,1,n,f)!=n)return 0;
- int a=bits==8?((int)b[0]-128)*256:(int)(int16_t)u16(b);
- if(channels==1){*out=(short)a;return 1;}
- int c=bits==8?((int)b[1]-128)*256:(int)(int16_t)u16(b+2);
- *out=(short)((a+c)/2);return 1;
+ int a=decode(b,bits,format);
+ *out=(short)(channels==1?a:(a+decode(b+bytes,bits,format))/2);return 1;
 }
 unsigned wav_load_mono(const char *path,short *dest,unsigned cap){
  if(!path||!dest||!cap)return 0;
@@ -40,23 +46,25 @@ unsigned wav_load_mono(const char *path,short *dest,unsigned cap){
   remain-=len+(len&1u);
   if(data_pos>=0&&format)break;
  }
- if(data_pos<0||format!=1||(channels!=1&&channels!=2)||
-    (bits!=8&&bits!=16)||rate<8000||rate>192000||
+ if(data_pos<0||(channels!=1&&channels!=2)||
+    !((format==1&&(bits==8||bits==16||bits==24||bits==32))||(format==3&&bits==32))||rate<8000||rate>192000||
     align!=channels*(bits/8)||!align)goto done;
+ if(data_len%align||fseek(f,0,SEEK_END))goto done;
+ long file_end=ftell(f);if(file_end<data_pos||(uint64_t)(file_end-data_pos)<data_len)goto done;
  uint64_t src_frames=data_len/align;
  if(!src_frames||fseek(f,data_pos,SEEK_SET))goto done;
  uint64_t out_frames=(src_frames*FS+rate-1u)/rate;
  if(out_frames>cap)out_frames=cap;
  short current=0,next=0;
- if(!read_frame(f,channels,bits,&current))goto done;
- if(src_frames>1){if(!read_frame(f,channels,bits,&next))goto done;}else next=current;
+ if(!read_frame(f,channels,bits,format,&current))goto done;
+ if(src_frames>1){if(!read_frame(f,channels,bits,format,&next))goto done;}else next=current;
  uint64_t current_index=0;
  for(uint64_t j=0;j<out_frames;j++){
   uint64_t num=j*(uint64_t)rate,index=num/FS,rem=num%FS;
   if(index>=src_frames)break;
   while(current_index<index){
    current=next;current_index++;
-   if(current_index+1<src_frames){if(!read_frame(f,channels,bits,&next))goto done;}
+   if(current_index+1<src_frames){if(!read_frame(f,channels,bits,format,&next))goto done;}
    else next=current;
   }
   float frac=(float)rem/(float)FS;

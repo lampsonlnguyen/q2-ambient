@@ -65,3 +65,11 @@ The instrument view uses original pixel-art wallpapers with a translucent bottom
 ## V2 sound controls
 
 Five four-knob pages: Granular (position, spray, size, density), Cathedral (decay, mix, shimmer, tone), Generative (rate, spread, layers, drift), Analog Tape (wow, flutter, hiss, drive), Mixer (pad, grains, bells, volume). Previous/Next or tapping the page title switches banks without interrupting audio. Old settings remain readable; V2 appends an extension. Original C algorithms inspired by the publicly documented Mutable Instruments Clouds diffusion topology and GrainMM parameter organization; no external code copied. Shimmer is feed-forward rather than recursive. Device performance and listening tests remain required.
+
+### Auto DJ and sample import
+
+Auto DJ is enabled by default and can be toggled in the menu. While playing and not frozen, it makes small random-walk changes to granular position/spray/density, reverb decay/shimmer, generative rate/spread/drift and tape modulation every 25–45 seconds. It does not alter the selected key, scale or waveform. Changes are visible on the knobs and are saved on exit. The sample importer accepts PCM WAV, mono or stereo, 8-bit or 16-bit, 8–192 kHz, and resamples to the engine's native sample rate. Put the source file at `.ambient/sample.wav`; import is performed at launch, not in the real-time audio callback.
+
+### Performance and limitations
+
+Wavetable shapes are built once at startup. The audio callback uses table lookup and crossfades between four shapes; no heap allocations or file operations occur in the callback. The 4-line reverb, diffusion, delay and granular buffers are statically allocated. A physical Q2 CPU/load, long-duration audio and listening test is still required before calling the V2 engine release-ready. The shimmer stage is a lightweight modulated delay approximation, not a phase-vocoder pitch shifter. The tape stage uses modulated delay, noise and bounded saturation, not a physical tape model.

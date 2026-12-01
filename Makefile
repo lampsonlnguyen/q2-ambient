@@ -53,6 +53,8 @@ check:
 	./build/host/wheel
 	cc $(CFLAGS) -Isrc tests/keytone.c -o build/host/keytone
 	./build/host/keytone
+	cc $(CFLAGS) -Isrc tests/factory.c -o build/host/factory
+	./build/host/factory
 clean:
 	rm -rf build dist
 .PHONY: all host check clean

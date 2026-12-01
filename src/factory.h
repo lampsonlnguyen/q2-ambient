@@ -1,0 +1,28 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef AMBIENT_FACTORY_H
+#define AMBIENT_FACTORY_H
+#include "engine.h"
+#include <stdint.h>
+typedef struct { int param, value; } factory_value;
+typedef struct {const char *name,*description;int wall_id,scene; const factory_value *settings; unsigned count;} factory_preset;
+static const factory_value factory_0[]={{DENSITY,24},{SPACE,72},{DECAY,65},{SHIMMER,20},{RATE,24},{PAD_GAIN,35},{GRAIN_GAIN,35},{BELL_GAIN,42},{TIMBRE,25},{SCALE,29},{DJ_DEPTH,15}};
+static const factory_value factory_1[]={{DENSITY,38},{SPACE,90},{DECAY,90},{SHIMMER,65},{RATE,12},{PAD_GAIN,65},{GRAIN_GAIN,42},{BELL_GAIN,15},{TIMBRE,70},{DRIFT,35},{DJ_DEPTH,20}};
+static const factory_value factory_2[]={{DENSITY,32},{SPACE,58},{DECAY,60},{SHIMMER,14},{RATE,35},{PAD_GAIN,28},{GRAIN_GAIN,50},{BELL_GAIN,38},{TIMBRE,10},{WOW,45},{FLUTTER,25},{HISS,18},{DJ_DEPTH,12}};
+static const factory_value factory_3[]={{DENSITY,50},{SPACE,80},{DECAY,75},{SHIMMER,25},{RATE,15},{PAD_GAIN,35},{GRAIN_GAIN,60},{BELL_GAIN,12},{TIMBRE,96},{SIZE,85},{ROAM,40},{DJ_DEPTH,15}};
+static const factory_preset factory_presets[]={
+ {"ZEN GARDEN","SOFT BELLS AND GENTLE REVERB",37,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
+ {"DEEP SPACE","LONG DRONES AND SHIMMER",2,2,factory_1,sizeof factory_1/sizeof factory_1[0]},
+ {"RAINY EVENING","FELT PIANO AND WARM TAPE",39,1,factory_2,sizeof factory_2/sizeof factory_2[0]},
+ {"OCEAN DREAMS","SLOW GRANULAR TEXTURES",1,1,factory_3,sizeof factory_3/sizeof factory_3[0]}
+};
+enum { FACTORY_COUNT=sizeof factory_presets/sizeof factory_presets[0] };
+/* A factory sound starts from a reproducible baseline, but preserves master
+ * volume and user-locked controls. It never writes a personal preset slot. */
+static inline void factory_apply(unsigned index,int values[PARAMS],uint64_t locked){
+ if(index>=FACTORY_COUNT)return;
+ const int defaults[PARAMS]=AMBIENT_DEFAULTS;
+ const factory_preset *p=&factory_presets[index];
+ for(int i=0;i<PARAMS;i++)if(i!=VOLUME&&!(locked&(UINT64_C(1)<<i)))values[i]=defaults[i];
+ for(unsigned j=0;j<p->count;j++){int k=p->settings[j].param;if(k!=VOLUME&&!(locked&(UINT64_C(1)<<k)))values[k]=p->settings[j].value;}
+}
+#endif

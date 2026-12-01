@@ -190,10 +190,10 @@ The next three milestones are the agreed implementation priorities, in order. Al
 | V5.3 | Onboarding and usability validation | High |
 
 **V5.1 — Factory presets**
-- [ ] Zen Garden: soft bells and gentle reverb.
-- [ ] Deep Space: long drones and shimmer.
-- [ ] Rainy Evening: felt piano and analog tape.
-- [ ] Ocean Dreams: slow granular textures.
+- [x] Zen Garden: soft bells and gentle reverb.
+- [x] Deep Space: long drones and shimmer.
+- [x] Rainy Evening: felt piano and analog tape.
+- [x] Ocean Dreams: slow granular textures.
 - [ ] Expand the factory collection, match presets with suitable wallpapers, and retain personal preset slots.
 
 **V5.2 — Animated environments**
@@ -264,3 +264,7 @@ Raw wheel changes that actually move a menu, wallpaper or knob request a native 
 ### V0.4.0 release candidate
 
 The retained collection contains ten built-in wallpapers and optional custom artwork. Tape View reports sampled average DSP load, maximum render load, deadline overruns and ALSA recovery events. These measure render wall time relative to the nominal 256-frame period at 44.1 kHz; they do not establish CPU utilization or battery consumption. Chord voicing reserves space for ascending upper voices. The release is a prerelease gated on automated build and package checks. Multisampled instrument packs, further DSP tuning, measured battery/thermal/CPU baselines, and hardware listening and route testing remain open; no physical-device validation is claimed. High quality remains the default pending measurements.
+
+### V5.1 — Factory sounds
+
+Open Menu → Factory Sounds. Scroll with the wheel or Previous/Next, press Centre to apply, or Return to cancel. Zen Garden pairs soft bells with Sigiriya; Deep Space uses Aurora Ice; Rainy Evening pairs felt piano and warm tape with Cozy Snowy Cabin; Ocean Dreams uses Moon Cove. Selecting a sound loads a deterministic baseline while retaining master volume and locked knobs, turns off Auto DJ/automatic scene and wallpaper changes, and uses the built-in instrument instead of a user WAV. It does not overwrite any of the four personal preset slots. These are initial sound recipes awaiting physical listening refinement. The ten retained wallpaper assets are unchanged.

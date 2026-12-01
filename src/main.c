@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "engine.h"
+#include "factory.h"
 #include "platform.h"
 #include "wheel.h"
 #include "wav.h"
@@ -33,7 +34,7 @@ static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 #define WALL_COUNT 11
 #define WALL_CUSTOM 6
 #define WORLD_FIRST 7
-#define MENU_COUNT 18
+#define MENU_COUNT 19
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
 static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA"};
@@ -64,6 +65,7 @@ static int custom_present(void){char p[512];struct stat st;wall_path(p,sizeof p,
 static int wall_step(int w,int step){int dir=step<0?-1:1;int custom=custom_present();while(step){int n=w+dir;if(n==WALL_CUSTOM&&!custom)n+=dir;if(n<0||n>=WALL_COUNT)break;w=n;step-=dir;}return w;}
 static pix wall_color(unsigned v){unsigned r=(v>>11)&31,g=(v>>5)&63,b=v&31;return 0xff000000u|((r*255/31)<<16)|((g*255/63)<<8)|(b*255/31);}
 static int menu, menu_row, preset_slot, sample_available, sample_on;
+static int factory_open,factory_row;
 static char sample_paths[SAMPLE_SLOTS][512];
 static int sample_count, sample_index;
 static const char *message="";
@@ -228,15 +230,21 @@ static void draw(long long ms){
   center(70,290,"PREV",1,white);center(W/2,290,"SELECT",1,c);center(305,290,"NEXT",1,white);
   center(W/2,304,"RETURN CANCEL",1,muted);plat_show(canvas);return;
  }
+ if(factory_open){
+ rect(0,0,W,H,0xff101622);center(W/2,18,"FACTORY SOUNDS",2,white);
+ for(int i=0;i<FACTORY_COUNT;i++){int y=48+i*52;rect(34,y,W-68,46,i==factory_row?0xff38435c:0xff202b3e);center(W/2,y+8,factory_presets[i].name,2,i==factory_row?c:white);center(W/2,y+30,factory_presets[i].description,1,muted);}
+ center(W/2,280,"CENTRE TO APPLY  RETURN TO CANCEL",1,muted);
+ plat_show(canvas);return;
+ }
  if(menu){
  rect(0,0,W,H,0xff101622);center(W/2,18,"AMBIENT MENU",2,white);
  char slot[24],sample_label[24];snprintf(slot,sizeof slot,"PRESET SLOT %d",preset_slot+1);
  if(sample_count)snprintf(sample_label,sizeof sample_label,"SAMPLE %d/%d",sample_index+1,sample_count);else snprintf(sample_label,sizeof sample_label,"NO WAV FILES");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK"};
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY SOUNDS"};
  for(int i=0;i<MENU_COUNT;i++){int y=36+i*12;rect(38,y,W-76,11,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
- center(W/2,263,message,1,muted);
+ center(W/2,275,message,1,muted);
  center(W/2,292,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
@@ -321,6 +329,11 @@ static int preset_io(int write){
  for(int i=0;i<4;i++)if(v[i]<0||v[i]>100){fclose(fp);return 0;}
  scene=sc;memcpy(values,v,sizeof v);read_extra(fp);fclose(fp);sample_on=src&&sample_available;ambient_source(sample_on);apply();return 1;
 }
+static void apply_factory(void){
+ const factory_preset *p=&factory_presets[factory_row];factory_apply((unsigned)factory_row,values,locked);scene=p->scene;wall_mode=0;
+ for(int i=0;i<WALL_COUNT;i++)if(wall_ids[i]==p->wall_id){choose_wall(i);break;}
+ sample_on=0;ambient_source(0);auto_mode=0;auto_dj=0;dj_recycle=0;ambient_notes_off();touch_note=key_note=-1;tap_param=-1;factory_open=0;menu=0;message=p->name;
+}
 static void menu_action(int row){
  message="";
  switch(row){
@@ -342,6 +355,7 @@ static void menu_action(int row){
  case 15:randomize_sound();if(!is_locked(KEY))values[KEY]=rand()%101;if(!is_locked(SCALE))values[SCALE]=rand()%101;scene=(scene+1+rand()%2)%3;menu=0;break;
  case 16:quality=(quality+1)%3;message=quality==active_quality?"QUALITY ACTIVE":"RESTART APP TO APPLY";break;
  case 17:menu=0;break;
+ case 18:factory_row=0;factory_open=1;break;
  }
 }
 static void export_record(void){
@@ -390,7 +404,11 @@ int main(int argc,char **argv){
   if(accept&&!read_wall()){message="WALLPAPER FILE MISSING";accept=0;}
   if(accept||cancel){if(cancel){wallpaper=wall_previous;wall_mode=wall_previous_mode;wall_cached=-1;}else save_wall();wall_picker=0;wheel_reset(&wheel);}
  }
- else if(menu){
+ else if(factory_open){
+ if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=factory_row;factory_row=wheel_clamp(factory_row,n,FACTORY_COUNT-1);if(previous!=factory_row)plat_wheel_click();}
+ else if(e.kind=='k'&&e.what=='d'){if(e.a==218)apply_factory();else if(e.a==170)factory_open=0;else if(e.a==222)factory_row=wheel_clamp(factory_row,-1,FACTORY_COUNT-1);else if(e.a==223)factory_row=wheel_clamp(factory_row,1,FACTORY_COUNT-1);}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=34&&e.a<W-34&&e.b>=48&&e.b<48+52*FACTORY_COUNT){factory_row=(e.b-48)/52;apply_factory();}
+ }else if(menu){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=menu_row;menu_row=wheel_clamp(menu_row,n,MENU_COUNT-1);if(previous!=menu_row)plat_wheel_click();}
  else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+12*MENU_COUNT){menu_row=(e.b-36)/12;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}

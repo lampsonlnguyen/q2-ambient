@@ -17,7 +17,10 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         assert im.getchannel("A").getextrema()==(0,255)
         if name=="pane.png":
             assert all(p[:3]==(255,255,255) for p in im.getdata() if p[3])
+    seen=set()
     for i in list(range(6))+list(range(7,37)):
         data=z.read(f".ambient/wallpapers/{i}.rgb565")
         assert len(data)==320*375*2, f"wallpaper {i}: unexpected size {len(data)}"
+        assert data not in seen, f"duplicate wallpaper {i}"
+        seen.add(data)
 print("Q2 package and 36 RGB565 wallpapers verified")

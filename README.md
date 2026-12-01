@@ -228,3 +228,7 @@ The next three milestones are the agreed implementation priorities, in order. Al
 ### Release policy
 
 Keep development in small testable milestones. All releases must pass portable regression tests, host simulation, MIPS build and package verification. A stable designation additionally requires physical Q2 validation. Features that exceed the device's CPU, RAM or battery budget should be optional, optimized or deferred rather than compromising playback.
+
+### Wallpaper installation and validation
+
+The original v0.3.0-alpha release predates the 30 world wallpapers. Build the current source or install a newer verified release. Extract the entire `ambient.zip` at the SD root, merging `.ambient/` and its `wallpapers/` directory (back up personal files first). Copying only the executable does not install the artwork. The 36 built-in files are IDs 0–5 and 7–36; the optional custom slot is ID 6 and is skipped if absent. The picker reports missing or malformed files and refuses to select them. `make host && python3 tests/wallpapers.py` verifies all 36 through the actual picker by comparing rendered pixels and saved selection. `make` verifies the installation ZIP, including all 36 distinct files.

@@ -36,6 +36,7 @@ $(DIST)/wallpapers/%.rgb565: assets/wallpapers/%.rgb565
 	cp $< $@
 dist/ambient.zip: $(WALL_TARGETS) $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
 	cd dist && rm -f ambient.zip && zip -qr ambient.zip .ambient
+	python3 tools/check_package.py $@
 host:
 	mkdir -p build/host/wallpapers
 	cp assets/wallpapers/*.rgb565 build/host/wallpapers/

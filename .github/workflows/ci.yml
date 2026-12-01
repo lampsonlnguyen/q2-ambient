@@ -8,6 +8,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev python3-pil
       - run: make check
       - run: make host
+      - run: python3 tests/wallpapers.py
       - name: Replay portrait interactions
         run: |
           build/host/q2-ambient --script tests/portrait.txt build/frames

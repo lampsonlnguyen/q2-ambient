@@ -27,15 +27,17 @@ $(DIST)/CREDITS.md: CREDITS.md
 	cp $< $@
 WALLPAPERS := $(wildcard assets/wallpapers/*.rgb565)
 WORLD_IDS := $(shell seq 7 36)
-WORLD_TARGETS := $(addprefix $(DIST)/wallpapers/,$(addsuffix .rgb565,$(WORLD_IDS)))
+WORLD_ART := $(wildcard assets/world-wallpapers/*.png assets/world-wallpapers/names.txt)
+WORLD_TARGETS := $(addprefix $(DIST)/wallpapers/,$(addsuffix .rgb565,$(WORLD_IDS))) $(DIST)/wallpapers/world-names.txt
 WALL_TARGETS := $(patsubst assets/wallpapers/%,$(DIST)/wallpapers/%,$(WALLPAPERS)) $(WORLD_TARGETS)
-$(WORLD_TARGETS) &: tools/world_wallpapers.py
+$(WORLD_TARGETS) &: tools/world_wallpapers.py $(WORLD_ART)
 	python3 tools/world_wallpapers.py $(DIST)/wallpapers
 $(DIST)/wallpapers/%.rgb565: assets/wallpapers/%.rgb565
 	mkdir -p $(DIST)/wallpapers
 	cp $< $@
 dist/ambient.zip: $(WALL_TARGETS) $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
 	cd dist && rm -f ambient.zip && zip -qr ambient.zip .ambient
+	python3 tools/check_package.py $@
 host:
 	mkdir -p build/host/wallpapers
 	cp assets/wallpapers/*.rgb565 build/host/wallpapers/

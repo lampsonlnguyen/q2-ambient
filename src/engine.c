@@ -36,6 +36,7 @@ static unsigned hist_write,hist_count;
 static uint32_t wow,flutter,noise_rng;
 static float shimmer_buf[4096], diff_buf[4][512];
 static unsigned shimmer_pos, shimmer_phase, diff_pos;
+static float shimmer_feedback, shimmer_low;
 static float chorus[2][2048], hp[2], grain_norm;
 static unsigned chorus_pos;
 static uint32_t wind_phase, chorus_phase, roam_phase;
@@ -50,16 +51,26 @@ static uint32_t rng, phase[4], inc[4];
 static unsigned pos, tick, chord, grainwait, current_scene;
 static float level, smooth[PARAMS], lp[2];
 #define REV_SIZE 32768
-static float rev[4][REV_SIZE], damp[4];
+static float rev[8][REV_SIZE], damp[8];
 static unsigned revpos;
-static const unsigned revlen[4]={11003,14503,19163,25471};
+static const unsigned revlen[8]={11003,14503,19163,25471,12203,16607,21317,29201};
+static int reverb_lines=8;
+static int voicing[4];
+static unsigned motif_pos,motif_variant;
+static const unsigned char motifs[4][8]={{0,1,2,1,3,2,1,0},{0,2,1,3,2,1,0,1},{1,0,2,3,1,2,0,2},{0,1,3,2,1,0,2,1}};
 static uint32_t pitch_table[128], drift[4], drift_step[4];
 static unsigned chord_length, bell_wait;
 static float mood[3];
 static struct {uint32_t phase, step; float env, pan; unsigned age, len;} bells[6];
 static uint32_t old_phase[4], old_inc[4];
 static unsigned transition;
-#define TRANSITION (FS*3u)
+static unsigned dsp_rate=FS;
+static float rate_scale=1.f, time_scale=1.f;
+static unsigned diff_taps[4],shimmer_window;
+static unsigned resample_phase;
+static short resample_a[2],resample_b[2];
+static int resample_ready;
+#define TRANSITION (dsp_rate*3u)
 static struct {uint32_t phase, step; unsigned age, len, read, fraction, rate; float pan, amp, inv_len, shape; int sampled, reverse;} grains[GRAINS];
 static const int notes[3][4][4]={
  {{48,55,60,64},{45,52,57,60},{41,48,53,57},{43,50,55,59}},
@@ -80,25 +91,33 @@ static int chord_note(unsigned s,unsigned c,int voice,int extra_octaves){
  return n<0?0:n>127?127:n;
 }
 static uint32_t chord_step(unsigned s,unsigned c,int voice,int extra_octaves){return pitch_table[chord_note(s,c,voice,extra_octaves)];}
+/* Select an octave inversion nearest the previous voice while retaining ascending voices. */
+static void next_voicing(unsigned s,unsigned c){int lower=23;for(int i=0;i<4;i++){int root=chord_note(s,c,i,0),best=root,cost=999;for(int o=-2;o<=2;o++){int n=root+12*o;if(n<36||n>96||n<=lower)continue;int d=n-voicing[i];if(d<0)d=-d;int penalty=d+(o<0?-o:o);if(penalty<cost){best=n;cost=penalty;}}voicing[i]=best;lower=best;}}
+static int next_motif(void){unsigned p=motif_pos++&7u;int n=motifs[motif_variant&3u][p];if(p==7){if((rnd()&3u)==0)motif_variant=(motif_variant+1)%4;}return n;}
 /* All twelve sounds are synthesized from original oscillator/noise recipes at startup. */
+static float fm(uint32_t p,uint32_t mod,float depth){int32_t shift=(int32_t)(osc(mod)*depth*341782638.f);return osc(p+(uint32_t)shift);}
 static void build_instruments(void){
  uint32_t seed=0x12345678u;float filtered=0;
  for(unsigned k=0;k<BUILTIN_COUNT;k++){
-  uint32_t p=0,det=0;float peak=0;uint32_t base=pitch_table[60];
+  uint32_t p=0,det=0;float peak=0;uint32_t base=(uint32_t)(261.6255653*4294967296.0/FS);
+  /* Fractional-period Karplus–Strong string, and two formant resonators. */
+  float pluck[169],f1=0,f1z=0,f2=0,f2z=0;unsigned kp=0;
+  for(unsigned j=0;j<169;j++){seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;pluck[j]=((int)(seed&65535u)-32768)/32768.f;}
+  filtered=0;
   for(unsigned i=0;i<BUILTIN_LEN;i++){
    float t=(float)i/BUILTIN_LEN,tail=1.f-t,attack=t<.03f?t/.03f:1.f;
    p+=base;det+=base+base/127u;seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
    float noise=((int)(seed&65535u)-32768)/32768.f;filtered+=.035f*(noise-filtered);
    float a=osc(p),b=osc(p*2u),c=osc(p*3u),d=osc(p*5u),x=0;
    switch(k){
-    case 0:x=(a+.35f*b*tail+.13f*c*tail*tail)*tail*tail;break;
-    case 1:x=(a+.25f*osc(p*2u+p/9u)+.10f*osc(p*5u+p/7u))*tail;break;
-    case 2:x=(a+.32f*osc(p*4u+p/3u)+.15f*d)*tail*tail;break;
-    case 3:x=(a+.30f*osc(det)+.16f*c+.08f*d)*attack*tail;break;
-    case 4:x=(a+.23f*b+.18f*osc(det*2u)+.11f*c)*attack*tail;break;
+    case 0:{float env=tail*tail;float index=.25f+2.2f*env*env;x=(.65f*fm(p,p*2u,index)+.23f*fm(det,det*3u,index*.45f)+.12f*a)*env;break;}
+    case 1:x=(.62f*a+.22f*osc(p*2u+p/9u)*tail+.10f*osc(p*5u+p/7u)*tail*tail+.06f*fm(p,p*3u,tail))*tail;break;
+    case 2:x=(.68f*fm(p,p*3u+p/3u,1.4f*tail)+.22f*osc(p*4u+p/3u)*tail+.10f*d*tail*tail)*tail*tail;break;
+    case 3:{float excitation=.55f*a+.23f*b+.12f*c+.08f*osc(p*4u)+.06f*d;float y1=.012f*excitation+1.97f*f1-.978f*f1z;float y2=.015f*excitation+1.92f*f2-.967f*f2z;f1z=f1;f1=y1;f2z=f2;f2=y2;x=(.48f*a+.22f*y1+.12f*y2+.08f*osc(det))*attack*tail;break;}
+    case 4:{uint32_t vib=(uint32_t)i*439000u;int32_t phase_mod=(int32_t)(osc(vib)*18000000.f);uint32_t q=p+(uint32_t)phase_mod;float bow=osc(q)+.35f*osc(q*2u)+.20f*osc(q*3u)+.12f*osc(q*4u);x=(.55f*bow+.30f*osc(det)+.11f*filtered)*attack*tail;break;}
     case 5:x=(a+.25f*b+.12f*c+.08f*osc(p/2u))*attack*tail;break;
     case 6:x=(a+.45f*c*tail+.15f*d*tail)*tail*tail;break;
-    case 7:x=(a+.28f*b+.12f*c+.06f*d)*tail*tail*tail;break;
+    case 7:{unsigned next=(kp+1)%169u;float z=pluck[kp];pluck[kp]=.997f*(.56f*z+.44f*pluck[next]);kp=next;x=(.75f*z+.25f*a*tail)*tail;break;}
     case 8:x=(.7f*a+.35f*osc(det)+.20f*osc(p/2u))*attack*tail;break;
     case 9:x=(a+.30f*osc(p*3u+p/4u)+.18f*d)*tail*tail;break;
     case 10:x=(noise*.32f+filtered*.9f)*(.65f+.35f*osc((uint32_t)i*32000u))*attack*tail;break;
@@ -129,19 +148,26 @@ static int estimate_root(const short *s,unsigned n){
 int ambient_sample_root(void){return external_root;}
 static int clamp(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
 int bt_gain(int v){v=clamp(v,0,100);return 65536*(v<50?2*v:18*v-800)/1000;}
-void ambient_init(unsigned seed){
+unsigned ambient_quality_rate(int mode){return mode==0?22050u:mode==1?32000u:44100u;}
+void ambient_init(unsigned seed){ambient_init_quality(seed,2);}
+void ambient_init_quality(unsigned seed,int quality){
+ reverb_lines=quality==0?4:8;motif_pos=motif_variant=0;
+ dsp_rate=ambient_quality_rate(quality);rate_scale=(float)dsp_rate/FS;time_scale=(float)FS/dsp_rate;
+ resample_phase=0;resample_ready=0;memset(resample_a,0,sizeof resample_a);memset(resample_b,0,sizeof resample_b);
+ for(int i=0;i<4;i++)diff_taps[i]=(unsigned)(diff_len[i]*rate_scale);
+ shimmer_window=(unsigned)(1024*rate_scale);shimmer_window&=~1u;
  external_len=rec_frames=rec_pos=0;rec_ordered=0;
  recycled_len[0]=recycled_len[1]=0;atomic_store(&recycle_active,-1);atomic_store(&recycle_requested,-1);atomic_store(&recycle_enabled,0);external_root=-1;atomic_store(&rec_state,0);atomic_store(&source_enabled,0);
  atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);memset(held_env,0,sizeof held_env);memset(held_phase,0,sizeof held_phase);perf_wait=perf_index=0;
  hist_write=hist_count=wow=flutter=0;memset(history,0,sizeof history);sleep_level=1;atomic_store(&sleep_gain,1000);atomic_store(&meter,0);
  noise_rng=(seed^0x9e3779b9u)|1u;shimmer_pos=shimmer_phase=diff_pos=0;
- memset(shimmer_buf,0,sizeof shimmer_buf);memset(diff_buf,0,sizeof diff_buf);
+ shimmer_feedback=shimmer_low=0;memset(shimmer_buf,0,sizeof shimmer_buf);memset(diff_buf,0,sizeof diff_buf);
  memset(chorus,0,sizeof chorus);memset(hp,0,sizeof hp);chorus_pos=wind_phase=chorus_phase=roam_phase=0;grain_norm=1; tune_key=tune_scale=0;tune_octave=50;
  rng=seed?seed:1;pos=tick=chord=grainwait=current_scene=0;level=0;
- chord_length=FS*14u;bell_wait=FS*2u;transition=TRANSITION;
+ chord_length=dsp_rate*14u;bell_wait=dsp_rate*2u;transition=TRANSITION;
  memset(bells,0,sizeof bells);memset(old_phase,0,sizeof old_phase);memset(old_inc,0,sizeof old_inc);
- for(int i=0;i<128;i++)pitch_table[i]=(uint32_t)(440.0*pow(2.0,(i-69)/12.0)*4294967296.0/FS);
- for(int i=0;i<4;i++){drift[i]=rnd();drift_step[i]=3500u+1900u*(unsigned)i;}
+ for(int i=0;i<128;i++){double step=440.0*pow(2.0,(i-69)/12.0)*4294967296.0/dsp_rate;pitch_table[i]=(uint32_t)(step>1073741823.0?1073741823.0:step);}
+ for(int i=0;i<4;i++){drift[i]=rnd();drift_step[i]=(unsigned)((3500u+1900u*(unsigned)i)*time_scale);}
  mood[0]=1; mood[1]=mood[2]=0;
  revpos=0;memset(rev,0,sizeof rev);memset(damp,0,sizeof damp);
  memset(left,0,sizeof left);memset(right,0,sizeof right);memset(grains,0,sizeof grains);memset(phase,0,sizeof phase);memset(lp,0,sizeof lp);
@@ -163,8 +189,8 @@ void ambient_init(unsigned seed){
  int defaults[PARAMS]=AMBIENT_DEFAULTS;
  for(int i=0;i<PARAMS;i++){atomic_store(&params[i],defaults[i]);smooth[i]=defaults[i]/100.f;}
  wave_select=smooth[WAVEFORM]*3.f;
- for(int i=0;i<4;i++)inc[i]=chord_step(0,0,i,0);
- chord_length=(unsigned)(FS*(4.f+20.f*(1.f-smooth[TEMPO])));
+ for(int i=0;i<4;i++){voicing[i]=chord_note(0,0,i,0);inc[i]=pitch_table[voicing[i]];}
+ chord_length=(unsigned)(dsp_rate*(4.f+20.f*(1.f-smooth[TEMPO])));
  
  atomic_store(&scene,0);atomic_store(&playing,1);atomic_store(&freeze,0);atomic_store(&pending,0);
 }
@@ -207,12 +233,12 @@ void ambient_notes_off(void){atomic_store(&held_notes,0);atomic_store(&pressed_n
 static void grain(int n){
  for(int i=0;i<GRAINS;i++)if(grains[i].age>=grains[i].len){
   grains[i].phase=rnd();grains[i].step=chord_step(current_scene,chord,n,1+(rnd()%3==0?1:0));
-  grains[i].age=0;grains[i].len=(unsigned)(FS*(.04f+1.46f*smooth[SIZE]));
+  grains[i].age=0;grains[i].len=(unsigned)(dsp_rate*(.04f+1.46f*smooth[SIZE]));
   grains[i].shape=smooth[WINDOW];grains[i].reverse=(rnd()%100u)<(unsigned)(smooth[REVERSE]*100.f);
   float pitch=powf(2.f,2.f*smooth[PITCH]-1.f);
   double scaled_step=(double)grains[i].step*pitch;grains[i].step=scaled_step>2147483647.0?2147483647u:(uint32_t)scaled_step;
   grains[i].pan=.5f+((rnd()%1000)/1000.f-.5f)*smooth[SPREAD];grains[i].amp=.10f;
-  grains[i].sampled=hist_count>=FS*4u && rnd()%4!=0;
+  grains[i].sampled=hist_count>=dsp_rate*4u && rnd()%4!=0;
   int timbre=atomic_load(&params[TIMBRE])*13/101;
   if(timbre>0)grains[i].sampled=timbre+2;
   else if(external_len>=2&&atomic_load(&source_enabled))grains[i].sampled=2;
@@ -233,6 +259,7 @@ static void grain(int n){
      if(ratio<.125f)ratio=.125f;
      if(ratio>4.f)ratio=4.f;
      grains[i].rate=(unsigned)(ratio*65536.f);}
+    grains[i].rate=(unsigned)(grains[i].rate*time_scale);
     grains[i].read=(unsigned)(loc*(len-1));
    }
   }
@@ -241,20 +268,21 @@ static void grain(int n){
  }
 }
 static void change_chord(unsigned next_scene,unsigned next_chord){
- for(int i=0;i<4;i++){old_phase[i]=phase[i];old_inc[i]=inc[i];inc[i]=chord_step(next_scene,next_chord,i,0);}
+ next_voicing(next_scene,next_chord);
+ for(int i=0;i<4;i++){old_phase[i]=phase[i];old_inc[i]=inc[i];inc[i]=pitch_table[voicing[i]];}
  current_scene=next_scene;chord=next_chord;tick=0;
- chord_length=(unsigned)(FS*(4.f+20.f*(1.f-smooth[TEMPO])))*(85u+rnd()%31u)/100u;
+ chord_length=(unsigned)(dsp_rate*(4.f+20.f*(1.f-smooth[TEMPO])))*(85u+rnd()%31u)/100u;
  transition=0;
 }
 static void bell(int n){
  for(int i=0;i<6;i++)if(bells[i].age>=bells[i].len){
  bells[i].phase=0; bells[i].step=chord_step(current_scene,chord,n,1+((rnd()%100)<(unsigned)(smooth[SPREAD]*60)?1:0));
- bells[i].age=0;bells[i].len=FS*(3u+rnd()%5u);
+ bells[i].age=0;bells[i].len=dsp_rate*(3u+rnd()%5u);
  bells[i].env=.045f+(rnd()%30)*.001f;bells[i].pan=.5f+((rnd()%1000)/1000.f-.5f)*smooth[SPREAD];break;
  }
 }
 static short pcm(float x){if(x>0.95f)x=.95f;if(x<-.95f)x=-.95f;return (short)(x*32767.f);}
-void ambient_render(short *out,int frames){
+static void render_dsp(short *out,int frames){
  int requested=atomic_load(&recycle_requested);
  if(requested!=atomic_load(&recycle_active)){
   /* Retire old grains before releasing their immutable sample slot to the UI. */
@@ -262,8 +290,7 @@ void ambient_render(short *out,int frames){
   atomic_store(&recycle_active,requested);
  }
  float p[PARAMS];for(int j=0;j<PARAMS;j++)p[j]=atomic_load(&params[j])/100.f;
- float sleep_target=atomic_load(&sleep_gain)/1000.f;int peak=0;
- int capture=atomic_load(&rec_state);if(capture==1&&rec_frames){rec_ordered=0;atomic_store(&rec_state,3);capture=3;}
+ float sleep_target=atomic_load(&sleep_gain)/1000.f;
  int on=atomic_load(&playing),hold=atomic_load(&freeze),s=atomic_load(&scene),note=atomic_exchange(&pending,0);
  if((unsigned)s!=current_scene&&transition>=TRANSITION)change_chord((unsigned)s,0);
  unsigned key=(unsigned)atomic_load(&params[KEY]),scale=(unsigned)atomic_load(&params[SCALE]),octave=(unsigned)atomic_load(&params[OCTAVE]);
@@ -273,17 +300,18 @@ void ambient_render(short *out,int frames){
  uint32_t perf_pitch[4];for(int i=0;i<4;i++)perf_pitch[i]=chord_step(current_scene,chord,i,1);
  /* RT60 mapping, recalculated once per callback rather than per sample. */
  float rt=1.5f+58.5f*smooth[DECAY]*smooth[DECAY];
- float decay=powf(.001f,18285.f/(FS*rt));
+ float decay[8];for(int j=0;j<reverb_lines;j++)decay[j]=powf(.001f,revlen[j]/(FS*rt));
+ float reflection=2.f/reverb_lines;
  if(note&&on){grain(note-1);bell(note-1);}
  for(int f=0;f<frames;f++){
   /* Smooth control values every eighth sample; expensive control work stays off the hot path. */
-  if((f&7)==0)for(int j=0;j<PARAMS;j++)smooth[j]+=(p[j]-smooth[j])*.003993f;
+  if((f&7)==0)for(int j=0;j<PARAMS;j++)smooth[j]+=(p[j]-smooth[j])*(.003993f*time_scale);
   wave_select=smooth[WAVEFORM]*3.f;
-  level+=((float)on-level)*.0001f;
-  if(on&&!hold&&++tick>=chord_length&&transition>=TRANSITION)change_chord(current_scene,(chord+1+rnd()%2)%4);
-  if(on&&!hold&&bell_wait>0&&--bell_wait==0){if(smooth[RATE]>.001f)bell((int)(rnd()%4));bell_wait=(unsigned)(FS*(.6f+8.f*(1-smooth[RATE]))*(.7f+(rnd()%601)/1000.f));}
-  for(int j=0;j<3;j++)mood[j]+=(((unsigned)j==current_scene?1.f:0.f)-mood[j])*.00002f;
-  if(on&&!hold&&smooth[DENSITY]>.001f&&grainwait++>=(unsigned)(FS*(.04f+1.76f*(1-smooth[DENSITY])*(1-smooth[DENSITY])))){grainwait=0;grain((int)(rnd()%4));}
+  level+=((float)on-level)*(.0001f*time_scale);
+  if(on&&!hold&&++tick>=chord_length&&transition>=TRANSITION)change_chord(current_scene,(chord+1)%4);
+  if(on&&!hold&&bell_wait>0&&--bell_wait==0){if(smooth[RATE]>.001f)bell(next_motif());bell_wait=(unsigned)(dsp_rate*(.6f+8.f*(1-smooth[RATE]))*(.7f+(rnd()%601)/1000.f));}
+  for(int j=0;j<3;j++)mood[j]+=(((unsigned)j==current_scene?1.f:0.f)-mood[j])*(.00002f*time_scale);
+  if(on&&!hold&&smooth[DENSITY]>.001f&&grainwait++>=(unsigned)(dsp_rate*(.04f+1.76f*(1-smooth[DENSITY])*(1-smooth[DENSITY])))){grainwait=0;grain((int)(rnd()%4));}
   float a=0,b=0;
   float mix=(float)transition/TRANSITION;
   if(transition<TRANSITION)transition++;
@@ -300,7 +328,7 @@ void ambient_render(short *out,int frames){
   }
   for(int i=0;i<6;i++)if(bells[i].age<bells[i].len){
    float t=(float)bells[i].age/bells[i].len;
-   float attack=bells[i].age<FS/25u?(float)bells[i].age/(FS/25u):1.f;
+   float attack=bells[i].age<dsp_rate/25u?(float)bells[i].age/(dsp_rate/25u):1.f;
    float tail=1.f-t;float env=attack*tail*tail*bells[i].env;
    bells[i].phase+=bells[i].step;bells[i].age++;
    float x=(voice(bells[i].phase)+.26f*voice(bells[i].phase*3u))*env*smooth[BELL_GAIN];
@@ -309,14 +337,14 @@ void ambient_render(short *out,int frames){
   /* Six playable styles: soft repeats, sustain, swell, arp, rolled chord, grain stream. */
   if(on&&held){if(perf_wait)perf_wait--;else{
     unsigned n=perf_index++%4u;for(unsigned j=0;j<4&&!(held&(1u<<n));j++)n=(n+1)%4u;
-    if(style==0){bell((int)n);grain((int)n);perf_wait=FS;}
-    else if(style==3){bell((int)((n+perf_index)%4));perf_wait=FS/3u;}
-    else if(style==4){bell((int)((n+perf_index)%4));perf_wait=(perf_index%4u)?FS/12u:FS;}
-    else if(style==5){grain((int)n);perf_wait=FS/12u;}else perf_wait=FS/4u;
+    if(style==0){bell((int)n);grain((int)n);perf_wait=dsp_rate;}
+    else if(style==3){bell((int)((n+perf_index)%4));perf_wait=dsp_rate/3u;}
+    else if(style==4){bell((int)((n+perf_index)%4));perf_wait=(perf_index%4u)?dsp_rate/12u:dsp_rate;}
+    else if(style==5){grain((int)n);perf_wait=dsp_rate/12u;}else perf_wait=dsp_rate/4u;
   }}else perf_wait=0;
   for(int i=0;i<4;i++){
    float target=(on&&(held&(1u<<i))&&(style==1||style==2))?.085f:0;
-   held_env[i]+=(target-held_env[i])*(style==2?.000035f:.00035f);
+   held_env[i]+=(target-held_env[i])*((style==2?.000035f:.00035f)*time_scale);
    if(held_env[i]>.000001f){held_phase[i]+=perf_pitch[i];float v=(osc(held_phase[i])+.12f*osc(held_phase[i]*2u))*held_env[i];a+=v*.65f;b+=v*.65f;}
   }
   /* Capture dry pad/bell mix before grains and effects: no recursive feedback. */
@@ -329,7 +357,7 @@ void ambient_render(short *out,int frames){
    if(hist_count<HISTORY)hist_count++;
   }
   float ga=0,gb=0;unsigned active=0;
-  roam_phase+=16531u;
+  roam_phase+=(unsigned)(16531u*time_scale);
   for(int i=0;i<GRAINS;i++)if(grains[i].age<grains[i].len){
    active++;
    float t=(float)grains[i].age*grains[i].inv_len, env=4*t*(1-t);
@@ -360,63 +388,69 @@ void ambient_render(short *out,int frames){
    float x=source*env*grains[i].amp*smooth[GRAIN_GAIN];
    ga+=x*(1-grains[i].pan);gb+=x*grains[i].pan;
   }
-  float norm=1.f/(1.f+.18f*(active>1?active-1:0));grain_norm+=(norm-grain_norm)*.001f;
+  static const float norms[17]={1,1,.84746f,.73529f,.64935f,.58140f,.52632f,.48077f,.44248f,.40984f,.38168f,.35714f,.33557f,.31646f,.29940f,.28409f,.27027f};
+  float norm=norms[active];grain_norm+=(norm-grain_norm)*(.001f*time_scale);
   a+=ga*grain_norm;b+=gb*grain_norm;
-  float cut=.035f+.30f*smooth[TONE];
+  float cut=(.035f+.30f*smooth[TONE])*time_scale;if(cut>.95f)cut=.95f;
   lp[0]+=cut*(a-lp[0]);lp[1]+=cut*(b-lp[1]);
   /* Short stereo ensemble delay, modulated without heap allocations. */
-  chorus_phase+=39017u;wind_phase+=17003u;
+  chorus_phase+=(unsigned)(39017u*time_scale);wind_phase+=(unsigned)(17003u*time_scale);
   float wet_ch=smooth[ENSEMBLE]*.32f;
   for(int j=0;j<2;j++){
    chorus[j][chorus_pos]=lp[j];
-   float tap=620.f+osc(chorus_phase+(j?0x40000000u:0))*140.f;
+   float tap=(620.f+osc(chorus_phase+(j?0x40000000u:0))*140.f)*rate_scale;
    unsigned d=(unsigned)tap;float f=tap-d;
    float z=chorus[j][(chorus_pos-d)&2047u]*(1-f)+chorus[j][(chorus_pos-d-1)&2047u]*f;
    lp[j]+=(z-lp[j])*wet_ch;
-   hp[j]+=(.003f+.018f*smooth[LOWCUT])*(lp[j]-hp[j]);
+   hp[j]+=((.003f+.018f*smooth[LOWCUT])*time_scale)*(lp[j]-hp[j]);
   }
   chorus_pos=(chorus_pos+1)&2047u;
-  wow+=29217u;flutter+=419287u;
+  wow+=(unsigned)(29217u*time_scale);flutter+=(unsigned)(419287u*time_scale);
   float mod=osc(wow)*60.f*smooth[WOW]+osc(flutter)*12.f*smooth[FLUTTER];
-  float tap=14321.f+mod;
+  float tap=(14321.f+mod)*rate_scale;
   unsigned d=(unsigned)tap;float frac=tap-d;
   float dl=left[(pos-d)&(DELAY-1)]*(1-frac)+left[(pos-d-1)&(DELAY-1)]*frac;
-  tap=19763.f-mod;d=(unsigned)tap;frac=tap-d;
+  tap=(19763.f-mod)*rate_scale;d=(unsigned)tap;frac=tap-d;
   float dr=right[(pos-d)&(DELAY-1)]*(1-frac)+right[(pos-d-1)&(DELAY-1)]*frac;
   float fb=.25f+.50f*smooth[SPACE];
   left[pos]=lp[0]*level+dr*fb;right[pos]=lp[1]*level+dl*fb;
   pos=(pos+1)&(DELAY-1);
-  /* Four-line orthogonal feedback network with damping. Feedback stays below unity. */
-  float v[4],sum=0;
-  for(int j=0;j<4;j++){
-   float tap=revlen[j]+osc(wind_phase+0x40000000u*(unsigned)j)*smooth[WIND]*48.f;
+  /* Orthogonal Householder network: four lines in Eco, eight otherwise. */
+  float v[8],sum=0;
+  for(int j=0;j<reverb_lines;j++){
+   float tap=(revlen[j]+osc(wind_phase+0x20000000u*(unsigned)j)*smooth[WIND]*48.f)*rate_scale;
    unsigned d=(unsigned)tap;float f=tap-d;
    float z=rev[j][(revpos-d)&(REV_SIZE-1)]*(1-f)+rev[j][(revpos-d-1)&(REV_SIZE-1)]*f;
-   damp[j]+=(.04f+.45f*smooth[TONE])*(z-damp[j]);
+   damp[j]+=((.04f+.45f*smooth[TONE])*time_scale)*(z-damp[j]);
    v[j]=damp[j];sum+=v[j];
   }
   /* Original allpass diffusion and feed-forward octave-up shimmer. */
   float diffuse=(lp[0]+lp[1]-(hp[0]+hp[1])*smooth[LOWCUT])*.5f*level;
   float dry_send=diffuse, diffusion=.15f+.60f*smooth[DIFFUSE];
   for(int j=0;j<4;j++){
-   float z=diff_buf[j][(diff_pos-diff_len[j])&511u];
+   float z=diff_buf[j][(diff_pos-diff_taps[j])&511u];
    float q=diffuse-diffusion*z;
    diff_buf[j][diff_pos]=q;diffuse=z+diffusion*q;
   }
   diff_pos=(diff_pos+1)&511u;
   diffuse=dry_send*(1-smooth[DIFFUSE])+diffuse*smooth[DIFFUSE];
-  shimmer_buf[shimmer_pos]=diffuse;
-  unsigned q1=shimmer_phase&1023u,q2=(q1+512u)&1023u;
-  float w1=1.f-(float)(q1>512u?q1-512u:512u-q1)/512.f;
-  float sh=shimmer_buf[(shimmer_pos-2048u+q1)&4095u]*w1+
-           shimmer_buf[(shimmer_pos-2048u+q2)&4095u]*(1.f-w1);
-  shimmer_pos=(shimmer_pos+1)&4095u;shimmer_phase++;
-  for(int j=0;j<4;j++)rev[j][revpos]=.13f*(diffuse+sh*.5f*smooth[SHIMMER])+(v[j]-.5f*sum)*decay;
+  /* Bounded feedback: damped octave-up return plus the new diffuse input. */
+  shimmer_buf[shimmer_pos]=diffuse+.28f*smooth[SHIMMER]*shimmer_feedback;
+  unsigned half=shimmer_window/2u,q1=shimmer_phase,q2=q1+half;if(q2>=shimmer_window)q2-=shimmer_window;
+  float w1=1.f-(float)(q1>half?q1-half:half-q1)/half;
+  float sh=shimmer_buf[(shimmer_pos-2u*shimmer_window+q1)&4095u]*w1+
+           shimmer_buf[(shimmer_pos-2u*shimmer_window+q2)&4095u]*(1.f-w1);
+  shimmer_pos=(shimmer_pos+1)&4095u;if(++shimmer_phase==shimmer_window)shimmer_phase=0;
+  shimmer_low+=(.014f*time_scale)*(sh-shimmer_low);shimmer_feedback=(sh-shimmer_low)*.65f+.35f*shimmer_feedback;
+  float send=.13f*(diffuse+sh*.5f*smooth[SHIMMER]);
+  for(int j=0;j<reverb_lines;j++)rev[j][revpos]=send*(j&2?-1.f:1.f)+(v[j]-reflection*sum)*decay[j];
   revpos=(revpos+1)&(REV_SIZE-1);
-  sleep_level+=(sleep_target-sleep_level)*.0002f;
+  sleep_level+=(sleep_target-sleep_level)*(.0002f*time_scale);
   float gain=smooth[VOLUME]*level*sleep_level, wet=smooth[SPACE];
-  float l=lp[0]+dl*wet*.4f+(v[0]+v[2])*wet;
-  float r=lp[1]+dr*wet*.4f+(v[1]+v[3])*wet;
+  float rev_l=0,rev_r=0;for(int j=0;j<reverb_lines;j++){if(j&1)rev_r+=v[j]*(j&2?-1.f:1.f);else rev_l+=v[j]*(j&2?-1.f:1.f);}
+  float wet_norm=reverb_lines==8?.70710678f:1.f;
+  float l=lp[0]+dl*wet*.4f+rev_l*wet*wet_norm;
+  float r=lp[1]+dr*wet*.4f+rev_r*wet*wet_norm;
   /* Gentle bounded saturation, not a tape transport model. */
   noise_rng^=noise_rng<<13;noise_rng^=noise_rng>>17;noise_rng^=noise_rng<<5;
   float noise=((int)(noise_rng&65535u)-32768)/32768.f*.015f*smooth[HISS];
@@ -426,15 +460,35 @@ void ambient_render(short *out,int frames){
   l=l/(1.f+.25f*l*l);r=r/(1.f+.25f*r*r);
   out[2*f]=pcm(l*gain);
   out[2*f+1]=pcm(r*gain);
-  if(capture!=3){
-   recording[2*rec_pos]=out[2*f];recording[2*rec_pos+1]=out[2*f+1];
-   if(++rec_pos==SAMPLE_MAX)rec_pos=0;
-   if(rec_frames<SAMPLE_MAX)rec_frames++;
+ }
+}
+/* Batch internal rendering before streaming rational linear interpolation.
+ * The two endpoint samples and phase persist across arbitrary callback sizes.
+ * Record and recycle at the hardware sample rate, never the DSP rate. */
+void ambient_render(short *out,int frames){
+ if(frames<=0)return;
+ int capture=atomic_load(&rec_state);if(capture==1&&rec_frames){rec_ordered=0;atomic_store(&rec_state,3);capture=3;}
+ if(dsp_rate==FS)render_dsp(out,frames);
+ else {
+  for(int offset=0;offset<frames;){
+   int n=frames-offset;if(n>256)n=256;
+   short src[2*258];unsigned advance=(resample_phase+(unsigned)n*dsp_rate)/FS;
+   unsigned need=advance+(resample_ready?0u:2u);
+   if(need)render_dsp(src,(int)need);
+   unsigned k=0;
+   if(!resample_ready){memcpy(resample_a,src,2*sizeof(short));memcpy(resample_b,src+2,2*sizeof(short));k=2;resample_ready=1;}
+   for(int i=0;i<n;i++){
+    for(int ch=0;ch<2;ch++)out[2*(offset+i)+ch]=(short)(((int)resample_a[ch]*(int)(FS-resample_phase)+(int)resample_b[ch]*(int)resample_phase)/FS);
+    resample_phase+=dsp_rate;
+    if(resample_phase>=FS){resample_phase-=FS;memcpy(resample_a,resample_b,sizeof resample_a);memcpy(resample_b,src+2*k,sizeof resample_b);k++;}
+   }
+   offset+=n;
   }
-  int apeak=out[2*f];if(apeak<0)apeak=-apeak;
-  int bpeak=out[2*f+1];if(bpeak<0)bpeak=-bpeak;
-  if(apeak>peak)peak=apeak;
-  if(bpeak>peak)peak=bpeak;
+ }
+ int peak=0;
+ for(int f=0;f<frames;f++){
+  if(capture!=3){recording[2*rec_pos]=out[2*f];recording[2*rec_pos+1]=out[2*f+1];if(++rec_pos==SAMPLE_MAX)rec_pos=0;if(rec_frames<SAMPLE_MAX)rec_frames++;}
+  int a=out[2*f],b=out[2*f+1];if(a<0)a=-a;if(b<0)b=-b;if(a>peak)peak=a;if(b>peak)peak=b;
  }
  atomic_store(&meter,peak);
 }

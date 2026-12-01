@@ -228,3 +228,23 @@ The next three milestones are the agreed implementation priorities, in order. Al
 ### Release policy
 
 Keep development in small testable milestones. All releases must pass portable regression tests, host simulation, MIPS build and package verification. A stable designation additionally requires physical Q2 validation. Features that exceed the device's CPU, RAM or battery budget should be optional, optimized or deferred rather than compromising playback.
+
+### Wallpaper installation and validation
+
+The original v0.3.0-alpha release predates the 30 world wallpapers. Build the current source or install a newer verified release. Extract the entire `ambient.zip` at the SD root, merging `.ambient/` and its `wallpapers/` directory (back up personal files first). Copying only the executable does not install the artwork. The 36 built-in files are IDs 0–5 and 7–36; the optional custom slot is ID 6 and is skipped if absent. The picker reports missing or malformed files and refuses to select them. `make host && python3 tests/wallpapers.py` verifies all 36 through the actual picker by comparing rendered pixels and saved selection. `make` verifies the installation ZIP, including all 36 distinct files.
+
+### V4 sound engine progress
+
+The original generated instrument library now uses phase modulation for piano and glass bells, modal partials for bowls, resonant formant filters for choir, detuned vibrato-rich strings, and a Karplus–Strong harp model. The shimmer path has a bounded damped feedback return; overlap normalization uses a precomputed table. These are first-pass sound designs, not acoustic emulation guarantees. WAV import accepts PCM 8/16/24/32-bit and IEEE 32-bit float mono/stereo, rejects truncated data and handles nonfinite float samples safely. All sources still run at 44.1 kHz pending the independent sample-rate milestone. The 36-wallpaper package and picker checks remain mandatory.
+
+### V4 selectable DSP quality
+
+Menu quality selects Eco (22,050 Hz), Balanced (32,000 Hz), or High (44,100 Hz). Restart Ambient to apply the persisted setting; High remains the default. Hardware output, imported sample buffers and retrospective WAV recording remain 44.1 kHz. Internal oscillator increments, envelopes, timing, grain source rates and delay taps scale with DSP rate. Lower modes use streaming linear interpolation with persistent endpoints and rational phase. This is an initial implementation; anti-alias quality, battery savings, audio continuity and CPU load require measurement on hardware. The 36-wallpaper checks remain release gates.
+
+### V4 musical and reverb refinement
+
+Automatic bell phrases now reuse four eight-note motifs, with occasional motif changes. Chords advance through the scene progression in sequence, and pad voices choose nearby octave inversions for smoother transitions. The reverb uses an eight-line modulated Householder feedback network in Balanced/High and four lines in Eco, with per-line decay coefficients and stereo sign distribution. Strum timing follows the internal DSP rate. Listening tests and measured RT60, CPU and battery benchmarks remain required. All 36 wallpaper checks remain mandatory.
+
+### Detailed world wallpaper artwork
+
+The wallpaper builder accepts an optional complete 30-image source pack in `assets/world-wallpapers/`, with original PNG artwork and `names.txt`. The package includes matching display names, 36 distinct RGB565 wallpapers, and keeps IDs 0–5 unchanged. The approved detailed artwork must be added to that source directory before release; until it is present, builds retain the procedural world set. See `assets/wallpapers/README.md` for installation and validation instructions.

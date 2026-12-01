@@ -5,6 +5,8 @@
 enum { VOLUME, DENSITY, SPACE, WARMTH, POSITION, SPRAY, SIZE, DECAY, SHIMMER, TONE, RATE, SPREAD, LAYERS, DRIFT, WOW, FLUTTER, HISS, DRIVE, PAD_GAIN, GRAIN_GAIN, BELL_GAIN, KEY, SCALE, WAVEFORM, TEMPO, PITCH, REVERSE, ROAM, WINDOW, WIND, ENSEMBLE, LOWCUT, DIFFUSE, TIMBRE, OCTAVE, STYLE, DJ_DEPTH, PARAMS };
 #define AMBIENT_DEFAULTS {28,45,65,60,35,45,60,75,25,45,45,50,50,30,30,15,0,25,60,45,30,0,0,0,50,50,0,20,50,15,15,0,55,0,50,0,50}
 void ambient_init(unsigned seed);
+void ambient_init_quality(unsigned seed,int quality);
+unsigned ambient_quality_rate(int mode);
 void ambient_param(int p, int value);
 void ambient_scene(int scene);
 void ambient_play(int on);

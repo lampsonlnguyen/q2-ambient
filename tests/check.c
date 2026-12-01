@@ -37,6 +37,12 @@ int main(void){
  assert(ambient_meter()<=1);
  ambient_sleep_gain(1000);for(int k=0;k<200;k++)block();
  assert(ambient_meter()>0);
+ /* Wavetable selector must produce a different signal for sine and saw. */
+ static short sine_shape[512],saw_shape[512];
+ ambient_init(456);ambient_param(VOLUME,100);ambient_param(DENSITY,0);ambient_param(RATE,0);ambient_param(WAVEFORM,0);ambient_render(sine_shape,256);
+ ambient_init(456);ambient_param(VOLUME,100);ambient_param(DENSITY,0);ambient_param(RATE,0);ambient_param(WAVEFORM,67);ambient_render(saw_shape,256);
+ assert(memcmp(sine_shape,saw_shape,sizeof sine_shape)!=0);
+ ambient_init(123);
  ambient_render(out,127);
  char path[]="/tmp/ambient-wav-XXXXXX";int fd=mkstemp(path);assert(fd>=0);close(fd);
  short stereo[]={1000,-1000,3000,1000,-32768,-32768};

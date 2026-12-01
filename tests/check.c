@@ -23,7 +23,7 @@ int main(void){
   if(k%1500==0){ambient_scene((k/1500)%3);ambient_note(k%4);}
   if(k==3000)ambient_freeze(1);
   if(k==4500)ambient_freeze(0);
-  if(k==6000){ambient_param(SPACE,100);ambient_param(DENSITY,100);ambient_param(VOLUME,100);}
+  if(k==6000){for(int p=0;p<PARAMS;p++)ambient_param(p,100);}
   block();
  }
  assert(peak>100);

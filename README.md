@@ -197,13 +197,13 @@ The next three milestones are the agreed implementation priorities, in order. Al
 - [ ] Expand the factory collection, match presets with suitable wallpapers, and retain personal preset slots.
 
 **V5.2 — Animated environments**
-- [ ] Add optional falling petals, snow, rain, shooting stars and moving water.
-- [ ] Add gradual day-to-night scenery transitions and note-reactive stars.
-- [ ] Extend the original destination-inspired wallpaper collection and retain the existing custom slot.
+- [x] Add optional falling petals, snow, rain, twinkling stars and moving water.
+- [x] Add gradual day-to-night scenery transitions and output-level-reactive stars.
+- [x] Extend the original destination-inspired wallpaper collection and retain the existing custom slot.
 - [ ] Allow animation to be disabled; measure rendering cost and preserve the existing framebuffer orientation.
 
 **V5.3 — Usability**
-- [ ] Interactive tutorial explaining the controls and starting from factory presets.
+- [x] Optional in-app Quick Start guide explaining controls and factory presets.
 - [ ] Test menu navigation, knob reset, preset selection, wallpaper browsing and accessibility on the Q2.
 - [ ] Validate backwards-compatible settings and firmware-compatible application updates.
 
@@ -280,3 +280,7 @@ Menu → Animate cycles Off (default), Auto, Snow, Rain, Petals, Stars, Water an
 ### V5 Sakura Japan
 
 Sakura Japan is the twelfth built-in wallpaper (stable ID 42). Its original landscape PNG is converted to RGB565 during the normal build. Auto animation maps it to falling petals, and Zen Garden selects the new artwork. The previous eleven wallpaper IDs are unchanged. Animation remains opt-in via Menu → Animate → Auto.
+
+### V0.5.0 release candidate
+
+V5 includes four factory sounds, twelve built-in wallpapers (IDs 0–5 and 37–42), optional custom artwork, six optional animation effects, and Menu → Quick Start, a four-page guide that does not interrupt startup. Rain remains mapped to Mist Forest; Sakura Japan uses petals and Vietnam Beach uses water. The automated release workflow requires host checks, MIPS cross-compilation and package verification. Physical Q2 navigation, audio, battery, thermal and upgrade validation remain outstanding. The release is a prerelease.

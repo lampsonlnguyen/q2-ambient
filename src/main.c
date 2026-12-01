@@ -14,9 +14,9 @@ static int values[PARAMS]=AMBIENT_DEFAULTS;
 static int page=0;
 static const int banks[6][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHIMMER,TONE},{RATE,SPREAD,LAYERS,DRIFT},{WOW,FLUTTER,HISS,DRIVE},{PAD_GAIN,GRAIN_GAIN,BELL_GAIN,VOLUME},{KEY,SCALE,WAVEFORM,TEMPO}};
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
-static int hidden, auto_mode=1, sleep_index;
+static int hidden, auto_mode=1, auto_dj=1, sleep_index;
 #define WALL_COUNT 7
-#define MENU_COUNT 9
+#define MENU_COUNT 10
 static int wallpaper, wall_mode, wall_cached=-1;
 static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM"};
 #define ART_W 320
@@ -124,10 +124,10 @@ static void draw(long long ms){
  snprintf(source,sizeof source,"SOURCE %s",sample_on?"WAV":"LIVE");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",source,ambient_record_status()?"RECORD BUSY":"RECORD 20 SEC",timer,"BACK"};
- for(int i=0;i<MENU_COUNT;i++){int y=44+i*25;rect(38,y,W-76,23,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+8,items[i],1,i==menu_row?c:white);}
- center(W/2,274,message,1,muted);
- center(W/2,291,"WHEEL  CENTRE  RETURN",1,muted);
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",source,ambient_record_status()?"RECORD BUSY":"RECORD 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF","BACK"};
+ for(int i=0;i<MENU_COUNT;i++){int y=40+i*22;rect(38,y,W-76,20,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+7,items[i],1,i==menu_row?c:white);}
+ center(W/2,271,message,1,muted);
+ center(W/2,292,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
  if(hidden){landscape(ms,0,H);plat_show(canvas);return;}
@@ -158,15 +158,16 @@ static void draw(long long ms){
  plat_show(canvas);
 }
 static int write_extra(FILE *fp){
- if(fprintf(fp,"V2 %d",page)<0)return 0;
+ if(fprintf(fp,"V3 %d %d",page,auto_dj)<0)return 0;
  for(int i=4;i<PARAMS;i++)if(fprintf(fp," %d",values[i])<0)return 0;
  return fputc('\n',fp)!=EOF;
 }
 static void read_extra(FILE *fp){
- int p,v[PARAMS-4];char mark[8];
- if(fscanf(fp,"%7s%d",mark,&p)!=2||strcmp(mark,"V2")||p<0||p>=6)return;
+ int p,v[PARAMS-4],dj=1;char mark[8];
+ if(fscanf(fp,"%7s%d",mark,&p)!=2||(strcmp(mark,"V2")&&strcmp(mark,"V3"))||p<0||p>=6)return;
+ if(!strcmp(mark,"V3")&&fscanf(fp,"%d",&dj)!=1)return;
  for(int i=0;i<PARAMS-4;i++)if(fscanf(fp,"%d",&v[i])!=1||v[i]<0||v[i]>100)return;
- memcpy(values+4,v,sizeof v);page=p;
+ memcpy(values+4,v,sizeof v);page=p;auto_dj=!!dj;
 }
 static int preset_io(int write){
  char path[512],tmp[512];snprintf(path,sizeof path,"%s/preset%d.txt",plat_dir(),preset_slot+1);
@@ -196,7 +197,8 @@ static void menu_action(int row){
  case 5:if(sample_available){sample_on=!sample_on;ambient_source(sample_on);}else message="ADD SAMPLE WAV";break;
  case 6:if(!playing||!audio_ok)message="START PLAYBACK";else message=ambient_record_start()?"RECORDING 20 SEC":"RECORD BUSY";break;
  case 7:cycle_sleep(plat_ms());break;
- case 8:menu=0;break;
+ case 8:auto_dj=!auto_dj;break;
+ case 9:menu=0;break;
  }
 }
 static void export_record(void){
@@ -221,7 +223,7 @@ int main(int argc,char **argv){
  char sample_path[512];snprintf(sample_path,sizeof sample_path,"%s/sample.wav",plat_dir());
  unsigned imported=wav_load_mono(sample_path,ambient_sample_buffer(),AMBIENT_SAMPLE_MAX);
  ambient_sample_loaded(imported);sample_available=imported>=2;apply();audio_ok=plat_audio_start(ambient_render);
- long long next=0,back=-1,lastwheel=0,last_input=plat_ms(),next_scene=last_input+180000,next_wall=last_input+180000;
+ long long next=0,back=-1,lastwheel=0,last_input=plat_ms(),next_scene=last_input+180000,next_wall=last_input+180000,next_evolve=last_input+30000;
  int acc=0,done=0;
  while(!done){
  event_t e;long long now=plat_ms();
@@ -235,7 +237,7 @@ int main(int argc,char **argv){
  if(was_hidden&&((e.kind=='t'&&e.what=='d')||e.kind=='w'||(e.kind=='k'&&e.what=='d'&&e.a==218))){acc=0;}
  else if(menu){
  if(e.kind=='w'){int d=e.a;if(d>200)d=200;if(d< -200)d=-200;acc-=d;int n=acc/13;acc%=13;menu_row=(menu_row+n%MENU_COUNT+MENU_COUNT)%MENU_COUNT;}
- else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=44&&e.b<44+25*MENU_COUNT){menu_row=(e.b-44)/25;menu_action(menu_row);}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=40&&e.b<40+22*MENU_COUNT){menu_row=(e.b-40)/22;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
  }else if(e.kind=='w'){
  if(now-lastwheel>250)acc=0;
@@ -264,6 +266,11 @@ int main(int argc,char **argv){
  if(ambient_record_status()==3)export_record();
  if(auto_mode&&playing&&!frozen&&now>=next_scene){scene=(scene+1)%3;next_scene=now+180000;apply();}
  else if(!playing||frozen)next_scene=now+180000;
+ if(auto_dj&&playing&&!frozen&&now>=next_evolve){
+  static const int evolve[]={POSITION,SPRAY,DENSITY,DECAY,SHIMMER,RATE,SPREAD,DRIFT,WOW,FLUTTER};
+  for(int k=0;k<2;k++){int p=evolve[rand()%(sizeof evolve/sizeof evolve[0])];int delta=(rand()%11)-5;values[p]+=delta;if(values[p]<0)values[p]=0;if(values[p]>100)values[p]=100;}
+  next_evolve=now+25000+(rand()%20001);apply();
+ }
  if(wall_mode==3&&wallpaper!=scene*2)choose_wall(scene*2);
  if(now>=next_wall){next_wall=now+180000;if(wall_mode==1)choose_wall((wallpaper+1)%6);else if(wall_mode==2)choose_wall((wallpaper+1+rand()%5)%6);}
  if(now>=next){draw(now);next=now+(hidden?200:100);}

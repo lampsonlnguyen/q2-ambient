@@ -10,7 +10,7 @@ static const factory_value factory_1[]={{DENSITY,38},{SPACE,90},{DECAY,90},{SHIM
 static const factory_value factory_2[]={{DENSITY,32},{SPACE,58},{DECAY,60},{SHIMMER,14},{RATE,35},{PAD_GAIN,28},{GRAIN_GAIN,50},{BELL_GAIN,38},{TIMBRE,10},{WOW,45},{FLUTTER,25},{HISS,18},{DJ_DEPTH,12}};
 static const factory_value factory_3[]={{DENSITY,50},{SPACE,80},{DECAY,75},{SHIMMER,25},{RATE,15},{PAD_GAIN,35},{GRAIN_GAIN,60},{BELL_GAIN,12},{TIMBRE,96},{SIZE,85},{ROAM,40},{DJ_DEPTH,15}};
 static const factory_preset factory_presets[]={
- {"ZEN GARDEN","SOFT BELLS AND GENTLE REVERB",37,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
+ {"ZEN GARDEN","SOFT BELLS AND GENTLE REVERB",42,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
  {"DEEP SPACE","LONG DRONES AND SHIMMER",2,2,factory_1,sizeof factory_1/sizeof factory_1[0]},
  {"RAINY EVENING","FELT PIANO AND WARM TAPE",39,1,factory_2,sizeof factory_2/sizeof factory_2[0]},
  {"OCEAN DREAMS","SLOW GRANULAR TEXTURES",41,1,factory_3,sizeof factory_3/sizeof factory_3[0]}

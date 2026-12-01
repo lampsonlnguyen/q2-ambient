@@ -276,3 +276,7 @@ The eleventh built-in wallpaper is Vietnam Beach (stable ID 41), paired with Oce
 ### V5.2 — Animated environments
 
 Menu → Animate cycles Off (default), Auto, Snow, Rain, Petals, Stars, Water and Day Night. Auto selects a matching lightweight effect for the retained artwork; Vietnam Beach uses water, Cozy Snowy Cabin uses snow. Effects are drawn only in the visual layer, without modifying PNG/RGB565 assets or the audio engine. The picker always shows the unanimated image. Animation mode is saved in the backward-compatible wallpaper state file. Off reduces full-screen redraw frequency to 2 Hz. Stars react subtly to output level; Day Night applies a gradual twenty-minute color cycle. The water effect is a stylized moving highlight overlay, not a geometric simulation. Rendering cost and battery savings require physical measurements. The eleven built-in wallpapers remain unchanged.
+
+### V5 Sakura Japan
+
+Sakura Japan is the twelfth built-in wallpaper (stable ID 42). Its original landscape PNG is converted to RGB565 during the normal build. Auto animation maps it to falling petals, and Zen Garden selects the new artwork. The previous eleven wallpaper IDs are unchanged. Animation remains opt-in via Menu → Animate → Auto.

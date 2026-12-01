@@ -10,7 +10,7 @@ static inline int env_effect(int mode,int id){
  switch(id){
  case 39:case 2:return ENV_SNOW;
  case 4:return ENV_RAIN;
- case 3:case 37:return ENV_PETALS;
+ case 3:case 37:case 42:return ENV_PETALS;
  case 1:case 41:return ENV_WATER;
  case 38:case 0:return ENV_STARS;
  case 5:case 40:return ENV_DAY_NIGHT;

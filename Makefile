@@ -26,7 +26,7 @@ $(DIST)/CREDITS.md: CREDITS.md
 	mkdir -p $(DIST)
 	cp $< $@
 WALLPAPERS := $(addprefix assets/wallpapers/,$(addsuffix .rgb565,0 1 2 3 4 5))
-WORLD_IDS := 37 38 39 40 41
+WORLD_IDS := 37 38 39 40 41 42
 WORLD_ART := $(addprefix assets/world-wallpapers/,$(addsuffix .png,$(WORLD_IDS))) assets/world-wallpapers/names.txt
 WORLD_TARGETS := $(addprefix $(DIST)/wallpapers/,$(addsuffix .rgb565,$(WORLD_IDS))) $(DIST)/wallpapers/world-names.txt
 WALL_TARGETS := $(patsubst assets/wallpapers/%,$(DIST)/wallpapers/%,$(WALLPAPERS)) $(WORLD_TARGETS)

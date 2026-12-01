@@ -7,6 +7,7 @@ static pix a[W*H],b[W*H];
 int main(void){
  assert(env_effect(ENV_AUTO,39)==ENV_SNOW);
  assert(env_effect(ENV_AUTO,41)==ENV_WATER);
+ assert(env_effect(ENV_AUTO,42)==ENV_PETALS);
  assert(env_effect(ENV_AUTO,6)==ENV_OFF);
  for(int i=0;i<W*H;i++)a[i]=b[i]=0xff334455u;
  env_draw(a,ENV_OFF,41,123456u,0,H,3000);assert(!memcmp(a,b,sizeof a));

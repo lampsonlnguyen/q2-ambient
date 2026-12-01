@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-WORLD_IDS = (37, 38, 39, 40, 41)
-WORLD_NAMES = ["SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA","VIETNAM BEACH"]
+WORLD_IDS = (37, 38, 39, 40, 41, 42)
+WORLD_NAMES = ["SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA","VIETNAM BEACH","SAKURA JAPAN"]
 
 def main():
     dest = Path(sys.argv[1])

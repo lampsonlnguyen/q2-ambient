@@ -141,28 +141,24 @@ def render(index, spec):
 def main():
     dest=Path(sys.argv[1]);dest.mkdir(parents=True,exist_ok=True)
     preview=Path(sys.argv[2]) if len(sys.argv)>2 else None
+    source=Path(__file__).resolve().parents[1]/"assets/world-wallpapers"
+    names=(source/"names.txt").read_text(encoding="ascii").splitlines()
+    assert len(names)==34 and len(set(names))==34 and all(0<len(n)<=31 and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&" for c in n) for n in names), "Expected 34 distinct world wallpaper names"
+    assert names[-4:]==["SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA"], "Unexpected expansion order"
+    assert {p.name for p in source.glob("*.png")}=={f"{i}.png" for i in range(7,41)}, "All 34 original source PNGs required"
     if preview:
         preview.mkdir(parents=True,exist_ok=True)
-        sheet=Image.new("RGB",(5*188,6*180),(20,24,34)); sd=ImageDraw.Draw(sheet)
-    source=Path(__file__).resolve().parents[1]/"assets/world-wallpapers"
-    names=[spec[0] for spec in PLACES]
-    if source.exists():
-        names=(source/"names.txt").read_text(encoding="ascii").splitlines()
-        assert len(names)==30 and all(0<len(n)<=31 and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&" for c in n) for n in names), "Invalid world wallpaper names"
-        assert {p.name for p in source.glob("*.png")}=={f"{i}.png" for i in range(7,37)}, "Exactly 30 source PNGs required"
+        sheet=Image.new("RGB",(5*188,7*180),(20,24,34)); sd=ImageDraw.Draw(sheet)
     (dest/"world-names.txt").write_text("\n".join(names)+"\n",encoding="ascii")
-    for i,spec in enumerate(PLACES):
-        if source.exists():
-            with Image.open(source/f"{i+7}.png") as art:
-                assert art.size==(375,320), f"Invalid source dimensions: {i+7}"
-                im=art.convert("RGB")
-        else:
-            im=render(i,spec)
+    for i,name in enumerate(names):
+        with Image.open(source/f"{i+7}.png") as art:
+            assert art.size==(375,320), f"Invalid source dimensions: {i+7}"
+            im=art.convert("RGB")
         data=bytearray()
         for r,g,b in im.getdata():data.extend(struct.pack("<H",((r>>3)<<11)|((g>>2)<<5)|(b>>3)))
         (dest/f"{i+7}.rgb565").write_bytes(data)
         if preview:
             im.save(preview/f"{i+7}.png")
-            x=i%5*188;y=i//5*180;sheet.paste(im.resize((188,160)),(x,y));sd.text((x+4,y+163),names[i],fill="white")
+            x=i%5*188;y=i//5*180;sheet.paste(im.resize((188,160)),(x,y));sd.text((x+4,y+163),name,fill="white")
     if preview:sheet.save(preview/"world-contact-sheet.png")
 if __name__=="__main__":main()

@@ -30,25 +30,25 @@ static const int banks[BANKS][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHI
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
-#define WALL_COUNT 37
+#define WALL_COUNT 41
 #define WALL_CUSTOM 6
 #define WORLD_FIRST 7
 #define MENU_COUNT 18
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
-static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","MT FUJI JAPAN","KYOTO JAPAN","HA LONG VIETNAM","HOI AN VIETNAM","SAPA VIETNAM","BALI INDONESIA","HIMALAYAS NEPAL","GOBI MONGOLIA","SANTORINI GREECE","DOLOMITES ITALY","VENICE ITALY","PARIS FRANCE","SWISS ALPS","LOFOTEN NORWAY","ICELAND","SCOTLAND","SAHARA MOROCCO","SERENGETI TANZANIA","GIZA EGYPT","CAPE TOWN","MACHU PICCHU PERU","PATAGONIA","BANFF CANADA","YOSEMITE USA","MONUMENT VALLEY USA","HAWAII USA","MILFORD NEW ZEALAND","ULURU AUSTRALIA","SYDNEY AUSTRALIA","FIJI"};
+static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","MT FUJI JAPAN","HOI AN VIETNAM","DOLOMITES ITALY","LOFOTEN NORWAY","YOSEMITE USA","FIJI","SANTORINI GREECE","CAPPADOCIA TURKEY","GIZA EGYPT","MEDINA MOROCCO","TAJ MAHAL INDIA","CHIANG MAI THAILAND","GUILIN CHINA","BALI INDONESIA","SYDNEY AUSTRALIA","NZ SOUTHERN ALPS","BANFF CANADA","MACHU PICCHU PERU","RIO BRAZIL","PATAGONIA","ICELAND","SCOTLAND","IRELAND CLIFFS","SOUTH AFRICA SAVANNA","KILIMANJARO TANZANIA","DUBAI UAE","SINGAPORE","HONG KONG","LONDON UK","PARIS FRANCE","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA"};
 #define ART_W 320
 #define ART_H 375
 static unsigned short wall_pixels[ART_W*ART_H];
-static char world_names[30][32];
+static char world_names[WALL_COUNT-WORLD_FIRST][32];
 /* Optional artwork packs provide their own names; reject partial or malformed manifests. */
 static void load_world_names(void){
  char path[512],line[80];snprintf(path,sizeof path,"%s/wallpapers/world-names.txt",plat_dir());FILE *f=fopen(path,"r");if(!f)return;
- int ok=1;for(int i=0;i<30;i++){if(!fgets(line,sizeof line,f)){ok=0;break;}size_t n=strcspn(line,"\r\n");if(n==0||n>=sizeof world_names[i]||line[n]==0){ok=0;break;}
+ int ok=1;for(int i=0;i<WALL_COUNT-WORLD_FIRST;i++){if(!fgets(line,sizeof line,f)){ok=0;break;}size_t n=strcspn(line,"\r\n");if(n==0||n>=sizeof world_names[i]||line[n]==0){ok=0;break;}
  for(size_t j=0;j<n;j++)if(!strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&",line[j])){ok=0;break;}
  if(!ok)break;
  memcpy(world_names[i],line,n);world_names[i][n]=0;}
- if(ok&&fgetc(f)==EOF&&!ferror(f))for(int i=0;i<30;i++)wall_names[WORLD_FIRST+i]=world_names[i];
+ if(ok&&fgetc(f)==EOF&&!ferror(f))for(int i=0;i<WALL_COUNT-WORLD_FIRST;i++)wall_names[WORLD_FIRST+i]=world_names[i];
  fclose(f);
 }
 static int wall_valid;

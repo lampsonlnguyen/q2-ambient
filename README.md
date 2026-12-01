@@ -248,3 +248,7 @@ Automatic bell phrases now reuse four eight-note motifs, with occasional motif c
 ### Detailed world wallpaper artwork
 
 The wallpaper builder accepts an optional complete 30-image source pack in `assets/world-wallpapers/`, with original PNG artwork and `names.txt`. The package includes matching display names, 36 distinct RGB565 wallpapers, and keeps IDs 0–5 unchanged. The approved detailed artwork must be added to that source directory before release; until it is present, builds retain the procedural world set. See `assets/wallpapers/README.md` for installation and validation instructions.
+
+### Current wallpaper collection
+
+40 built-in wallpapers (six classics and 34 detailed original landscape scenes) plus optional custom artwork. IDs 37–40 add Sigiriya Sri Lanka, New York USA, Cozy Snowy Cabin, and Huangshan China. The build now requires all 34 source PNGs and validates all 40 runtime files and picker selections; there is no procedural fallback. Existing artwork IDs and the framebuffer orientation are unchanged.

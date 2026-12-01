@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
-IDS=list(range(6))+list(range(7,37))
+IDS=list(range(6))+list(range(7,41))
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory() as tmp:
         t=200+j*200
         if j: lines.append(f"{t} k d 223")
         lines.append(f"{t+100} shot wall_{i}")
-    lines.append("7500 k d 218")
+    lines.append(f"{200+len(IDS)*200} k d 218")
     script.write_text("\n".join(lines)+"\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     seen=set()
@@ -43,5 +43,5 @@ with tempfile.TemporaryDirectory() as tmp:
         fingerprint=im.crop((40,60,335,250)).tobytes()
         assert fingerprint not in seen,("duplicate rendered wallpaper",i)
         seen.add(fingerprint)
-    assert (d/"wallpaper.txt").read_text().split()[0]=="36"
-print("All 36 built-in wallpapers rendered through actual picker and persisted")
+    assert (d/"wallpaper.txt").read_text().split()[0]=="40"
+print("All 40 built-in wallpapers rendered through actual picker and persisted")

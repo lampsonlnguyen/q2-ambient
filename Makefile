@@ -25,9 +25,9 @@ $(DIST)/LICENSE.txt: LICENSE
 $(DIST)/CREDITS.md: CREDITS.md
 	mkdir -p $(DIST)
 	cp $< $@
-WALLPAPERS := $(wildcard assets/wallpapers/*.rgb565)
-WORLD_IDS := $(shell seq 7 36)
-WORLD_ART := $(wildcard assets/world-wallpapers/*.png assets/world-wallpapers/names.txt)
+WALLPAPERS := $(addprefix assets/wallpapers/,$(addsuffix .rgb565,0 1 2 3 4 5))
+WORLD_IDS := $(shell seq 7 40)
+WORLD_ART := $(addprefix assets/world-wallpapers/,$(addsuffix .png,$(WORLD_IDS))) assets/world-wallpapers/names.txt
 WORLD_TARGETS := $(addprefix $(DIST)/wallpapers/,$(addsuffix .rgb565,$(WORLD_IDS))) $(DIST)/wallpapers/world-names.txt
 WALL_TARGETS := $(patsubst assets/wallpapers/%,$(DIST)/wallpapers/%,$(WALLPAPERS)) $(WORLD_TARGETS)
 $(WORLD_TARGETS) &: tools/world_wallpapers.py $(WORLD_ART)
@@ -40,7 +40,7 @@ dist/ambient.zip: $(WALL_TARGETS) $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DI
 	python3 tools/check_package.py $@
 host:
 	mkdir -p build/host/wallpapers
-	cp assets/wallpapers/*.rgb565 build/host/wallpapers/
+	cp $(WALLPAPERS) build/host/wallpapers/
 	python3 tools/world_wallpapers.py build/host/wallpapers
 	cc $(CFLAGS) -DHOST $$(pkg-config --cflags sdl2) $(SRC) src/platform_sdl.c -o build/host/q2-ambient $$(pkg-config --libs sdl2) -lm -lpthread
 check:

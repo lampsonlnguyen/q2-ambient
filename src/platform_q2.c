@@ -19,13 +19,15 @@
 #include <unistd.h>
 #include "engine.h"
 #include "platform.h"
+#include "orientation.h"
 
 #define INPUT_SOCK "/tmp/q2-ambient.input.sock"
 const char *audio_device = "plughw:0,0";
 static int start_gain = 65536;
 static int fb = -1, sock = -1;
 static struct fb_var_screeninfo var;
-static unsigned *mem, line, y0, back, mem_len;
+static unsigned *mem, line, y0, back, mem_len, visible;
+static int can_pan;
 static char dir[256];
 static volatile sig_atomic_t quit;
 
@@ -51,11 +53,17 @@ int plat_open(int argc, char **argv) {
     fb = open("/dev/fb0", O_RDWR | O_CLOEXEC);
     struct fb_fix_screeninfo fix;
     if (fb < 0 || ioctl(fb, FBIOGET_VSCREENINFO, &var) || ioctl(fb, FBIOGET_FSCREENINFO, &fix)) return 0;
-    line = fix.line_length / 4, y0 = var.yoffset, back = y0 ? 0 : H;
-    /* the Q2's panel only: 320 x 375 portrait, 32 bpp, red at 16, two pages */
-    if (var.xres != W || var.yres != H || var.yres_virtual < 2 * H || var.bits_per_pixel != 32 ||
-        var.red.offset != 16 || line < W || 2 * H * line * 4 > fix.smem_len || var.xoffset != 0 || (y0 != 0 && y0 != H))
-        return 0;
+    /* Logical upright view is 375x320; the panel buffer is 320x375. */
+    if (var.xres != H || var.yres != W || var.bits_per_pixel != 32 ||
+        var.red.offset != 16 || var.xoffset || fix.line_length % 4 ||
+        fix.line_length / 4 < H) return 0;
+    line = fix.line_length / 4;
+    unsigned rows = fix.smem_len / fix.line_length;
+    if (rows > var.yres_virtual) rows = var.yres_virtual;
+    y0 = visible = var.yoffset;
+    if (rows < W || y0 > rows - W) return 0;
+    can_pan = rows >= 2 * W && (y0 == 0 || y0 == W);
+    back = can_pan ? (visible ? 0 : W) : visible;
     mem_len = fix.smem_len;
     mem = mmap(0, mem_len, PROT_READ | PROT_WRITE, MAP_SHARED, fb, 0);
     if (mem == MAP_FAILED) return mem = 0, 0;
@@ -93,23 +101,25 @@ int plat_wait(int ms, event_t *e) {
     e->a = num(&r);
     e->b = num(&r);
     if (e->kind != 'k' && e->kind != 'w' && e->kind != 't') e->kind = 0;
-    if (e->kind == 't') {
-        int x = e->a, y = e->b;
-        if (x < 0 || x >= H || y < 0 || y >= W) return 0;
-        e->a = W - 1 - y;
-        e->b = x;
-    }
+    /* Firmware already sends upright 375x320 landscape coordinates. */
+    if (e->kind == 't' && (e->a < 0 || e->a >= W || e->b < 0 || e->b >= H)) return 0;
     return e->kind != 0;
 }
 
 void plat_show(const pix *canvas) {
-    /* Native portrait: copy each row respecting the framebuffer stride. */
-    unsigned *page = mem + back * line;
-    for (int y = 0; y < H; ++y)
-        memcpy(page + y * line, canvas + y * W, W * sizeof(pix));
-    var.yoffset = back;
-    ioctl(fb, FBIOPAN_DISPLAY, &var);
-    back = back ? 0 : H;
+    ambient_blit(mem + back * line, line, canvas);
+    if (can_pan) {
+        var.yoffset = back;
+        if (ioctl(fb, FBIOPAN_DISPLAY, &var) == 0) {
+            visible = back;
+            back = visible ? 0 : W;
+        } else {
+            can_pan = 0;
+            back = visible;
+            var.yoffset = visible;
+            ambient_blit(mem + visible * line, line, canvas);
+        }
+    }
 }
 
 void plat_close(void) {

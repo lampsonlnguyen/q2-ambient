@@ -12,7 +12,7 @@
 static pix canvas[W*H];
 static int values[PARAMS]=AMBIENT_DEFAULTS;
 static int page=0;
-static const int banks[5][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHIMMER,TONE},{RATE,SPREAD,LAYERS,DRIFT},{WOW,FLUTTER,HISS,DRIVE},{PAD_GAIN,GRAIN_GAIN,BELL_GAIN,VOLUME}};
+static const int banks[6][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHIMMER,TONE},{RATE,SPREAD,LAYERS,DRIFT},{WOW,FLUTTER,HISS,DRIVE},{PAD_GAIN,GRAIN_GAIN,BELL_GAIN,VOLUME},{KEY,SCALE,WAVEFORM,TEMPO}};
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, sleep_index;
 #define WALL_COUNT 7
@@ -137,14 +137,14 @@ static void draw(long long ms){
  tint(203,H,0xff101622,155);
  rect(30,203,W-60,1,blend(c,0xff101622,100));
  const char *moods[]={"DUSK","MOONLIT TIDE","STARRY NIGHT"};
- static const char *pages[]={"GRANULAR","CATHEDRAL","GENERATIVE","ANALOG TAPE","MIXER"};
+ static const char *pages[]={"GRANULAR","CATHEDRAL","GENERATIVE","ANALOG TAPE","MIXER","MUSIC"};
  outlined(48,18,pages[page],c);
  outlined(48,30,moods[scene],white);
- static const char *page_labels[]={"1 OF 5","2 OF 5","3 OF 5","4 OF 5","5 OF 5"};outlined_center(W/2,18,page_labels[page],c);
+ static const char *page_labels[]={"1 OF 6","2 OF 6","3 OF 6","4 OF 6","5 OF 6","6 OF 6"};outlined_center(W/2,18,page_labels[page],c);
  outlined(245,18,!audio_ok?"NO AUDIO":!playing?"PAUSED":frozen?"HOLD":auto_mode?"AUTO":"PLAY",white);
  outlined(245,30,"MENU",c);
- static const char *names[5][4]={{"POS","SPRAY","SIZE","DENSE"},{"DECAY","MIX","SHIMMER","TONE"},{"RATE","SPREAD","LAYERS","DRIFT"},{"WOW","FLUTTER","HISS","DRIVE"},{"PAD","GRAINS","BELLS","VOL"}};
- static const char *hint[5][4]={{"WHERE GRAINS ARE TAKEN FROM","RANDOM SAMPLE POSITION","LENGTH OF EACH GRAIN","HOW OFTEN GRAINS PLAY"},{"LENGTH OF REVERB TAIL","AMOUNT OF SPACE","OCTAVE UP REVERB COLOR","BRIGHTNESS OF REVERB"},{"HOW OFTEN NOTES PLAY","STEREO AND OCTAVE VARIATION","UPPER CHORD VOICE LEVEL","SLOW PITCH MOVEMENT"},{"SLOW DELAY PITCH WOBBLE","FAST DELAY PITCH WOBBLE","TAPE NOISE LEVEL","HARMONIC SATURATION"},{"PAD LEVEL","GRAIN LEVEL","BELL LEVEL","MASTER OUTPUT VOLUME"}};
+ static const char *names[6][4]={{"POS","SPRAY","SIZE","DENSE"},{"DECAY","MIX","SHIMMER","TONE"},{"RATE","SPREAD","LAYERS","DRIFT"},{"WOW","FLUTTER","HISS","DRIVE"},{"PAD","GRAINS","BELLS","VOL"},{"KEY","SCALE","WAVE","TEMPO"}};
+ static const char *hint[6][4]={{"WHERE GRAINS ARE TAKEN FROM","RANDOM SAMPLE POSITION","LENGTH OF EACH GRAIN","HOW OFTEN GRAINS PLAY"},{"LENGTH OF REVERB TAIL","AMOUNT OF SPACE","OCTAVE UP REVERB COLOR","BRIGHTNESS OF REVERB"},{"HOW OFTEN NOTES PLAY","STEREO AND OCTAVE VARIATION","UPPER CHORD VOICE LEVEL","SLOW PITCH MOVEMENT"},{"SLOW DELAY PITCH WOBBLE","FAST DELAY PITCH WOBBLE","TAPE NOISE LEVEL","HARMONIC SATURATION"},{"PAD LEVEL","GRAIN LEVEL","BELL LEVEL","MASTER OUTPUT VOLUME"},{"ROOT NOTE","MUSICAL SCALE","OSCILLATOR SHAPE","CHORD CHANGE SPEED"}};
  outlined_center(W/2,211,hint[page][selected],c);
  for(int i=0;i<4;i++){
   int x=69+i*79,v=values[banks[page][i]];dial(x,249,v,i==selected,c);
@@ -164,7 +164,7 @@ static int write_extra(FILE *fp){
 }
 static void read_extra(FILE *fp){
  int p,v[PARAMS-4];char mark[8];
- if(fscanf(fp,"%7s%d",mark,&p)!=2||strcmp(mark,"V2")||p<0||p>=5)return;
+ if(fscanf(fp,"%7s%d",mark,&p)!=2||strcmp(mark,"V2")||p<0||p>=6)return;
  for(int i=0;i<PARAMS-4;i++)if(fscanf(fp,"%d",&v[i])!=1||v[i]<0||v[i]>100)return;
  memcpy(values+4,v,sizeof v);page=p;
 }
@@ -244,12 +244,12 @@ int main(int argc,char **argv){
  int param=banks[page][selected];values[param]+=n*2;if(values[param]<0)values[param]=0;if(values[param]>100)values[param]=100;
  }else if(e.kind=='t'&&e.what=='d'){
  if(e.b>=12&&e.b<48&&e.a>=230&&e.a<325){menu=1;menu_row=0;message="";}
- else if(e.b>=12&&e.b<48&&e.a>=45&&e.a<230)page=(page+1)%5;
+ else if(e.b>=12&&e.b<48&&e.a>=45&&e.a<230)page=(page+1)%6;
  else if(e.b>=222&&e.b<295&&e.a>=30&&e.a<346)selected=(e.a-30)/79;
  else if(e.b>=295&&e.b<315&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
  else if(e.b>=48&&e.b<203)hidden=1;
  }else if(e.kind=='k'){
- if(e.what=='d'){switch(e.a){case 218:ambient_note(selected);break;case 171:playing=!playing;break;case 222:page=(page+4)%5;break;case 223:page=(page+1)%5;break;case 170:back=now;break;}}
+ if(e.what=='d'){switch(e.a){case 218:ambient_note(selected);break;case 171:playing=!playing;break;case 222:page=(page+5)%6;break;case 223:page=(page+1)%5;break;case 170:back=now;break;}}
  else if(e.what=='u'&&e.a==170&&back>=0){if(now-back>=600)done=1;else selected=(selected+1)%4;back=-1;}
  }
  apply();

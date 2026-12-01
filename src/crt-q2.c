@@ -24,6 +24,21 @@
 #include <stdlib.h>
 #include <sys/stat.h>
 
+/* The target runtime is glibc 2.28 MIPS o32 (not the build host's glibc).
+ * Newer headers no longer expose these private version macros. The legacy
+ * MIPS o32 ABI uses stat version 3 and xmknod version 1, as documented in
+ * glibc-2.28 sysdeps/unix/sysv/linux/mips/bits/stat.h. */
+#if !defined(__mips__) || !defined(_MIPS_SIM) || _MIPS_SIM != 1
+#error "Q2 startup requires the MIPS o32 ABI"
+#endif
+#ifndef _STAT_VER
+#define _STAT_VER 3
+#endif
+#ifndef _MKNOD_VER
+#define _MKNOD_VER 1
+#endif
+_Static_assert(_STAT_VER == 3 && _MKNOD_VER == 1, "Q2 legacy stat ABI mismatch");
+
 /* glibc's MIPS __start: main, argc, argv, no init or fini, the loader's
  * rtld_fini, stack_end.
  * ponytail: no init, so .init_array (C++ or constructor attributes) does not

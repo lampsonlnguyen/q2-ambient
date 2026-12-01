@@ -28,7 +28,7 @@ unsigned wav_load_mono(const char *path,short *dest,unsigned cap){
  while(remain>=8){
   if(fread(b,1,8,f)!=8)goto done;
   remain-=8;uint32_t len=u32(b+4);
-  if(len>remain||len>INT_MAX)goto done;
+  if((uint64_t)len+(len&1u)>remain||len>INT_MAX)goto done;
   if(!memcmp(b,"fmt ",4)){
    if(len<16||fread(b,1,16,f)!=16)goto done;
    format=u16(b);channels=u16(b+2);rate=u32(b+4);align=u16(b+12);bits=u16(b+14);

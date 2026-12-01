@@ -9,6 +9,8 @@
 #include <string.h>
 #include <time.h>
 #include <math.h>
+#include <dirent.h>
+#include <strings.h>
 static pix canvas[W*H];
 static int values[PARAMS]=AMBIENT_DEFAULTS;
 static int page=0;
@@ -29,7 +31,36 @@ static void choose_wall(int w){wallpaper=(w+WALL_COUNT)%WALL_COUNT;wall_cached=-
 static int read_wall(void){if(wall_cached==wallpaper)return wall_valid;wall_cached=wallpaper;wall_valid=0;char p[512];if(wallpaper==6)snprintf(p,sizeof p,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,sizeof p,"%s/wallpapers/%d.rgb565",plat_dir(),wallpaper);FILE *f=fopen(p,"rb");if(!f)return 0;wall_valid=fread(wall_pixels,2,ART_W*ART_H,f)==ART_W*ART_H&&fgetc(f)==EOF;fclose(f);return wall_valid;}
 static pix wall_color(unsigned v){unsigned r=(v>>11)&31,g=(v>>5)&63,b=v&31;return 0xff000000u|((r*255/31)<<16)|((g*255/63)<<8)|(b*255/31);}
 static int menu, menu_row, preset_slot, sample_available, sample_on;
+static char sample_paths[SAMPLE_SLOTS][512];
+static int sample_count, sample_index;
 static const char *message="";
+static void scan_samples(void){
+ char dir[512],path[512];snprintf(dir,sizeof dir,"%s/samples",plat_dir());mkdir(dir,0755);
+ DIR *d=opendir(dir);
+ if(d){struct dirent *ent;while((ent=readdir(d))&&sample_count<SAMPLE_SLOTS){
+  if(ent->d_name[0]=='.')continue;
+  const char *ext=strrchr(ent->d_name,'.');if(!ext||strcasecmp(ext,".wav"))continue;
+  snprintf(path,sizeof path,"%s/%s",dir,ent->d_name);struct stat st;
+  if(stat(path,&st)||!S_ISREG(st.st_mode))continue;
+  snprintf(sample_paths[sample_count],sizeof sample_paths[0],"%s",path);sample_count++;
+ }closedir(d);}
+ if(!sample_count){snprintf(path,sizeof path,"%s/sample.wav",plat_dir());if(access(path,R_OK)==0){snprintf(sample_paths[0],sizeof sample_paths[0],"%s",path);sample_count=1;}}
+}
+static int load_sample(int restart){
+ if(sample_count<=0)return 0;
+ if(restart){plat_audio_stop();audio_ok=0;}
+ ambient_source(0);
+ unsigned n=wav_load_mono(sample_paths[sample_index],ambient_sample_buffer(),AMBIENT_SAMPLE_MAX);
+ ambient_sample_loaded(n);sample_available=n>=2;sample_on=sample_available;
+ ambient_source(sample_on);
+ if(restart)audio_ok=plat_audio_start(ambient_render);
+ return sample_available;
+}
+static void next_sample(void){
+ if(!sample_count){message="ADD WAV TO SAMPLES";return;}
+ sample_index=(sample_index+1)%sample_count;
+ message=load_sample(1)?"SAMPLE LOADED":"SAMPLE LOAD FAILED";
+}
 static void menu_action(int row);
 static const int sleep_minutes[]={0,15,30,60,120};
 static long long sleep_end;
@@ -120,8 +151,8 @@ static void draw(long long ms){
  pix c=accent[scene], white=0xffe8e9f2, muted=0xff9aa6bb;
  if(menu){
  rect(0,0,W,H,0xff101622);center(W/2,18,"AMBIENT MENU",2,white);
- char slot[24],source[24];snprintf(slot,sizeof slot,"PRESET SLOT %d",preset_slot+1);
- snprintf(source,sizeof source,"SOURCE %s",sample_on?"WAV":"LIVE");
+ char slot[24],sample_label[24];snprintf(slot,sizeof slot,"PRESET SLOT %d",preset_slot+1);
+ if(sample_count)snprintf(sample_label,sizeof sample_label,"SAMPLE %d/%d",sample_index+1,sample_count);else snprintf(sample_label,sizeof sample_label,"NO WAV FILES");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
  const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",source,ambient_record_status()?"RECORD BUSY":"RECORD 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF","BACK"};
@@ -237,9 +268,7 @@ int main(int argc,char **argv){
  if(!plat_open(argc,argv)){plat_close();return 1;}
  srand((unsigned)time(NULL));
  ambient_init((unsigned)time(NULL));gain=plat_start_gain();load();load_wall();
- char sample_path[512];snprintf(sample_path,sizeof sample_path,"%s/sample.wav",plat_dir());
- unsigned imported=wav_load_mono(sample_path,ambient_sample_buffer(),AMBIENT_SAMPLE_MAX);
- ambient_sample_loaded(imported);sample_available=imported>=2;apply();audio_ok=plat_audio_start(ambient_render);
+ scan_samples();load_sample(0);apply();audio_ok=plat_audio_start(ambient_render);
  long long next=0,back=-1,lastwheel=0,last_input=plat_ms(),next_scene=last_input+180000,next_wall=last_input+180000,next_evolve=last_input+30000;
  int acc=0,done=0;
  while(!done){

@@ -6,6 +6,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
+#include <fcntl.h>
 static short out[512], reference[512];
 static int peak;
 static void block(void){
@@ -41,6 +42,13 @@ int main(void){
  short stereo[]={1000,-1000,3000,1000,-32768,-32768};
  short mono[3];assert(wav_save_stereo(path,stereo,3));
  assert(wav_load_mono(path,mono,3)==3);assert(mono[0]==0&&mono[1]==2000&&mono[2]==-32768);unlink(path);
+ /* 8-bit mono at 22.05 kHz must resample to the 44.1 kHz engine rate. */
+ unsigned char wh[48]={0};memcpy(wh,"RIFF",4);wh[4]=40;memcpy(wh+8,"WAVEfmt ",8);
+ wh[16]=16;wh[20]=1;wh[22]=1;wh[24]=0x22;wh[25]=0x56;wh[28]=0x22;wh[29]=0x56;wh[32]=1;wh[34]=8;
+ memcpy(wh+36,"data",4);wh[40]=4;wh[44]=0;wh[45]=85;wh[46]=170;wh[47]=255;
+ fd=open(path,O_WRONLY|O_TRUNC);assert(fd>=0);assert(write(fd,wh,sizeof wh)==sizeof wh);close(fd);
+ short resampled[8];assert(wav_load_mono(path,resampled,8)==8);
+ assert(resampled[0]==-32768&&resampled[2]==-11008&&resampled[6]==32512&&resampled[7]==32512);unlink(path);
  short *sample=ambient_sample_buffer();for(unsigned i=0;i<1000;i++)sample[i]=(short)(i*20);
  ambient_sample_loaded(1000);ambient_source(1);
  assert(ambient_record_start());assert(!ambient_record_start());

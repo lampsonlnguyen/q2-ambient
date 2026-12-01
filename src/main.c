@@ -10,7 +10,10 @@
 #include <time.h>
 #include <math.h>
 static pix canvas[W*H];
-static int values[PARAMS]={28,45,65,60}, selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
+static int values[PARAMS]=AMBIENT_DEFAULTS;
+static int page=0;
+static const int banks[5][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHIMMER,TONE},{RATE,SPREAD,LAYERS,DRIFT},{WOW,FLUTTER,HISS,DRIVE},{PAD_GAIN,GRAIN_GAIN,BELL_GAIN,VOLUME}};
+static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, sleep_index;
 #define WALL_COUNT 7
 #define MENU_COUNT 9
@@ -134,17 +137,19 @@ static void draw(long long ms){
  tint(203,H,0xff101622,155);
  rect(30,203,W-60,1,blend(c,0xff101622,100));
  const char *moods[]={"DUSK","MOONLIT TIDE","STARRY NIGHT"};
- outlined(48,18,moods[scene],c);
- outlined(48,30,sample_on?"WAV":"LIVE",white);
+ static const char *pages[]={"GRANULAR","CATHEDRAL","GENERATIVE","ANALOG TAPE","MIXER"};
+ outlined(48,18,pages[page],c);
+ outlined(48,30,moods[scene],white);
+ char pg[8];snprintf(pg,sizeof pg,"%d OF 5",page+1);outlined_center(W/2,18,pg,c);
  outlined(245,18,!audio_ok?"NO AUDIO":!playing?"PAUSED":frozen?"HOLD":auto_mode?"AUTO":"PLAY",white);
  outlined(245,30,"MENU",c);
- static const char *names[]={"VOL","GRAIN","SPACE","WARM"};
- static const char *hint[]={"OUTPUT VOLUME","HOW OFTEN GRAINS PLAY","LENGTH AND DEPTH OF REVERB","SOFTNESS AND TAPE DRIFT"};
- outlined_center(W/2,211,hint[selected],c);
- for(int i=0;i<PARAMS;i++){
-  int x=69+i*79;dial(x,249,values[i],i==selected,c);
-  char num[8];snprintf(num,sizeof num,"%d",values[i]);outlined(x+20,257,num,white);
-  outlined_center(x,282,names[i],i==selected?c:muted);
+ static const char *names[5][4]={{"POS","SPRAY","SIZE","DENSE"},{"DECAY","MIX","SHIMMER","TONE"},{"RATE","SPREAD","LAYERS","DRIFT"},{"WOW","FLUTTER","HISS","DRIVE"},{"PAD","GRAINS","BELLS","VOL"}};
+ static const char *hint[5][4]={{"WHERE GRAINS ARE TAKEN FROM","RANDOM SAMPLE POSITION","LENGTH OF EACH GRAIN","HOW OFTEN GRAINS PLAY"},{"LENGTH OF REVERB TAIL","AMOUNT OF SPACE","OCTAVE UP REVERB COLOR","BRIGHTNESS OF REVERB"},{"HOW OFTEN NOTES PLAY","STEREO AND OCTAVE VARIATION","UPPER CHORD VOICE LEVEL","SLOW PITCH MOVEMENT"},{"SLOW DELAY PITCH WOBBLE","FAST DELAY PITCH WOBBLE","TAPE NOISE LEVEL","HARMONIC SATURATION"},{"PAD LEVEL","GRAIN LEVEL","BELL LEVEL","MASTER OUTPUT VOLUME"}};
+ outlined_center(W/2,211,hint[page][selected],c);
+ for(int i=0;i<4;i++){
+  int x=69+i*79,v=values[banks[page][i]];dial(x,249,v,i==selected,c);
+  char num[8];snprintf(num,sizeof num,"%d",v);outlined(x+20,257,num,white);
+  outlined_center(x,282,names[page][i],i==selected?c:muted);
  }
  /* Footer actions centered away from the rounded glass. */
  outlined_center(112,300,frozen?"HOLD ON":"FREEZE",frozen?c:muted);
@@ -152,21 +157,33 @@ static void draw(long long ms){
  outlined_center(263,300,playing?"PAUSE":"PLAY",c);
  plat_show(canvas);
 }
+static int write_extra(FILE *fp){
+ if(fprintf(fp,"V2 %d",page)<0)return 0;
+ for(int i=4;i<PARAMS;i++)if(fprintf(fp," %d",values[i])<0)return 0;
+ return fputc('\n',fp)!=EOF;
+}
+static void read_extra(FILE *fp){
+ int p,v[PARAMS-4];char mark[8];
+ if(fscanf(fp,"%7s%d",mark,&p)!=2||strcmp(mark,"V2")||p<0||p>=5)return;
+ for(int i=0;i<PARAMS-4;i++)if(fscanf(fp,"%d",&v[i])!=1||v[i]<0||v[i]>100)return;
+ memcpy(values+4,v,sizeof v);page=p;
+}
 static int preset_io(int write){
  char path[512],tmp[512];snprintf(path,sizeof path,"%s/preset%d.txt",plat_dir(),preset_slot+1);
  snprintf(tmp,sizeof tmp,"%s/preset%d.tmp",plat_dir(),preset_slot+1);
  if(write){
  FILE *fp=fopen(tmp,"w");if(!fp)return 0;
  int ok=fprintf(fp,"%d %d %d %d %d %d\n",scene,values[0],values[1],values[2],values[3],sample_on)>0;
+ if(ok)ok=write_extra(fp);
  if(fclose(fp)!=0)ok=0;
  if(ok&&rename(tmp,path)==0)return 1;
  unlink(tmp);return 0;
  }
  FILE *fp=fopen(path,"r");if(!fp)return 0;
  int sc,v[4],src;int ok=fscanf(fp,"%d%d%d%d%d%d",&sc,&v[0],&v[1],&v[2],&v[3],&src)==6;
- fclose(fp);if(!ok||sc<0||sc>2||src<0||src>1)return 0;
- for(int i=0;i<4;i++)if(v[i]<0||v[i]>100)return 0;
- scene=sc;memcpy(values,v,sizeof v);sample_on=src&&sample_available;ambient_source(sample_on);apply();return 1;
+ if(!ok||sc<0||sc>2||src<0||src>1){fclose(fp);return 0;}
+ for(int i=0;i<4;i++)if(v[i]<0||v[i]>100){fclose(fp);return 0;}
+ scene=sc;memcpy(values,v,sizeof v);read_extra(fp);fclose(fp);sample_on=src&&sample_available;ambient_source(sample_on);apply();return 1;
 }
 static void menu_action(int row){
  message="";
@@ -196,8 +213,8 @@ static void export_record(void){
  }
  message=ok?"RECORDING SAVED":"EXPORT FAILED";ambient_record_done();
 }
-static void save(void){char p[512],tmp[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir());snprintf(tmp,sizeof tmp,"%s/state.tmp",plat_dir());FILE*f=fopen(tmp,"w");if(!f)return;int ok=fprintf(f,"%d %d %d %d %d\n",scene,values[0],values[1],values[2],values[3])>0;if(fclose(f)==0&&ok)rename(tmp,p);else remove(tmp);}
-static void load(void){char p[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir());FILE*f=fopen(p,"r");if(!f)return;int s,v[4];if(fscanf(f,"%d%d%d%d%d",&s,&v[0],&v[1],&v[2],&v[3])==5&&s>=0&&s<3){int ok=1;for(int i=0;i<4;i++)if(v[i]<0||v[i]>100)ok=0;if(ok){scene=s;memcpy(values,v,sizeof v);}}fclose(f);}
+static void save(void){char p[512],tmp[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir());snprintf(tmp,sizeof tmp,"%s/state.tmp",plat_dir());FILE*f=fopen(tmp,"w");if(!f)return;int ok=fprintf(f,"%d %d %d %d %d\n",scene,values[0],values[1],values[2],values[3])>0;if(ok)ok=write_extra(f);if(fclose(f)==0&&ok)rename(tmp,p);else remove(tmp);}
+static void load(void){char p[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir());FILE*f=fopen(p,"r");if(!f)return;int s,v[4];if(fscanf(f,"%d%d%d%d%d",&s,&v[0],&v[1],&v[2],&v[3])==5&&s>=0&&s<3){int ok=1;for(int i=0;i<4;i++)if(v[i]<0||v[i]>100)ok=0;if(ok){scene=s;memcpy(values,v,sizeof v);read_extra(f);}}fclose(f);}
 int main(int argc,char **argv){
  if(!plat_open(argc,argv)){plat_close();return 1;}
  ambient_init((unsigned)time(NULL));gain=plat_start_gain();load();load_wall();
@@ -224,14 +241,15 @@ int main(int argc,char **argv){
  if(now-lastwheel>250)acc=0;
  lastwheel=now;int d=e.a;if(d>200)d=200;if(d< -200)d=-200;
  acc-=d;int n=acc/13;acc%=13;
- values[selected]+=n*2;if(values[selected]<0)values[selected]=0;if(values[selected]>100)values[selected]=100;
+ int param=banks[page][selected];values[param]+=n*2;if(values[param]<0)values[param]=0;if(values[param]>100)values[param]=100;
  }else if(e.kind=='t'&&e.what=='d'){
  if(e.b>=12&&e.b<48&&e.a>=230&&e.a<325){menu=1;menu_row=0;message="";}
+ else if(e.b>=12&&e.b<48&&e.a>=45&&e.a<230)page=(page+1)%5;
  else if(e.b>=222&&e.b<295&&e.a>=30&&e.a<346)selected=(e.a-30)/79;
  else if(e.b>=295&&e.b<315&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
  else if(e.b>=48&&e.b<203)hidden=1;
  }else if(e.kind=='k'){
- if(e.what=='d'){switch(e.a){case 218:ambient_note(selected);break;case 171:playing=!playing;break;case 222:scene=(scene+2)%3;next_scene=now+180000;break;case 223:scene=(scene+1)%3;next_scene=now+180000;break;case 170:back=now;break;}}
+ if(e.what=='d'){switch(e.a){case 218:ambient_note(selected);break;case 171:playing=!playing;break;case 222:page=(page+4)%5;break;case 223:page=(page+1)%5;break;case 170:back=now;break;}}
  else if(e.what=='u'&&e.a==170&&back>=0){if(now-back>=600)done=1;else selected=(selected+1)%4;back=-1;}
  }
  apply();

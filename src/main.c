@@ -16,12 +16,14 @@ static int hidden, auto_mode=1, sleep_index;
 #define MENU_COUNT 8
 static int wallpaper, wall_mode, wall_cached=-1;
 static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM"};
-static unsigned short wall_pixels[W*H];
+#define ART_W 320
+#define ART_H 375
+static unsigned short wall_pixels[ART_W*ART_H];
 static int wall_valid;
 static void save_wall(void){char p[512],t[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());snprintf(t,sizeof t,"%s/wallpaper.tmp",plat_dir());FILE *f=fopen(t,"w");if(!f)return;int ok=fprintf(f,"%d %d\n",wallpaper,wall_mode)>0;if(fclose(f)!=0)ok=0;if(ok)rename(t,p);else unlink(t);}
 static void load_wall(void){char p[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());FILE *f=fopen(p,"r");if(!f)return;int w,m;if(fscanf(f,"%d%d",&w,&m)==2&&w>=0&&w<WALL_COUNT&&m>=0&&m<4){wallpaper=w;wall_mode=m;}fclose(f);}
 static void choose_wall(int w){wallpaper=(w+WALL_COUNT)%WALL_COUNT;wall_cached=-1;save_wall();}
-static int read_wall(void){if(wall_cached==wallpaper)return wall_valid;wall_cached=wallpaper;wall_valid=0;char p[512];if(wallpaper==6)snprintf(p,sizeof p,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,sizeof p,"%s/wallpapers/%d.rgb565",plat_dir(),wallpaper);FILE *f=fopen(p,"rb");if(!f)return 0;wall_valid=fread(wall_pixels,2,W*H,f)==W*H&&fgetc(f)==EOF;fclose(f);return wall_valid;}
+static int read_wall(void){if(wall_cached==wallpaper)return wall_valid;wall_cached=wallpaper;wall_valid=0;char p[512];if(wallpaper==6)snprintf(p,sizeof p,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,sizeof p,"%s/wallpapers/%d.rgb565",plat_dir(),wallpaper);FILE *f=fopen(p,"rb");if(!f)return 0;wall_valid=fread(wall_pixels,2,ART_W*ART_H,f)==ART_W*ART_H&&fgetc(f)==EOF;fclose(f);return wall_valid;}
 static pix wall_color(unsigned v){unsigned r=(v>>11)&31,g=(v>>5)&63,b=v&31;return 0xff000000u|((r*255/31)<<16)|((g*255/63)<<8)|(b*255/31);}
 static int menu, menu_row, preset_slot, sample_available, sample_on;
 static const char *message="";
@@ -44,7 +46,10 @@ static pix blend(pix a,pix b,int t){
  return 0xff000000u|(rr<<16)|(gg<<8)|bb;
 }
 static void landscape(long long ms,int top,int h){
- if(read_wall()){for(int y=0;y<h;y++)for(int x=0;x<W;x++)canvas[(top+y)*W+x]=wall_color(wall_pixels[(y*H/h)*W+x]);return;}
+ if(read_wall()){ /* Cover-fit legacy portrait artwork without stretching. */
+  int crop=ART_W*h/W, offset=(ART_H-crop)/2;
+  for(int y=0;y<h;y++)for(int x=0;x<W;x++)canvas[(top+y)*W+x]=wall_color(wall_pixels[(offset+y*crop/h)*ART_W+x*ART_W/W]);return;
+ }
  static const pix zenith[]={0xff292343,0xff122c46,0xff0f1634};
  static const pix horizon[]={0xffab6575,0xff467b88,0xff49456f};
  static const pix moon[]={0xffffd2a3,0xffb6e4dc,0xffd2ceff};
@@ -52,12 +57,12 @@ static void landscape(long long ms,int top,int h){
  for(int y=0;y<h;y++)rect(0,top+y,W,1,blend(zenith[scene],horizon[scene],y*255/h));
  for(int i=0;i<56;i++){
  unsigned u=(unsigned)(i+1)*2654435761u;
- int x=8+u%304,y=top+8+(u>>12)%(unsigned)(h/2);
+ int x=8+u%(W-16),y=top+8+(u>>12)%(unsigned)(h/2);
  int bright=(int)((ms/900+i*7)%16);if(bright>8)bright=16-bright;
  rect(x,y,1+(i%9==0),1,blend(zenith[scene],moon[scene],110+bright*15));
  }
  for(int y=-radius;y<=radius;y++)for(int x=-radius;x<=radius;x++)
- if(x*x+y*y<=radius*radius)rect(160+x,cy+y,1,1,moon[scene]);
+ if(x*x+y*y<=radius*radius)rect(W/2+x,cy+y,1,1,moon[scene]);
  for(int x=0;x<W;x++){
  float q=(float)x;
  int ridge=water-12+(int)(12*sinf(q*.037f)+8*sinf(q*.081f));
@@ -70,13 +75,13 @@ static void landscape(long long ms,int top,int h){
  unsigned u=(unsigned)(i+7)*2246822519u;
  int y=water+3+(int)(u%(unsigned)(top+h-water-3));
  int width=6+(y-water)/3+(int)((u>>17)%19);
- int x=(int)((u>>8)%320)+(int)(5*sinf((float)(ms%30000)*.00020944f+i));
+ int x=(int)((u>>8)%W)+(int)(5*sinf((float)(ms%30000)*.00020944f+i));
  rect(x-width/2,y,width,1,blend(zenith[scene],moon[scene],65));
  }
  for(int i=0;i<14;i++){
  int y=water+5+i*(top+h-water-7)/14;
  int w=8+i*2+(int)(6*sinf((float)(ms%14000)*.0004488f+i));
- rect(160-w/2,y,w,1,blend(horizon[scene],moon[scene],110));
+ rect(W/2-w/2,y,w,1,blend(horizon[scene],moon[scene],110));
  }
 }
 static void knob(int x,int y,int value,int active,pix c){
@@ -88,28 +93,28 @@ static void draw(long long ms){
  static const pix accent[]={0xffffbd91,0xff9edcd4,0xffbec4ff};
  pix c=accent[scene], white=0xffe8e9f2, muted=0xff9aa6bb;
  if(menu){
- rect(0,0,W,H,0xff101622);center(160,25,"AMBIENT MENU",2,white);
+ rect(0,0,W,H,0xff101622);center(W/2,18,"AMBIENT MENU",2,white);
  char slot[24],source[24];snprintf(slot,sizeof slot,"PRESET SLOT %d",preset_slot+1);
  snprintf(source,sizeof source,"SOURCE %s",sample_on?"WAV":"LIVE");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",source,ambient_record_status()?"RECORD BUSY":"RECORD 20 SEC","BACK"};
- for(int i=0;i<MENU_COUNT;i++){int y=57+i*31;rect(28,y,264,28,i==menu_row?0xff38435c:0xff202b3e);center(160,y+10,items[i],1,i==menu_row?c:white);}
- center(160,320,message,1,muted);
- center(160,344,"WHEEL  CENTRE  RETURN",1,muted);
+ for(int i=0;i<MENU_COUNT;i++){int y=44+i*28;rect(38,y,W-76,25,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+9,items[i],1,i==menu_row?c:white);}
+ center(W/2,274,message,1,muted);
+ center(W/2,291,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
  if(hidden){landscape(ms,0,H);plat_show(canvas);return;}
  landscape(ms,0,H);
- for(int y=0;y<H;y++){int shade=y<85?200-y*2:y>=225?(y<255?(y-225)*7:210):0;if(shade<0)shade=0;if(shade>230)shade=230;if(shade)for(int x=0;x<W;x++)canvas[y*W+x]=blend(canvas[y*W+x],0xff101622,shade);}
- center(160,28,"AMBIENT",2,white);
- center(160,49,wall_names[wallpaper],1,c);
- center(160,64,!audio_ok?"NO AUDIO":!playing?"PAUSED":frozen?"FROZEN":auto_mode?"AUTO PLAYING":"PLAYING",1,white);
- rect(126,82,68,23,0xff202b3e);center(160,90,"MENU",1,c);
+ for(int y=0;y<H;y++){int shade=y<70?210-y*3:y>=170?(y<200?(y-170)*7:210):0;if(shade<0)shade=0;if(shade>230)shade=230;if(shade)for(int x=0;x<W;x++)canvas[y*W+x]=blend(canvas[y*W+x],0xff101622,shade);}
+ center(W/2,22,"AMBIENT",2,white);
+ center(W/2,42,wall_names[wallpaper],1,c);
+ center(W/2,55,!audio_ok?"NO AUDIO":!playing?"PAUSED":frozen?"FROZEN":auto_mode?"AUTO PLAYING":"PLAYING",1,white);
+ rect(W/2-34,69,68,23,0xff202b3e);center(W/2,77,"MENU",1,c);
  static const char *short_labels[]={"VOL","GRAIN","SPACE","WARM"};
- for(int i=0;i<PARAMS;i++){int x=58+i*68;knob(x,261,values[i],i==selected,c);center(x,290,short_labels[i],1,white);char b[8];snprintf(b,sizeof b,"%d",values[i]);center(x,302,b,1,c);}
- for(int i=0;i<4;i++){int x=66+i*48;rect(x,316,42,22,0xff263148);char b[8];snprintf(b,sizeof b,"%d",i+1);center(x+21,324,b,1,c);}
- center(92,344,"FREEZE",1,frozen?c:muted);center(160,344,"AUTO",1,auto_mode?c:muted);center(228,344,playing?"PAUSE":"PLAY",1,c);
- char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");center(160,355,timer,1,sleep_end?c:muted);
+ for(int i=0;i<PARAMS;i++){int x=69+i*79;knob(x,204,values[i],i==selected,c);center(x,232,short_labels[i],1,white);char b[8];snprintf(b,sizeof b,"%d",values[i]);center(x,243,b,1,c);}
+ for(int i=0;i<4;i++){int x=94+i*48;rect(x,255,42,22,0xff263148);char b[8];snprintf(b,sizeof b,"%d",i+1);center(x+21,263,b,1,c);}
+ center(112,283,"FREEZE",1,frozen?c:muted);center(W/2,283,"AUTO",1,auto_mode?c:muted);center(263,283,playing?"PAUSE":"PLAY",1,c);
+ char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");center(W/2,298,timer,1,sleep_end?c:muted);
  plat_show(canvas);
 }
 static int preset_io(int write){
@@ -177,7 +182,7 @@ int main(int argc,char **argv){
  if(was_hidden&&((e.kind=='t'&&e.what=='d')||e.kind=='w'||(e.kind=='k'&&e.what=='d'&&e.a==218))){acc=0;}
  else if(menu){
  if(e.kind=='w'){int d=e.a;if(d>200)d=200;if(d< -200)d=-200;acc-=d;int n=acc/13;acc%=13;menu_row=(menu_row+n%MENU_COUNT+MENU_COUNT)%MENU_COUNT;}
- else if(e.kind=='t'&&e.what=='d'&&e.a>=28&&e.a<292&&e.b>=57&&e.b<57+31*MENU_COUNT){menu_row=(e.b-57)/31;menu_action(menu_row);}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=44&&e.b<44+28*MENU_COUNT){menu_row=(e.b-44)/28;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
  }else if(e.kind=='w'){
  if(now-lastwheel>250)acc=0;
@@ -185,12 +190,12 @@ int main(int argc,char **argv){
  acc-=d;int n=acc/13;acc%=13;
  values[selected]+=n*2;if(values[selected]<0)values[selected]=0;if(values[selected]>100)values[selected]=100;
  }else if(e.kind=='t'&&e.what=='d'){
- if(e.b>=82&&e.b<105&&e.a>=126&&e.a<194){menu=1;menu_row=0;message="";}
- else if(e.b>=236&&e.b<314&&e.a>=24&&e.a<296)selected=(e.a-24)/68;
- else if(e.b>=316&&e.b<338&&e.a>=66&&e.a<258)ambient_note((e.a-66)/48);
- else if(e.b>=338&&e.b<354){if(e.a<120)frozen=!frozen;else if(e.a<200){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
- else if(e.b>=354&&e.b<366&&e.a>=75&&e.a<245)cycle_sleep(now);
- else if(e.b>=105&&e.b<230)hidden=1;
+ if(e.b>=69&&e.b<92&&e.a>=W/2-34&&e.a<W/2+34){menu=1;menu_row=0;message="";}
+ else if(e.b>=180&&e.b<253&&e.a>=30&&e.a<346)selected=(e.a-30)/79;
+ else if(e.b>=255&&e.b<277&&e.a>=94&&e.a<286)ambient_note((e.a-94)/48);
+ else if(e.b>=278&&e.b<295&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
+ else if(e.b>=295&&e.b<312&&e.a>=105&&e.a<270)cycle_sleep(now);
+ else if(e.b>=92&&e.b<175)hidden=1;
  }else if(e.kind=='k'){
  if(e.what=='d'){switch(e.a){case 218:ambient_note(selected);break;case 171:playing=!playing;break;case 222:scene=(scene+2)%3;next_scene=now+180000;break;case 223:scene=(scene+1)%3;next_scene=now+180000;break;case 170:back=now;break;}}
  else if(e.what=='u'&&e.a==170&&back>=0){if(now-back>=600)done=1;else selected=(selected+1)%4;back=-1;}

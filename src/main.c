@@ -43,9 +43,10 @@ static void scan_samples(void){
  if(d){struct dirent *ent;while((ent=readdir(d))&&sample_count<SAMPLE_SLOTS){
   if(ent->d_name[0]=='.')continue;
   const char *ext=strrchr(ent->d_name,'.');if(!ext||strcasecmp(ext,".wav"))continue;
-  snprintf(path,sizeof path,"%s/%s",dir,ent->d_name);struct stat st;
-  if(stat(path,&st)||!S_ISREG(st.st_mode))continue;
-  snprintf(sample_paths[sample_count],sizeof sample_paths[0],"%s",path);sample_count++;
+  size_t dl=strlen(dir),nl=strlen(ent->d_name);if(dl+nl+2>sizeof path)continue;
+  memcpy(path,dir,dl);path[dl]='/';memcpy(path+dl+1,ent->d_name,nl+1);
+  struct stat st;if(stat(path,&st)||!S_ISREG(st.st_mode))continue;
+  memcpy(sample_paths[sample_count],path,dl+nl+2);sample_count++;
  }closedir(d);}
  if(!sample_count){snprintf(path,sizeof path,"%s/sample.wav",plat_dir());if(access(path,R_OK)==0){snprintf(sample_paths[0],sizeof sample_paths[0],"%s",path);sample_count=1;}}
 }

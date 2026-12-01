@@ -1,0 +1,57 @@
+name: Q2 build and alpha release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld make gcc zip unzip file squashfs-tools curl xz-utils debian-archive-keyring gpgv python3-pil
+      - name: Portable tests
+        run: make check
+      - name: Build pinned Q2 sysroot
+        run: sh tools/sysroot.sh
+      - name: Cross compile
+        run: make
+      - name: Verify package
+        run: |
+          unzip -t dist/ambient.zip
+          file dist/.ambient/q2-ambient | grep -E 'ELF 32-bit LSB.*MIPS'
+          readelf -l dist/.ambient/q2-ambient | grep -F '/lib/ld-linux-mipsn8.so.1'
+          python3 tools/check_package.py dist/ambient.zip
+      - uses: actions/upload-artifact@v6
+        with:
+          name: q2-ambient-card-app
+          path: dist/ambient.zip
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.1.0-alpha')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: q2-ambient-card-app
+          path: dist
+      - name: Publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.1.0-alpha' }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite."
+            exit 1
+          fi
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "Experimental Q2 Ambient build. Native MIPS compilation and automated checks only; physical Q2 audio, controls and performance have not been validated."

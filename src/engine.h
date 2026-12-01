@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+#ifndef ENGINE_H
+#define ENGINE_H
+#include "groovebox.h"
+enum { VOLUME, DENSITY, SPACE, WARMTH, PARAMS };
+void ambient_init(unsigned seed);
+void ambient_param(int p, int value);
+void ambient_scene(int scene);
+void ambient_play(int on);
+void ambient_freeze(int on);
+void ambient_sleep_gain(int permille);
+int ambient_meter(void);
+#define AMBIENT_SAMPLE_MAX (FS*20u)
+short *ambient_sample_buffer(void);
+void ambient_sample_loaded(unsigned frames);
+void ambient_source(int enabled);
+int ambient_record_start(void);
+int ambient_record_status(void);
+const short *ambient_record_data(void);
+void ambient_record_done(void);
+void ambient_note(int note);
+void ambient_render(short *out, int frames);
+int bt_gain(int v);
+#endif

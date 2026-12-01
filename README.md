@@ -1,2 +1,57 @@
-# q2-chillambient
-Ambient music app for Q2
+# Q2 Ambient
+
+An independent, GPL-3.0-only ambient instrument for Shanling Q2 / Q2 Pod, inspired by the concept of autonomous ambient handheld instruments. No Startide source, binaries or assets are used.
+
+## Prototype features
+
+Four-voice evolving harmony with three-second chord crossfades, randomly spaced chord changes (10–24 seconds), independent bell voices, subtle pitch drift and evolving timbre, randomized windowed grains from a rolling dry-audio buffer or synthesized oscillators, stereo cross-feedback delay, warmth filter, three procedural landscape scenes, freeze of automatic progression, four chord-note pads, pause/resume and saved settings. A native 320 x 375 portrait UI runs at 10 FPS with controls and 5 FPS in fullscreen. Controls hide after 20 seconds of listening; tap the scene to hide them immediately. Auto mode changes scenes every three minutes. The DSP includes a four-line long-delay damped feedback reverb and gentle saturation with modulated stereo delay (wow and flutter). The audio callback uses bounded static buffers and atomic parameter exchange.
+
+## Controls
+
+- Tap a parameter and turn the wheel to adjust it.
+- Tap a numbered pad or press Centre to trigger a grain.
+- Previous / Next: change scene and harmonic palette.
+- Play/Pause: fade generation in or out.
+- Tap the landscape: enter fullscreen; tap again to restore controls.
+- FREEZE toggles automatic progression; AUTO toggles automatic scene changes; PAUSE/PLAY controls transport.
+- Tap SLEEP at the bottom to cycle Off, 15, 30, 60 and 120 minutes. The last minute fades gradually, then playback pauses; the app does not shut the device down.
+- Return: select next parameter; hold Return: save and quit.
+
+Volume starts conservatively and is capped by the firmware-supplied soft gain on Bluetooth/USB. Use low hardware volume initially.
+
+## Samples, presets and recordings
+
+Tap MENU at the top right. Place a 44.1 kHz, 16-bit PCM mono or stereo file named sample.wav beside the executable before launching. The first 20 seconds are loaded into a bounded mono buffer. Choose SOURCE WAV to use it for grains; SOURCE LIVE restores automatic live sampling. Four preset slots store scene, knobs and source choice. RECORD 20 SEC captures the next 20 seconds of rendered stereo output (including current app gain), then writes a numbered WAV to .ambient/recordings/. Incomplete recordings are discarded on exit. No recording I/O occurs on the audio callback.
+
+## Build
+
+Use the Q2 sysroot from Rockbox's tools/shanlingq2/mksysroot.sh (stock firmware), matching the Groovebox MIPS nan2008 toolchain. Install clang, lld, zip, Python 3 and Pillow. The CI build uses tools/sysroot.sh, adapted from q2-flappybird, with pinned Q2 Pod 1.9.5 runtime libraries and verified Debian headers.
+
+    sh tools/sysroot.sh  # optional if you already have a Q2 sysroot
+    make SYSROOT=/path/to/sysroot
+    make check
+    make host
+
+Unzip dist/ambient.zip at the SD root. The intended location is Library / Apps. Use Q2 Pod 1.9.6 or newer for initial testing. Host simulator requires SDL2 development headers. Host keys: Enter, Backspace, Space, [ and ]; mouse and scroll wheel. Escape exits.
+
+## Status
+
+Initial source prototype; device build and firmware routing have not yet been validated. No release binary is published. The socket and landscape input mapping match current Q2 Pod patch/addon.c documentation; physical testing remains required. DSP tests and host builds run on GitHub Actions. The rolling buffer uses about 1 MiB, captures dry synthesized audio only, and is not persisted. The modulated delay and diffuse reverb are not yet tuned or measured on hardware. Future work: sample browser and resampling, longer recordings, richer harmony and firmware testing. Automated MIPS packaging and prerelease workflow are configured, including all three Q2 Pod icons. Portrait touch mapping assumes the same landscape input coordinates used by Groovebox; verify on hardware.
+
+## Credits
+
+Q2 platform, SDL host adapter, ALSA backend and Rockbox startup adapted from DiamondBond/q2-groovebox; original notices retained. See CREDITS.md and LICENSE.
+
+## Alpha release target
+
+v0.1.0-alpha is an experimental prerelease. The release workflow publishes it only after portable tests, native MIPS compilation and package verification pass. No on-device validation is implied.
+
+## Wallpaper customization
+
+The portrait UI overlays live rotary knobs on separate artwork. Tap the central MENU button and select WALL to cycle the seven slots; MODE cycles manual, rotate, random and match mood. Automatic wallpaper rotation runs every three minutes and does not change the audio. Wallpaper selection is saved in wallpaper.txt. The custom slot is not included in automatic rotation.
+
+Wallpapers are 320 x 375 little-endian RGB565 (240,000 bytes each). Put them in .ambient/wallpapers/ on the SD card. Built-in slots 0 through 5 correspond to Dusk Lake, Moon Cove, Aurora Ice, Sunlit Meadow, Mist Forest, Desert Dawn. Replace any numbered file, or add custom.rgb565 for the custom slot. Convert a PNG or JPEG on your computer using Python and Pillow:
+
+    python3 tools/wallpaper.py photo.png /path/to/sd/.ambient/wallpapers/custom.rgb565
+
+Select CUSTOM in the menu. Restart the app or reselect the slot after replacing a file. Missing or malformed artwork falls back to the procedural landscape. Only one wallpaper is loaded at a time. Build packaging includes numbered RGB565 files when present under assets/wallpapers/. The six generated landscape assets are not yet committed; install the separate artwork pack until they are added. Keep user artwork backed up before updating the application.

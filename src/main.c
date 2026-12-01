@@ -148,7 +148,17 @@ static void draw(long long ms){
  outlined_center(W/2,211,hint[page][selected],c);
  for(int i=0;i<4;i++){
   int x=69+i*79,v=values[banks[page][i]];dial(x,249,v,i==selected,c);
-  char num[8];snprintf(num,sizeof num,"%d",v);outlined(x+20,257,num,white);
+  char num[8];snprintf(num,sizeof num,"%d",v);
+  if(page==5){
+   static const char *keys[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+   static const char *scales[]={"MAJ","MIN","M-PEN","m-PEN","DOR","MIX","LYD"};
+   static const char *waves[]={"SIN","TRI","SAW","PUL"};
+   const char *label=num;
+   if(i==0)label=keys[v*12/101];
+   else if(i==1)label=scales[v*7/101];
+   else if(i==2)label=waves[v*4/101];
+   outlined(x+20,257,label,white);
+  }else outlined(x+20,257,num,white);
   outlined_center(x,282,names[page][i],i==selected?c:muted);
  }
  /* Footer actions centered away from the rounded glass. */

@@ -10,7 +10,7 @@ Four-voice evolving harmony with three-second chord crossfades, randomly spaced 
 
 - Tap a parameter and turn the wheel to adjust it.
 - Press Centre to trigger the selected chord note. The main view keeps four rotary controls and contextual descriptions instead of a separate note-pad row.
-- Previous / Next: change control page; automatic harmony continues independently.
+- Previous / Next: change control page; automatic harmony continues independently. The menu's LIVE MODE entry switches the controls to four touch performance pads (Root, Third, Fifth, Seventh); wheel selection and Centre also trigger the selected pad.
 - Play/Pause: fade generation in or out.
 - Tap the landscape: enter fullscreen; tap again to restore controls.
 - FREEZE toggles automatic progression; AUTO toggles automatic scene changes; PAUSE/PLAY controls transport.
@@ -21,7 +21,7 @@ Volume starts conservatively and is capped by the firmware-supplied soft gain on
 
 ## Samples, presets and recordings
 
-Tap MENU in the upper-right status strip. Place a 44.1 kHz, 16-bit PCM mono or stereo file named sample.wav beside the executable before launching. The first 20 seconds are loaded into a bounded mono buffer. Choose SOURCE WAV to use it for grains; SOURCE LIVE restores automatic live sampling. Four preset slots store scene, knobs and source choice. RECORD 20 SEC captures the next 20 seconds of rendered stereo output (including current app gain), then writes a numbered WAV to .ambient/recordings/. Incomplete recordings are discarded on exit. No recording I/O occurs on the audio callback.
+Tap MENU in the upper-right status strip. Place up to eight PCM WAV files in `.ambient/samples/` on the SD card. The menu's SAMPLE NEXT entry cycles through them; SOURCE WAV enables the selected file for grains and SOURCE LIVE uses the live rolling buffer. For backward compatibility, `.ambient/sample.wav` is loaded when the samples folder is empty. The importer supports mono/stereo, 8/16-bit PCM at 8–192 kHz and resamples to the engine rate. Sample switching stops and restarts the audio stream before replacing the shared buffer. Four preset slots store scene, all V2 knobs, control page and source choice. RECORD 20 SEC captures the next 20 seconds of rendered stereo output (including current app gain), then writes a numbered WAV to .ambient/recordings/. Incomplete recordings are discarded on exit. No recording I/O occurs on the audio callback.
 
 ## Build
 
@@ -36,7 +36,7 @@ Unzip dist/ambient.zip at the SD root. The intended location is Library / Apps. 
 
 ## Status
 
-Initial source prototype; device build and firmware routing have not yet been validated. Release binaries are published by the alpha workflow after validation. The socket and landscape input mapping match current Q2 Pod patch/addon.c documentation; physical testing remains required. DSP tests and host builds run on GitHub Actions. The rolling buffer uses about 1 MiB, captures dry synthesized audio only, and is not persisted. The modulated delay and diffuse reverb are not yet tuned or measured on hardware. Future work: sample browser and resampling, longer recordings, richer harmony and firmware testing. Automated MIPS packaging and prerelease workflow are configured, including all three Q2 Pod icons. The device uses Groovebox's clockwise framebuffer mapping and unmodified 375 x 320 input coordinates. On-device verification of this orientation fix is still required.
+V2 source implementation with automated host and MIPS packaging checks; device build and firmware routing still require physical validation. Release binaries are published by the alpha workflow after validation. The socket and landscape input mapping match current Q2 Pod patch/addon.c documentation; physical testing remains required. DSP tests and host builds run on GitHub Actions. The rolling buffer uses about 1 MiB, captures dry synthesized audio only, and is not persisted. The modulated delay and diffuse reverb are not yet tuned or measured on hardware. Remaining V2 validation: profile CPU and audio underruns on the physical Q2, tune effects by listening, verify screen orientation/touch mapping, test long sessions and publish a device-tested release. Automated MIPS packaging and prerelease workflow are configured, including all three Q2 Pod icons. The device uses Groovebox's clockwise framebuffer mapping and unmodified 375 x 320 input coordinates. On-device verification of this orientation fix is still required.
 
 ## Credits
 
@@ -64,12 +64,16 @@ The instrument view uses original pixel-art wallpapers with a translucent bottom
 
 ## V2 sound controls
 
-Five four-knob pages: Granular (position, spray, size, density), Cathedral (decay, mix, shimmer, tone), Generative (rate, spread, layers, drift), Analog Tape (wow, flutter, hiss, drive), Mixer (pad, grains, bells, volume). Previous/Next or tapping the page title switches banks without interrupting audio. Old settings remain readable; V2 appends an extension. Original C algorithms inspired by the publicly documented Mutable Instruments Clouds diffusion topology and GrainMM parameter organization; no external code copied. Shimmer is feed-forward rather than recursive. Device performance and listening tests remain required.
+Six four-knob pages: Granular (position, spray, size, density), Cathedral (decay, mix, shimmer, tone), Generative (rate, spread, layers, drift), Analog Tape (wow, flutter, hiss, drive), Mixer (pad, grains, bells, volume), Music (key, scale, waveform, tempo). Previous/Next or tapping the page title switches banks without interrupting audio. Old settings remain readable; V2 appends an extension. Original C algorithms inspired by the publicly documented Mutable Instruments Clouds diffusion topology and GrainMM parameter organization; no external code copied. Shimmer is feed-forward rather than recursive. Device performance and listening tests remain required.
 
 ### Auto DJ and sample import
 
-Auto DJ is enabled by default and can be toggled in the menu. While playing and not frozen, it makes small random-walk changes to granular position/spray/density, reverb decay/shimmer, generative rate/spread/drift and tape modulation every 25–45 seconds. It does not alter the selected key, scale or waveform. Changes are visible on the knobs and are saved on exit. The sample importer accepts PCM WAV, mono or stereo, 8-bit or 16-bit, 8–192 kHz, and resamples to the engine's native sample rate. Put the source file at `.ambient/sample.wav`; import is performed at launch, not in the real-time audio callback.
+Auto DJ is enabled by default and can be toggled in the menu. Live performance mode provides four touch pads for scale-quantized chord tones. While playing and not frozen, it makes small random-walk changes to granular position/spray/density, reverb decay/shimmer, generative rate/spread/drift and tape modulation every 25–45 seconds. It does not alter the selected key, scale or waveform. Changes are visible on the knobs and are saved on exit. The sample importer accepts PCM WAV, mono or stereo, 8-bit or 16-bit, 8–192 kHz, and resamples to the engine's native sample rate. Put the source file at `.ambient/sample.wav`; import is performed at launch, not in the real-time audio callback.
 
 ### Performance and limitations
 
 Wavetable shapes are built once at startup. The audio callback uses table lookup and crossfades between four shapes; no heap allocations or file operations occur in the callback. The 4-line reverb, diffusion, delay and granular buffers are statically allocated. A physical Q2 CPU/load, long-duration audio and listening test is still required before calling the V2 engine release-ready. The shimmer stage is a lightweight modulated delay approximation, not a phase-vocoder pitch shifter. The tape stage uses modulated delay, noise and bounded saturation, not a physical tape model.
+
+### V2 implementation scope
+
+V2 adds a sixth Music page (12 roots, seven scales, four generated wavetables and chord progression speed), Auto DJ random-walk evolution, a four-pad Live Mode, up to eight selectable WAV samples, and import resampling. The audio path remains statically allocated; sample changes explicitly stop the audio stream before reloading the shared sample buffer. These features are software-implemented but require physical Q2 listening, CPU and underrun testing before a stable V2 release.

@@ -42,9 +42,9 @@ V2 source implementation with automated host and MIPS packaging checks; device b
 
 Q2 platform, SDL host adapter, ALSA backend and Rockbox startup adapted from DiamondBond/q2-groovebox; original notices retained. See CREDITS.md and LICENSE.
 
-## Alpha release target
+## V2 alpha release
 
-v0.1.0-alpha is an experimental prerelease with six bundled pixel-art wallpapers, native upright rotary controls, custom wallpaper support and generative stereo audio. The release workflow publishes it only after portable tests, native MIPS compilation and package verification pass. No on-device validation is implied.
+`v0.2.0-alpha` packages the six control banks, music key/scale/waveform page, Auto DJ, live performance pads, selectable WAV samples with resampling, wallpaper selection and the updated DSP. Host tests, SDL simulator build, MIPS cross-compilation and package verification pass in GitHub Actions. This is an experimental prerelease: physical Q2 audio quality, CPU headroom, underruns, display orientation and controls still require device testing.
 
 ## Wallpaper customization
 

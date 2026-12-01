@@ -240,3 +240,7 @@ The original generated instrument library now uses phase modulation for piano an
 ### V4 selectable DSP quality
 
 Menu quality selects Eco (22,050 Hz), Balanced (32,000 Hz), or High (44,100 Hz). Restart Ambient to apply the persisted setting; High remains the default. Hardware output, imported sample buffers and retrospective WAV recording remain 44.1 kHz. Internal oscillator increments, envelopes, timing, grain source rates and delay taps scale with DSP rate. Lower modes use streaming linear interpolation with persistent endpoints and rational phase. This is an initial implementation; anti-alias quality, battery savings, audio continuity and CPU load require measurement on hardware. The 36-wallpaper checks remain release gates.
+
+### V4 musical and reverb refinement
+
+Automatic bell phrases now reuse four eight-note motifs, with occasional motif changes. Chords advance through the scene progression in sequence, and pad voices choose nearby octave inversions for smoother transitions. The reverb uses an eight-line modulated Householder feedback network in Balanced/High and four lines in Eco, with per-line decay coefficients and stereo sign distribution. Strum timing follows the internal DSP rate. Listening tests and measured RT60, CPU and battery benchmarks remain required. All 36 wallpaper checks remain mandatory.

@@ -84,5 +84,12 @@ int main(void){
  ambient_source(0);ambient_param(TIMBRE,0);ambient_param(DENSITY,100);ambient_param(REVERSE,100);ambient_param(PITCH,100);
  for(unsigned i=0;i<500;i++)block();
  assert(ambient_record_start());block();assert(ambient_recycle_recording());ambient_record_done();for(unsigned i=0;i<500;i++)block();
+ for(int mode=0;mode<3;mode++){
+  ambient_init_quality(123,mode);assert(ambient_quality_rate(mode)==(mode==0?22050u:mode==1?32000u:44100u));
+  ambient_param(VOLUME,80);ambient_param(DENSITY,100);ambient_param(SHIMMER,100);ambient_param(REVERSE,100);ambient_param(TIMBRE,61);
+  for(int j=0;j<200;j++){ambient_render(out,1+j%256);if(j%20==0)ambient_note(j%4);}
+  ambient_init_quality(123,mode);for(int j=0;j<100;j++)block();
+  assert(ambient_record_start());block();assert(ambient_record_frames()==25600);ambient_record_done();
+ }
  puts("ambient DSP deterministic reset, stress, mute and pause checks passed");return 0;
 }

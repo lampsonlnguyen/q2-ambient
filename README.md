@@ -236,3 +236,7 @@ The original v0.3.0-alpha release predates the 30 world wallpapers. Build the cu
 ### V4 sound engine progress
 
 The original generated instrument library now uses phase modulation for piano and glass bells, modal partials for bowls, resonant formant filters for choir, detuned vibrato-rich strings, and a Karplus–Strong harp model. The shimmer path has a bounded damped feedback return; overlap normalization uses a precomputed table. These are first-pass sound designs, not acoustic emulation guarantees. WAV import accepts PCM 8/16/24/32-bit and IEEE 32-bit float mono/stereo, rejects truncated data and handles nonfinite float samples safely. All sources still run at 44.1 kHz pending the independent sample-rate milestone. The 36-wallpaper package and picker checks remain mandatory.
+
+### V4 selectable DSP quality
+
+Menu quality selects Eco (22,050 Hz), Balanced (32,000 Hz), or High (44,100 Hz). Restart Ambient to apply the persisted setting; High remains the default. Hardware output, imported sample buffers and retrospective WAV recording remain 44.1 kHz. Internal oscillator increments, envelopes, timing, grain source rates and delay taps scale with DSP rate. Lower modes use streaming linear interpolation with persistent endpoints and rational phase. This is an initial implementation; anti-alias quality, battery savings, audio continuity and CPU load require measurement on hardware. The 36-wallpaper checks remain release gates.

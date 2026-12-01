@@ -377,7 +377,7 @@ static int share_io(int write){
  const char *cur=buf;
  if(strncmp(cur,"Q2AMBIENT1 ",11)!=0)return 0;
  cur+=11;
- int v[PARAMS],sc;
+ int v[PARAMS]={0},sc=0;
  for(int p=-1;p<PARAMS;p++){
   while(*cur==' '||*cur=='\t'||*cur=='\r'||*cur=='\n')cur++;
   if(*cur<'0'||*cur>'9')return 0;

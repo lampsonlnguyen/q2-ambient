@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "engine.h"
 #include "factory.h"
+#include "environment.h"
 #include "platform.h"
 #include "wheel.h"
 #include "wav.h"
@@ -34,7 +35,8 @@ static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 #define WALL_COUNT 12
 #define WALL_CUSTOM 6
 #define WORLD_FIRST 7
-#define MENU_COUNT 19
+#define MENU_COUNT 20
+static int environment=ENV_OFF;
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
 static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA","VIETNAM BEACH"};
@@ -56,8 +58,8 @@ static void load_world_names(void){
 }
 static int wall_valid;
 _Static_assert(sizeof wall_names/sizeof wall_names[0]==WALL_COUNT,"wallpaper name count");
-static void save_wall(void){char p[512],t[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());snprintf(t,sizeof t,"%s/wallpaper.tmp",plat_dir());FILE *f=fopen(t,"w");if(!f)return;int ok=fprintf(f,"%d %d\n",wall_ids[wallpaper],wall_mode)>0;if(fclose(f)!=0)ok=0;if(ok)rename(t,p);else unlink(t);}
-static void load_wall(void){char p[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());FILE *f=fopen(p,"r");if(!f)return;int w,m;if(fscanf(f,"%d%d",&w,&m)==2&&m>=0&&m<4){wallpaper=0;for(int i=0;i<WALL_COUNT;i++)if(wall_ids[i]==w){wallpaper=i;break;}wall_mode=m;}fclose(f);}
+static void save_wall(void){char p[512],t[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());snprintf(t,sizeof t,"%s/wallpaper.tmp",plat_dir());FILE *f=fopen(t,"w");if(!f)return;int ok=fprintf(f,"%d %d %d\n",wall_ids[wallpaper],wall_mode,environment)>0;if(fclose(f)!=0)ok=0;if(ok)rename(t,p);else unlink(t);}
+static void load_wall(void){char p[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());FILE *f=fopen(p,"r");if(!f)return;int w,m;if(fscanf(f,"%d%d",&w,&m)==2&&m>=0&&m<4){wallpaper=0;for(int i=0;i<WALL_COUNT;i++)if(wall_ids[i]==w){wallpaper=i;break;}wall_mode=m;int effect;if(fscanf(f,"%d",&effect)==1&&effect>=ENV_OFF&&effect<ENV_COUNT)environment=effect;}fclose(f);
 static void choose_wall(int w){wallpaper=(w+WALL_COUNT)%WALL_COUNT;wall_cached=-1;save_wall();}
 static void wall_path(char *p,size_t n,int w){if(w==WALL_CUSTOM)snprintf(p,n,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,n,"%s/wallpapers/%d.rgb565",plat_dir(),wall_ids[w]);}
 static int read_wall(void){if(wall_cached==wallpaper)return wall_valid;wall_cached=wallpaper;wall_valid=0;char p[512];wall_path(p,sizeof p,wallpaper);FILE *f=fopen(p,"rb");if(!f)return 0;wall_valid=fread(wall_pixels,2,ART_W*ART_H,f)==ART_W*ART_H&&fgetc(f)==EOF&&!ferror(f);fclose(f);return wall_valid;}
@@ -120,6 +122,7 @@ static pix blend(pix a,pix b,int t){
  return 0xff000000u|(rr<<16)|(gg<<8)|bb;
 }
 static void landscape(long long ms,int top,int h){
+ if(environment==ENV_OFF||wall_picker)ms=0;
  if(read_wall()){ /* Cover-fit legacy portrait artwork without stretching. */
   int crop=ART_W*h/W, offset=(ART_H-crop)/2;
   for(int y=0;y<h;y++) {
@@ -127,8 +130,9 @@ static void landscape(long long ms,int top,int h){
     canvas[(top+y)*W+x]=wall_color(wall_pixels[wallpaper>=WORLD_FIRST?(y*H/h)*W+x:(offset+y*crop/h)*ART_W+x*ART_W/W]);
    }
   }
-  /* Small audio-reactive highlights, preserving the original image and rotation. */
-  int strength=ambient_meter()/1100;
+  /* Picker always displays unmodified source art. Animation is opt-in. */
+  if(!wall_picker)env_draw(canvas,environment,wall_ids[wallpaper],(uint32_t)ms,top,h,ambient_meter());
+  int strength=environment!=ENV_OFF&&!wall_picker?ambient_meter()/1100:0;
   for(int i=0;i<strength&&i<18;i++){
    unsigned u=(unsigned)(i+1)*2654435761u;
    int x=30+(int)(u%(W-60)),y=top+50+(int)((u>>12)%(unsigned)(h-100));
@@ -242,9 +246,10 @@ static void draw(long long ms){
  if(sample_count)snprintf(sample_label,sizeof sample_label,"SAMPLE %d/%d",sample_index+1,sample_count);else snprintf(sample_label,sizeof sample_label,"NO WAV FILES");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY SOUNDS"};
+ char env_label[32];snprintf(env_label,sizeof env_label,"ANIMATE %s",env_names[environment]);
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY SOUNDS",env_label};
  for(int i=0;i<MENU_COUNT;i++){int y=36+i*12;rect(38,y,W-76,11,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
- center(W/2,275,message,1,muted);
+ center(W/2,281,message,1,muted);
  center(W/2,292,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
@@ -356,6 +361,7 @@ static void menu_action(int row){
  case 16:quality=(quality+1)%3;message=quality==active_quality?"QUALITY ACTIVE":"RESTART APP TO APPLY";break;
  case 17:menu=0;break;
  case 18:factory_row=0;factory_open=1;break;
+ case 19:environment=(environment+1)%ENV_COUNT;save_wall();break;
  }
 }
 static void export_record(void){
@@ -452,7 +458,7 @@ int main(int argc,char **argv){
  if(now>=next_save){next_save=now+15000;save();}
  if(wall_mode==3&&wallpaper!=scene*2)choose_wall(scene*2);
  if(now>=next_wall){next_wall=now+180000;if(wall_mode==1||wall_mode==2){int w=(wallpaper+1+(wall_mode==2?rand()%(WALL_COUNT-2):0))%WALL_COUNT;if(w==WALL_CUSTOM)w=(w+1)%WALL_COUNT;if(w==wallpaper)w=(w+1)%WALL_COUNT;if(w==WALL_CUSTOM)w++;choose_wall(w);}}
- if(now>=next){draw(now);next=now+(hidden?200:100);}
+ if(now>=next){draw(now);next=now+(hidden?(environment==ENV_OFF?500:200):100);}
  }
  ambient_play(0);plat_audio_stop();if(ambient_record_status()==3)export_record();save();if(wall_picker){wallpaper=wall_previous;wall_mode=wall_previous_mode;}save_wall();plat_close();return 0;
 }

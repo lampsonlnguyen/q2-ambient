@@ -272,3 +272,7 @@ Open Menu → Factory Sounds. Scroll with the wheel or Previous/Next, press Cent
 ### V5 Vietnam Beach
 
 The eleventh built-in wallpaper is Vietnam Beach (stable ID 41), paired with Ocean Dreams. The source PNG lives in `assets/world-wallpapers/41.png`; the normal build generates the 240,000-byte landscape RGB565 file automatically. The other ten built-ins and optional custom slot remain unchanged.
+
+### V5.2 — Animated environments
+
+Menu → Animate cycles Off (default), Auto, Snow, Rain, Petals, Stars, Water and Day Night. Auto selects a matching lightweight effect for the retained artwork; Vietnam Beach uses water, Cozy Snowy Cabin uses snow. Effects are drawn only in the visual layer, without modifying PNG/RGB565 assets or the audio engine. The picker always shows the unanimated image. Animation mode is saved in the backward-compatible wallpaper state file. Off reduces full-screen redraw frequency to 2 Hz. Stars react subtly to output level; Day Night applies a gradual twenty-minute color cycle. The water effect is a stylized moving highlight overlay, not a geometric simulation. Rendering cost and battery savings require physical measurements. The eleven built-in wallpapers remain unchanged.

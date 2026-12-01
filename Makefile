@@ -55,6 +55,8 @@ check:
 	./build/host/keytone
 	cc $(CFLAGS) -Isrc tests/factory.c -o build/host/factory
 	./build/host/factory
+	cc $(CFLAGS) -fsanitize=address,undefined -Isrc tests/environment.c -o build/host/environment
+	./build/host/environment
 clean:
 	rm -rf build dist
 .PHONY: all host check clean

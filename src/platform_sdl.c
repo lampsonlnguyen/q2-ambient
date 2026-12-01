@@ -31,6 +31,7 @@ const char *plat_dir(void) { return dir; }
 const char *plat_media(void) { const char *m = getenv("AMBIENT_MEDIA"); return m ? m : "."; }
 int plat_start_gain(void) { return 65536; }
 int plat_underruns(void) { return 0; }
+int plat_audio_load(void) { return 0; } /* Device-only diagnostic. */
 
 int plat_open(int argc, char **argv) {
     snprintf(dir, sizeof dir, "%s", argc > 0 ? argv[0] : "");

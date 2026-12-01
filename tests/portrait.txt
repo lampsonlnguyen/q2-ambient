@@ -12,14 +12,27 @@
 21100 shot menu
 21200 t d 180 44
 21300 shot wallpaper
-21400 t d 180 242
+21400 t d 180 246
 21500 shot back
 21600 t d 148 249
 21700 w -26
 21800 shot dial
 22000 t d 260 30
 22100 shot menu_live
-22200 t d 180 224
+22200 t d 180 212
+22250 t d 180 246
 22300 shot live_mode
 22400 t d 220 250
 22500 shot live_pad
+22550 t u 220 250
+22600 k d 223
+22700 shot live_style
+22800 t d 260 30
+22900 t d 180 230
+22950 t d 180 246
+23000 shot tape
+23100 t d 148 146
+23200 w -26
+23300 shot tape_adjusted
+23400 k d 223
+23500 shot tape_next

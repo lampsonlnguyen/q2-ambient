@@ -19,5 +19,6 @@ const char *plat_media(void);               /* the card's root: Load browses it,
 int plat_audio_start(void (*render)(short *stereo, int frames)); /* argv-chosen output; 0 on failure */
 void plat_audio_stop(void);
 int plat_underruns(void);
+int plat_audio_load(void); /* sampled DSP wall time as percent of period */
 int plat_start_gain(void);                  /* unity, or hciplayer's curve for argv[2] on BT/USB */
 #endif

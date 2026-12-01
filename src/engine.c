@@ -25,7 +25,7 @@ static atomic_uint held_notes, pressed_notes;
 static float held_env[4];
 static uint32_t held_phase[4];
 static unsigned perf_wait,perf_index;
-static atomic_int rec_state; /* 0 idle, 1 requested, 2 capturing, 3 ready */
+static atomic_int rec_state; /* 0 rolling, 1 snapshot requested, 3 frozen snapshot */
 static atomic_int source_enabled;
 
 static unsigned hist_write,hist_count;
@@ -290,7 +290,7 @@ void ambient_render(short *out,int frames){
   for(int i=0;i<4;i++){
    float target=(on&&(held&(1u<<i))&&(style==1||style==2))?.085f:0;
    held_env[i]+=(target-held_env[i])*(style==2?.000035f:.00035f);
-   held_phase[i]+=perf_pitch[i];float v=(osc(held_phase[i])+.12f*osc(held_phase[i]*2u))*held_env[i];a+=v*.65f;b+=v*.65f;
+   if(held_env[i]>.000001f){held_phase[i]+=perf_pitch[i];float v=(osc(held_phase[i])+.12f*osc(held_phase[i]*2u))*held_env[i];a+=v*.65f;b+=v*.65f;}
   }
   /* Capture dry pad/bell mix before grains and effects: no recursive feedback. */
   if(on&&!hold){
@@ -308,7 +308,7 @@ void ambient_render(short *out,int frames){
    float t=(float)grains[i].age*grains[i].inv_len, env=4*t*(1-t);
    float triangle=1.f-fabsf(2.f*t-1.f);env=triangle*(1.f-grains[i].shape)+env*grains[i].shape;
    if(grains[i].reverse)grains[i].phase-=grains[i].step;else grains[i].phase+=grains[i].step;grains[i].age++;
-   float source=voice(grains[i].phase);
+   float source=0;
    if(grains[i].sampled){
     unsigned read=grains[i].read;
     float frac=grains[i].fraction/65536.f;
@@ -329,7 +329,7 @@ void ambient_render(short *out,int frames){
      grains[i].read=(grains[i].reverse?read-(advance>>16):read+(advance>>16))&HIST_MASK;
     }
     grains[i].fraction=advance&65535u;
-   }
+   }else source=voice(grains[i].phase);
    float x=source*env*grains[i].amp*smooth[GRAIN_GAIN];
    ga+=x*(1-grains[i].pan);gb+=x*grains[i].pan;
   }

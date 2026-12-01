@@ -21,6 +21,7 @@
 #include <sys/ioctl.h>
 #include <sys/mman.h>
 #include <unistd.h>
+#include <time.h>
 #include "groovebox.h"
 #include "platform.h"
 
@@ -33,10 +34,11 @@
 static snd_pcm_t *pcm;
 static int jack; /* the headphone DAC, plughw:0,0: its mute is this program's while it runs */
 static pthread_t thread;
-static atomic_int run, underruns;
+static atomic_int run, underruns, audio_load;
 static void (*render_cb)(short *, int);
 
 int plat_underruns(void) { return underruns; }
+int plat_audio_load(void) { return atomic_load(&audio_load); }
 
 /* "usb", the USB DAC, as plughw:N,0: the card /proc/asound/cards lists as "N [id]: USB-Audio - name". */
 static const char *usb_device(char *out) {
@@ -81,7 +83,12 @@ static void *audio_thread(void *arg) {
             if (!mono) mono = flag_map(MONO_FILE);
             if (!swap) swap = flag_map(SWAP_FILE);
         }
-        render_cb(buf, PERIOD);
+        if(!(tries&7u)){
+            struct timespec a,b;clock_gettime(CLOCK_MONOTONIC,&a);render_cb(buf,PERIOD);clock_gettime(CLOCK_MONOTONIC,&b);
+            long long ns=(b.tv_sec-a.tv_sec)*1000000000LL+b.tv_nsec-a.tv_nsec;
+            int pct=(int)(ns/(10000000LL*PERIOD/FS));if(pct<0)pct=0;if(pct>999)pct=999;
+            atomic_store(&audio_load,(atomic_load(&audio_load)*3+pct)/4);
+        }else render_cb(buf, PERIOD);
         if (mono && *mono > 0)
             for (int i = 0; i < PERIOD * 2; i += 2) buf[i] = buf[i + 1] = (short)((buf[i] + buf[i + 1]) / 2);
         if (swap && *swap > 0)

@@ -35,7 +35,7 @@ static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 #define WALL_COUNT 13
 #define WALL_CUSTOM 6
 #define WORLD_FIRST 7
-#define MENU_COUNT 20
+#define MENU_COUNT 21
 static int environment=ENV_OFF;
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
@@ -68,6 +68,10 @@ static int wall_step(int w,int step){int dir=step<0?-1:1;int custom=custom_prese
 static pix wall_color(unsigned v){unsigned r=(v>>11)&31,g=(v>>5)&63,b=v&31;return 0xff000000u|((r*255/31)<<16)|((g*255/63)<<8)|(b*255/31);}
 static int menu, menu_row, preset_slot, sample_available, sample_on;
 static int factory_open,factory_row;
+static int help_open,help_page;
+#define HELP_PAGES 4
+static const char *help_titles[]={"QUICK START","CONTROLS","YOUR SOUND","RELAX AND LISTEN"};
+static const char *help_lines[HELP_PAGES][4]={{"OPEN MENU AND CHOOSE FACTORY SOUNDS","PICK A SOUND WITH THE WHEEL","PRESS CENTRE TO APPLY","YOUR PERSONAL PRESETS STAY SAFE"},{"WHEEL ADJUSTS THE SELECTED KNOB","SHORT RETURN SELECTS NEXT KNOB","PREVIOUS AND NEXT CHANGE BANK","HOLD RETURN TO EXIT AMBIENT"},{"AUTO DJ EVOLVES YOUR SOUND","LOCK SELECTED PROTECTS A KNOB","TAP A KNOB TWICE TO RESET","SAVE PRESET TO KEEP YOUR SOUND"},{"MENU ANIMATE AUTO MATCHES WALLPAPER","ANIMATE OFF SAVES VISUAL WORK","TAP ART TO HIDE THE CONTROLS","MENU SLEEP SETS A FADE TIMER"}};
 static char sample_paths[SAMPLE_SLOTS][512];
 static int sample_count, sample_index;
 static const char *message="";
@@ -240,6 +244,12 @@ static void draw(long long ms){
  center(W/2,280,"CENTRE TO APPLY  RETURN TO CANCEL",1,muted);
  plat_show(canvas);return;
  }
+ if(help_open){
+  rect(0,0,W,H,0xff101622);center(W/2,28,help_titles[help_page],2,white);
+  for(int i=0;i<4;i++)center(W/2,86+i*32,help_lines[help_page][i],1,white);
+  char progress[24];snprintf(progress,sizeof progress,"PAGE %d OF %d",help_page+1,HELP_PAGES);center(W/2,242,progress,1,c);
+  center(W/2,270,"WHEEL BROWSE  CENTRE NEXT",1,muted);center(W/2,290,"RETURN CLOSE",1,muted);plat_show(canvas);return;
+ }
  if(menu){
  rect(0,0,W,H,0xff101622);center(W/2,18,"AMBIENT MENU",2,white);
  char slot[24],sample_label[24];snprintf(slot,sizeof slot,"PRESET SLOT %d",preset_slot+1);
@@ -247,10 +257,10 @@ static void draw(long long ms){
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
  char env_label[32];snprintf(env_label,sizeof env_label,"ANIMATE %s",env_names[environment]);
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY SOUNDS",env_label};
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY SOUNDS",env_label,"QUICK START"};
  for(int i=0;i<MENU_COUNT;i++){int y=36+i*12;rect(38,y,W-76,11,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
- center(W/2,281,message,1,muted);
- center(W/2,292,"WHEEL  CENTRE  RETURN",1,muted);
+ center(W/2,291,message,1,muted);
+ center(W/2,304,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
  if(hidden&&!tape_view){landscape(ms,0,H);plat_show(canvas);return;}
@@ -362,6 +372,7 @@ static void menu_action(int row){
  case 17:menu=0;break;
  case 18:factory_row=0;factory_open=1;break;
  case 19:environment=(environment+1)%ENV_COUNT;save_wall();break;
+ case 20:help_page=0;help_open=1;break;
  }
 }
 static void export_record(void){
@@ -414,7 +425,11 @@ int main(int argc,char **argv){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=factory_row;factory_row=wheel_clamp(factory_row,n,FACTORY_COUNT-1);if(previous!=factory_row)plat_wheel_click();}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)apply_factory();else if(e.a==170)factory_open=0;else if(e.a==222)factory_row=wheel_clamp(factory_row,-1,FACTORY_COUNT-1);else if(e.a==223)factory_row=wheel_clamp(factory_row,1,FACTORY_COUNT-1);}
  else if(e.kind=='t'&&e.what=='d'&&e.a>=34&&e.a<W-34&&e.b>=48&&e.b<48+52*FACTORY_COUNT){factory_row=(e.b-48)/52;apply_factory();}
- }else if(menu){
+ }else if(help_open){
+  if(e.kind=='w'){int previous=help_page;help_page=wheel_clamp(help_page,wheel_steps(&wheel,e.a,now),HELP_PAGES-1);if(previous!=help_page)plat_wheel_click();}
+  else if(e.kind=='k'&&e.what=='d'){if(e.a==170)help_open=0;else if(e.a==218){if(help_page==HELP_PAGES-1)help_open=0;else help_page++;}else if(e.a==222)help_page=wheel_clamp(help_page,-1,HELP_PAGES-1);else if(e.a==223)help_page=wheel_clamp(help_page,1,HELP_PAGES-1);}
+  else if(e.kind=='t'&&e.what=='d'&&e.b>=250){if(e.b>=285||help_page==HELP_PAGES-1)help_open=0;else help_page++;}
+  }else if(menu){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=menu_row;menu_row=wheel_clamp(menu_row,n,MENU_COUNT-1);if(previous!=menu_row)plat_wheel_click();}
  else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+12*MENU_COUNT){menu_row=(e.b-36)/12;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
@@ -441,7 +456,7 @@ int main(int argc,char **argv){
   if(left<=0){sleep_end=0;sleep_index=0;playing=0;hidden=0;ambient_sleep_gain(0);apply();}
   else if(left<60000)ambient_sleep_gain((int)(left*1000/60000));
  }else if(playing)ambient_sleep_gain(1000);
- if(!menu&&!wall_picker&&!tape_view&&!live_mode&&audio_ok&&playing&&now-last_input>=20000)hidden=1;
+ if(!menu&&!help_open&&!factory_open&&!wall_picker&&!tape_view&&!live_mode&&audio_ok&&playing&&now-last_input>=20000)hidden=1;
  if(ambient_record_status()==3)export_record();
  if(auto_mode&&playing&&!frozen&&now>=next_scene){scene=(scene+1)%3;next_scene=now+180000;apply();}
  else if(!playing||frozen)next_scene=now+180000;

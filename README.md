@@ -36,7 +36,7 @@ Unzip dist/ambient.zip at the SD root. The intended location is Library / Apps. 
 
 ## Status
 
-Initial source prototype; device build and firmware routing have not yet been validated. No release binary is published. The socket and landscape input mapping match current Q2 Pod patch/addon.c documentation; physical testing remains required. DSP tests and host builds run on GitHub Actions. The rolling buffer uses about 1 MiB, captures dry synthesized audio only, and is not persisted. The modulated delay and diffuse reverb are not yet tuned or measured on hardware. Future work: sample browser and resampling, longer recordings, richer harmony and firmware testing. Automated MIPS packaging and prerelease workflow are configured, including all three Q2 Pod icons. Portrait touch mapping assumes the same landscape input coordinates used by Groovebox; verify on hardware.
+Initial source prototype; device build and firmware routing have not yet been validated. Release binaries are published by the alpha workflow after validation. The socket and landscape input mapping match current Q2 Pod patch/addon.c documentation; physical testing remains required. DSP tests and host builds run on GitHub Actions. The rolling buffer uses about 1 MiB, captures dry synthesized audio only, and is not persisted. The modulated delay and diffuse reverb are not yet tuned or measured on hardware. Future work: sample browser and resampling, longer recordings, richer harmony and firmware testing. Automated MIPS packaging and prerelease workflow are configured, including all three Q2 Pod icons. Portrait touch mapping assumes the same landscape input coordinates used by Groovebox; verify on hardware.
 
 ## Credits
 
@@ -44,7 +44,7 @@ Q2 platform, SDL host adapter, ALSA backend and Rockbox startup adapted from Dia
 
 ## Alpha release target
 
-v0.1.0-alpha is an experimental prerelease. The release workflow publishes it only after portable tests, native MIPS compilation and package verification pass. No on-device validation is implied.
+v0.1.0-alpha is an experimental prerelease with six bundled pixel-art wallpapers, native portrait rotary controls, custom wallpaper support and generative stereo audio. The release workflow publishes it only after portable tests, native MIPS compilation and package verification pass. No on-device validation is implied.
 
 ## Wallpaper customization
 

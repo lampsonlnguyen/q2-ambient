@@ -145,21 +145,27 @@ static void draw(long long ms){
  outlined(245,30,"MENU",c);
  static const char *names[6][4]={{"POS","SPRAY","SIZE","DENSE"},{"DECAY","MIX","SHIMMER","TONE"},{"RATE","SPREAD","LAYERS","DRIFT"},{"WOW","FLUTTER","HISS","DRIVE"},{"PAD","GRAINS","BELLS","VOL"},{"KEY","SCALE","WAVE","TEMPO"}};
  static const char *hint[6][4]={{"WHERE GRAINS ARE TAKEN FROM","RANDOM SAMPLE POSITION","LENGTH OF EACH GRAIN","HOW OFTEN GRAINS PLAY"},{"LENGTH OF REVERB TAIL","AMOUNT OF SPACE","OCTAVE UP REVERB COLOR","BRIGHTNESS OF REVERB"},{"HOW OFTEN NOTES PLAY","STEREO AND OCTAVE VARIATION","UPPER CHORD VOICE LEVEL","SLOW PITCH MOVEMENT"},{"SLOW DELAY PITCH WOBBLE","FAST DELAY PITCH WOBBLE","TAPE NOISE LEVEL","HARMONIC SATURATION"},{"PAD LEVEL","GRAIN LEVEL","BELL LEVEL","MASTER OUTPUT VOLUME"},{"ROOT NOTE","MUSICAL SCALE","OSCILLATOR SHAPE","CHORD CHANGE SPEED"}};
- outlined_center(W/2,211,hint[page][selected],c);
- for(int i=0;i<4;i++){
-  int x=69+i*79,v=values[banks[page][i]];dial(x,249,v,i==selected,c);
-  char num[8];snprintf(num,sizeof num,"%d",v);
-  if(page==5){
-   static const char *keys[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
-   static const char *scales[]={"MAJ","MIN","M-PEN","m-PEN","DOR","MIX","LYD"};
-   static const char *waves[]={"SIN","TRI","SAW","PUL"};
-   const char *label=num;
-   if(i==0)label=keys[v*12/101];
-   else if(i==1)label=scales[v*7/101];
-   else if(i==2)label=waves[v*4/101];
-   outlined(x+20,257,label,white);
-  }else outlined(x+20,257,num,white);
-  outlined_center(x,282,names[page][i],i==selected?c:muted);
+ if(live_mode){
+  outlined_center(W/2,211,"TAP A NOTE OR PRESS CENTRE",c);
+  static const char *pads[]={"ROOT","THIRD","FIFTH","SEVENTH"};
+  for(int i=0;i<4;i++){int x=34+i*79;rect(x,226,68,54,i==selected?0xff65536c:0xff222b40);rect(x,226,68,2,i==selected?c:0xff566078);outlined_center(x+34,242,pads[i],i==selected?c:white);char n[8];snprintf(n,sizeof n,"PAD %d",i+1);outlined_center(x+34,260,n,white);}
+ }else{
+  outlined_center(W/2,211,hint[page][selected],c);
+  for(int i=0;i<4;i++){
+   int x=69+i*79,v=values[banks[page][i]];dial(x,249,v,i==selected,c);
+   char num[8];snprintf(num,sizeof num,"%d",v);
+   if(page==5){
+    static const char *keys[]={"C","C#","D","D#","E","F","F#","G","G#","A","A#","B"};
+    static const char *scales[]={"MAJ","MIN","M-PEN","m-PEN","DOR","MIX","LYD"};
+    static const char *waves[]={"SIN","TRI","SAW","PUL"};
+    const char *label=num;
+    if(i==0)label=keys[v*12/101];
+    else if(i==1)label=scales[v*7/101];
+    else if(i==2)label=waves[v*4/101];
+    outlined(x+20,257,label,white);
+   }else outlined(x+20,257,num,white);
+   outlined_center(x,282,names[page][i],i==selected?c:muted);
+  }
  }
  /* Footer actions centered away from the rounded glass. */
  outlined_center(112,300,frozen?"HOLD ON":"FREEZE",frozen?c:muted);
@@ -229,6 +235,7 @@ static void save(void){char p[512],tmp[512];snprintf(p,sizeof p,"%s/state.txt",p
 static void load(void){char p[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir());FILE*f=fopen(p,"r");if(!f)return;int s,v[4];if(fscanf(f,"%d%d%d%d%d",&s,&v[0],&v[1],&v[2],&v[3])==5&&s>=0&&s<3){int ok=1;for(int i=0;i<4;i++)if(v[i]<0||v[i]>100)ok=0;if(ok){scene=s;memcpy(values,v,sizeof v);read_extra(f);}}fclose(f);}
 int main(int argc,char **argv){
  if(!plat_open(argc,argv)){plat_close();return 1;}
+ srand((unsigned)time(NULL));
  ambient_init((unsigned)time(NULL));gain=plat_start_gain();load();load_wall();
  char sample_path[512];snprintf(sample_path,sizeof sample_path,"%s/sample.wav",plat_dir());
  unsigned imported=wav_load_mono(sample_path,ambient_sample_buffer(),AMBIENT_SAMPLE_MAX);
@@ -253,11 +260,12 @@ int main(int argc,char **argv){
  if(now-lastwheel>250)acc=0;
  lastwheel=now;int d=e.a;if(d>200)d=200;if(d< -200)d=-200;
  acc-=d;int n=acc/13;acc%=13;
- int param=banks[page][selected];values[param]+=n*2;if(values[param]<0)values[param]=0;if(values[param]>100)values[param]=100;
+ if(live_mode){selected=(selected+n%4+4)%4;}else{int param=banks[page][selected];values[param]+=n*2;if(values[param]<0)values[param]=0;if(values[param]>100)values[param]=100;}
  }else if(e.kind=='t'&&e.what=='d'){
  if(e.b>=12&&e.b<48&&e.a>=230&&e.a<325){menu=1;menu_row=0;message="";}
  else if(e.b>=12&&e.b<48&&e.a>=45&&e.a<230)page=(page+1)%6;
- else if(e.b>=222&&e.b<295&&e.a>=30&&e.a<346)selected=(e.a-30)/79;
+ else if(live_mode&&e.b>=222&&e.b<282&&e.a>=34&&e.a<342){selected=(e.a-34)/79;ambient_note(selected);}
+ else if(!live_mode&&e.b>=222&&e.b<295&&e.a>=30&&e.a<346)selected=(e.a-30)/79;
  else if(e.b>=295&&e.b<315&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
  else if(e.b>=48&&e.b<203)hidden=1;
  }else if(e.kind=='k'){

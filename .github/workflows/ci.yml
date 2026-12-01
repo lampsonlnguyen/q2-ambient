@@ -17,7 +17,7 @@ jobs:
               p = Path('build/frames') / (name + '.ppm')
               with p.open('rb') as f:
                   assert f.readline() == b'P6\n'
-                  assert f.readline() == b'320 375\n'
+                  assert f.readline() == b'375 320\n'
                   assert f.readline() == b'255\n'
                   assert len(f.read()) == 320 * 375 * 3
           PY

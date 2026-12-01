@@ -10,7 +10,7 @@ Four-voice evolving harmony with three-second chord crossfades, randomly spaced 
 
 - Tap a parameter and turn the wheel to adjust it.
 - Press Centre to trigger the selected chord note. The main view keeps four rotary controls and contextual descriptions instead of a separate note-pad row.
-- Previous / Next: change scene and harmonic palette.
+- Previous / Next: change control page; automatic harmony continues independently.
 - Play/Pause: fade generation in or out.
 - Tap the landscape: enter fullscreen; tap again to restore controls.
 - FREEZE toggles automatic progression; AUTO toggles automatic scene changes; PAUSE/PLAY controls transport.
@@ -61,3 +61,7 @@ Existing 320 x 375 RGB565 wallpapers remain supported and are center-cropped to 
 ## Instrument layout
 
 The instrument view uses original pixel-art wallpapers with a translucent bottom strip, four rotary controls, live values and a description of the selected control. It is inspired by the compact Startide screen composition, but uses Ambient's own DSP and original artwork. The framebuffer orientation and wallpaper format are unchanged. Tap a dial, use the wheel to adjust it, or use Centre to play its corresponding note. Sleep, recording and presets remain in MENU.
+
+## V2 sound controls
+
+Five four-knob pages: Granular (position, spray, size, density), Cathedral (decay, mix, shimmer, tone), Generative (rate, spread, layers, drift), Analog Tape (wow, flutter, hiss, drive), Mixer (pad, grains, bells, volume). Previous/Next or tapping the page title switches banks without interrupting audio. Old settings remain readable; V2 appends an extension. Original C algorithms inspired by the publicly documented Mutable Instruments Clouds diffusion topology and GrainMM parameter organization; no external code copied. Shimmer is feed-forward rather than recursive. Device performance and listening tests remain required.

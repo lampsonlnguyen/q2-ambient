@@ -99,3 +99,7 @@ Optional DJ RECYCLE (off by default) keeps up to eight seconds of recent output 
 - [ ] Optional network MIDI (future work).
 
 This is a free independent alpha release, not a claim of sound-for-sound parity with Startide. The source and original assets are GPL-licensed as documented in this repository; upstream notices remain intact.
+
+### Clickwheel sensitivity
+
+Ambient reads `[Q2POD] WHEELSENSITIVITY` from `/mnt/data/config.ini` at launch (10–200%, default 50%). The firmware sends raw wheel travel; Ambient uses the same fixed-point conversion as Q2 Pod, 28 raw units per tick at 50%. Each accepted tick changes a knob by one percentage point or moves one row/pad; short menus stop at their ends. Carry resets on direction reversal, a 140 ms idle gap, page/control changes and wake. Raw card-app input does not expose the wheel lift event, so the idle gap approximates a new gesture. Desktop simulation uses the default sensitivity.

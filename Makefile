@@ -41,6 +41,8 @@ check:
 	./build/host/check
 	cc $(CFLAGS) -Isrc tests/orientation.c -o build/host/orientation
 	./build/host/orientation
+	cc $(CFLAGS) -Isrc tests/wheel.c -o build/host/wheel
+	./build/host/wheel
 clean:
 	rm -rf build dist
 .PHONY: all host check clean

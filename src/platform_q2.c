@@ -20,6 +20,7 @@
 #include "engine.h"
 #include "platform.h"
 #include "orientation.h"
+#include "wheel.h"
 
 #define INPUT_SOCK "/tmp/q2-ambient.input.sock"
 const char *audio_device = "plughw:0,0";
@@ -41,6 +42,7 @@ long long plat_ms(void) {
 const char *plat_dir(void) { return dir; }
 const char *plat_media(void) { return "/mnt/mmc"; }
 int plat_start_gain(void) { return start_gain; }
+int plat_wheel_pct(void) { FILE *f=fopen("/mnt/data/config.ini","r");int pct=wheel_read_pct(f);if(f)fclose(f);return pct; }
 
 int plat_open(int argc, char **argv) {
     if (argc > 1 && argv[1][0]) audio_device = argv[1];

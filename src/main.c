@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "engine.h"
 #include "platform.h"
+#include "wheel.h"
 #include "wav.h"
 #include <sys/stat.h>
 #include <unistd.h>
@@ -302,8 +303,8 @@ int main(int argc,char **argv){
  srand((unsigned)time(NULL));
  ambient_init((unsigned)time(NULL));gain=plat_start_gain();load();load_wall();
  scan_samples();load_sample(0);apply();audio_ok=plat_audio_start(ambient_render);
- long long next=0,back=-1,lastwheel=0,last_input=plat_ms(),next_scene=last_input+180000,next_wall=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
- int acc=0,done=0;
+ long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_wall=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
+ wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0;
  while(!done){
  event_t e;long long now=plat_ms();
  if(plat_wait(next>now?(int)(next-now):0,&e)){
@@ -315,16 +316,15 @@ int main(int argc,char **argv){
  else {
  int was_hidden=hidden;
  if(e.kind=='w'||(e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')){hidden=0;last_input=now;}
- if(was_hidden&&((e.kind=='t'&&e.what=='d')||e.kind=='w'||(e.kind=='k'&&e.what=='d'&&e.a==218))){acc=0;}
+ if(e.kind!='w'&&((e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')))wheel_reset(&wheel);
+ if(was_hidden&&((e.kind=='t'&&e.what=='d')||e.kind=='w'||(e.kind=='k'&&e.what=='d'&&e.a==218))){wheel_reset(&wheel);}
  else if(menu){
- if(e.kind=='w'){int d=e.a;if(d>200)d=200;if(d< -200)d=-200;acc-=d;int n=acc/13;acc%=13;menu_row=(menu_row+n%MENU_COUNT+MENU_COUNT)%MENU_COUNT;}
+ if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);menu_row=wheel_clamp(menu_row,n,MENU_COUNT-1);}
  else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+16*MENU_COUNT){menu_row=(e.b-36)/16;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
  }else if(e.kind=='w'){
- if(now-lastwheel>250)acc=0;
- lastwheel=now;int d=e.a;if(d>200)d=200;if(d< -200)d=-200;
- acc-=d;int n=acc/13;acc%=13;
- if(live_mode){selected=(selected+n%4+4)%4;}else{int param=banks[page][selected];values[param]+=n*2;if(values[param]<0)values[param]=0;if(values[param]>100)values[param]=100;}
+ int n=wheel_steps(&wheel,e.a,now);
+ if(live_mode){selected=wheel_clamp(selected,n,3);}else{int param=banks[page][selected];values[param]=wheel_clamp(values[param],n,100);}
  }else if(e.kind=='t'&&e.what=='d'){
  if(e.b>=12&&e.b<48&&e.a>=230&&e.a<325){menu=1;menu_row=0;message="";}
  else if(tape_view&&e.b>=40&&e.b<268&&e.a>=30&&e.a<346){page=(page/3)*3+(e.b-40)/76;selected=(e.a-30)/79;}
@@ -335,7 +335,7 @@ int main(int argc,char **argv){
  else if(!tape_view&&!live_mode&&e.b>=48&&e.b<203)hidden=1;
  }else if(e.kind=='k'){
  if(e.what=='d'){switch(e.a){case 218:if(live_mode){key_note=selected;ambient_note_on(selected);}else ambient_note(selected);break;case 171:playing=!playing;break;case 222:if(live_mode)values[STYLE]=((values[STYLE]*6/101+5)%6)*17;else page=(page+BANKS-(tape_view?3:1))%BANKS;break;case 223:if(live_mode)values[STYLE]=((values[STYLE]*6/101+1)%6)*17;else page=(page+(tape_view?3:1))%BANKS;break;case 170:back=now;break;}}
- else if(e.what=='u'&&e.a==170&&back>=0){if(now-back>=600)done=1;else selected=(selected+1)%4;back=-1;}
+ else if(e.what=='u'&&e.a==170&&back>=0){if(now-back>=600)done=1;else selected=(selected+1)%4;wheel_reset(&wheel);back=-1;}
  }
  apply();
  }}

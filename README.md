@@ -48,7 +48,7 @@ Q2 platform, SDL host adapter, ALSA backend and Rockbox startup adapted from Dia
 
 ## Wallpaper customization
 
-The upright UI overlays live rotary knobs on separate artwork. Tap MENU in the upper-right status strip and select WALL to cycle the seven slots; MODE cycles manual, rotate, random and match mood. Automatic wallpaper rotation runs every three minutes and does not change the audio. Wallpaper selection is saved in wallpaper.txt. The custom slot is not included in automatic rotation.
+The upright UI overlays live rotary knobs on separate artwork. Tap MENU in the upper-right status strip and select WALL to browse the current collection; MODE cycles manual, rotate, random and match mood. Automatic wallpaper rotation runs every three minutes and does not change the audio. Wallpaper selection is saved in wallpaper.txt. The custom slot is not included in automatic rotation.
 
 Wallpapers are 320 x 375 little-endian RGB565 (240,000 bytes each). Put them in .ambient/wallpapers/ on the SD card. Built-in slots 0 through 5 correspond to Dusk Lake, Moon Cove, Aurora Ice, Sunlit Meadow, Mist Forest, Desert Dawn. Replace any numbered file, or add custom.rgb565 for the custom slot. Convert a PNG or JPEG on your computer using Python and Pillow:
 
@@ -106,7 +106,7 @@ Ambient reads `[Q2POD] WHEELSENSITIVITY` from `/mnt/data/config.ini` at launch (
 
 ### World wallpaper collection
 
-36 built-in wallpapers (six originals plus 30 original procedural pixel-art destinations), and one custom slot. Open Menu → Wall to browse a full-screen preview using the clickwheel or Previous/Next, Centre to confirm, Return to cancel. Rotate and Random include all built-ins; Match Mood keeps the original three mood wallpapers. New world images are landscape 375×320 RGB565; legacy and custom art remain 320×375. All files occupy 240,000 bytes, and only one is loaded into RAM at a time. `python3 tools/world_wallpapers.py /tmp/wallpapers /tmp/previews` generates originals and a contact sheet. Illustrations are stylized, not geographic reconstructions.
+10 built-in wallpapers (six classics and four detailed landscapes), and one optional custom slot. Open Menu → Wall to browse a full-screen preview using the clickwheel or Previous/Next, Centre to confirm, Return to cancel. Rotate and Random include all built-ins; Match Mood keeps the original three mood wallpapers. New world images are landscape 375×320 RGB565; legacy and custom art remain 320×375. All files occupy 240,000 bytes, and only one is loaded into RAM at a time. `python3 tools/world_wallpapers.py /tmp/wallpapers /tmp/previews` generates originals and a contact sheet. Illustrations are stylized, not geographic reconstructions.
 
 
 ## Development roadmap (V4–V6)
@@ -119,7 +119,7 @@ Ambient is a free, independent GPL-3.0-only community project. The next releases
 - [x] Chapter-based Auto DJ, retrospective recording and optional sample recycling.
 - [x] Tape View, DSP load and underrun diagnostics.
 - [x] Native Q2 wheel sensitivity setting and single-point knob adjustments.
-- [x] 36 built-in wallpapers, custom artwork and full-screen wallpaper picker.
+- [x] 10 built-in wallpapers, custom artwork and full-screen wallpaper picker.
 - [ ] Validate the latest build, display orientation, touch and wheel behavior on physical Q2 hardware.
 
 ### V4 — Navigation, sound quality and battery efficiency
@@ -231,31 +231,31 @@ Keep development in small testable milestones. All releases must pass portable r
 
 ### Wallpaper installation and validation
 
-The original v0.3.0-alpha release predates the 30 world wallpapers. Build the current source or install a newer verified release. Extract the entire `ambient.zip` at the SD root, merging `.ambient/` and its `wallpapers/` directory (back up personal files first). Copying only the executable does not install the artwork. The 36 built-in files are IDs 0–5 and 7–36; the optional custom slot is ID 6 and is skipped if absent. The picker reports missing or malformed files and refuses to select them. `make host && python3 tests/wallpapers.py` verifies all 36 through the actual picker by comparing rendered pixels and saved selection. `make` verifies the installation ZIP, including all 36 distinct files.
+Extract the entire `ambient.zip` at the SD root, merging `.ambient/` and its `wallpapers/` directory (back up personal files first). Copying only the executable does not install the artwork. The ten built-in files use stable IDs 0–5 and 37–40; optional custom artwork uses ID 6. Removed IDs are not browsable, even if stale files remain on the SD card. A saved removed ID falls back to Dusk Lake. The picker reports missing or malformed files and refuses to select them. `make host && python3 tests/wallpapers.py` verifies all ten through the actual picker; `make` verifies the installation ZIP.
 
 ### V4 sound engine progress
 
-The original generated instrument library now uses phase modulation for piano and glass bells, modal partials for bowls, resonant formant filters for choir, detuned vibrato-rich strings, and a Karplus–Strong harp model. The shimmer path has a bounded damped feedback return; overlap normalization uses a precomputed table. These are first-pass sound designs, not acoustic emulation guarantees. WAV import accepts PCM 8/16/24/32-bit and IEEE 32-bit float mono/stereo, rejects truncated data and handles nonfinite float samples safely. All sources still run at 44.1 kHz pending the independent sample-rate milestone. The 36-wallpaper package and picker checks remain mandatory.
+The original generated instrument library now uses phase modulation for piano and glass bells, modal partials for bowls, resonant formant filters for choir, detuned vibrato-rich strings, and a Karplus–Strong harp model. The shimmer path has a bounded damped feedback return; overlap normalization uses a precomputed table. These are first-pass sound designs, not acoustic emulation guarantees. WAV import accepts PCM 8/16/24/32-bit and IEEE 32-bit float mono/stereo, rejects truncated data and handles nonfinite float samples safely. All sources still run at 44.1 kHz pending the independent sample-rate milestone. The wallpaper package and picker checks remain mandatory.
 
 ### V4 selectable DSP quality
 
-Menu quality selects Eco (22,050 Hz), Balanced (32,000 Hz), or High (44,100 Hz). Restart Ambient to apply the persisted setting; High remains the default. Hardware output, imported sample buffers and retrospective WAV recording remain 44.1 kHz. Internal oscillator increments, envelopes, timing, grain source rates and delay taps scale with DSP rate. Lower modes use streaming linear interpolation with persistent endpoints and rational phase. This is an initial implementation; anti-alias quality, battery savings, audio continuity and CPU load require measurement on hardware. The 36-wallpaper checks remain release gates.
+Menu quality selects Eco (22,050 Hz), Balanced (32,000 Hz), or High (44,100 Hz). Restart Ambient to apply the persisted setting; High remains the default. Hardware output, imported sample buffers and retrospective WAV recording remain 44.1 kHz. Internal oscillator increments, envelopes, timing, grain source rates and delay taps scale with DSP rate. Lower modes use streaming linear interpolation with persistent endpoints and rational phase. This is an initial implementation; anti-alias quality, battery savings, audio continuity and CPU load require measurement on hardware. The wallpaper checks remain release gates.
 
 ### V4 musical and reverb refinement
 
-Automatic bell phrases now reuse four eight-note motifs, with occasional motif changes. Chords advance through the scene progression in sequence, and pad voices choose nearby octave inversions for smoother transitions. The reverb uses an eight-line modulated Householder feedback network in Balanced/High and four lines in Eco, with per-line decay coefficients and stereo sign distribution. Strum timing follows the internal DSP rate. Listening tests and measured RT60, CPU and battery benchmarks remain required. All 36 wallpaper checks remain mandatory.
+Automatic bell phrases now reuse four eight-note motifs, with occasional motif changes. Chords advance through the scene progression in sequence, and pad voices choose nearby octave inversions for smoother transitions. The reverb uses an eight-line modulated Householder feedback network in Balanced/High and four lines in Eco, with per-line decay coefficients and stereo sign distribution. Strum timing follows the internal DSP rate. Listening tests and measured RT60, CPU and battery benchmarks remain required. Wallpaper checks remain mandatory.
 
 ### Detailed world wallpaper artwork
 
-The wallpaper builder accepts an optional complete 30-image source pack in `assets/world-wallpapers/`, with original PNG artwork and `names.txt`. The package includes matching display names, 36 distinct RGB565 wallpapers, and keeps IDs 0–5 unchanged. The approved detailed artwork must be added to that source directory before release; until it is present, builds retain the procedural world set. See `assets/wallpapers/README.md` for installation and validation instructions.
+The wallpaper builder converts the four retained original PNGs in `assets/world-wallpapers/` without resizing or procedural fallback. See `assets/wallpapers/README.md` for details.
 
 ### Current wallpaper collection
 
-40 built-in wallpapers (six classics and 34 detailed original landscape scenes) plus optional custom artwork. IDs 37–40 add Sigiriya Sri Lanka, New York USA, Cozy Snowy Cabin, and Huangshan China. The build now requires all 34 source PNGs and validates all 40 runtime files and picker selections; there is no procedural fallback. Existing artwork IDs and the framebuffer orientation are unchanged.
+10 built-in wallpapers (six classics and four detailed original landscapes), plus optional custom artwork. IDs 37–40 are Sigiriya Sri Lanka, New York USA, Cozy Snowy Cabin, and Huangshan China. Lower-quality IDs 7–36 have been removed from source, runtime assets and the selectable catalog until suitable replacements are available. Retained artwork IDs and framebuffer orientation are unchanged.
 
 ### V4 oscillator and control refinement
 
-Five band-limited wavetable tiers limit high oscillator harmonics according to phase increment; linear table interpolation reduces stepping. Explicit harmonics above Nyquist are suppressed. Live held notes now use independent attack and release coefficients. Tape View displays parameter units and lock indicators, with density, rate, modulation and drive labels derived from the actual DSP mappings. These changes are original implementations; physical listening and CPU validation remain outstanding. All 40 wallpapers remain mandatory.
+Five band-limited wavetable tiers limit high oscillator harmonics according to phase increment; linear table interpolation reduces stepping. Explicit harmonics above Nyquist are suppressed. Live held notes now use independent attack and release coefficients. Tape View displays parameter units and lock indicators, with density, rate, modulation and drive labels derived from the actual DSP mappings. These changes are original implementations; physical listening and CPU validation remain outstanding. All ten retained wallpapers remain mandatory.
 
 ### Native wheel feedback
 

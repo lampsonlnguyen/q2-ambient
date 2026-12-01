@@ -30,13 +30,15 @@ static const int banks[BANKS][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHI
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
-#define WALL_COUNT 41
+#define WALL_COUNT 11
 #define WALL_CUSTOM 6
 #define WORLD_FIRST 7
 #define MENU_COUNT 18
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
-static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","MT FUJI JAPAN","HOI AN VIETNAM","DOLOMITES ITALY","LOFOTEN NORWAY","YOSEMITE USA","FIJI","SANTORINI GREECE","CAPPADOCIA TURKEY","GIZA EGYPT","MEDINA MOROCCO","TAJ MAHAL INDIA","CHIANG MAI THAILAND","GUILIN CHINA","BALI INDONESIA","SYDNEY AUSTRALIA","NZ SOUTHERN ALPS","BANFF CANADA","MACHU PICCHU PERU","RIO BRAZIL","PATAGONIA","ICELAND","SCOTLAND","IRELAND CLIFFS","SOUTH AFRICA SAVANNA","KILIMANJARO TANZANIA","DUBAI UAE","SINGAPORE","HONG KONG","LONDON UK","PARIS FRANCE","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA"};
+static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA"};
+/* Picker indices are dense; persisted IDs and filenames remain stable across catalog changes. */
+static const int wall_ids[WALL_COUNT]={0,1,2,3,4,5,6,37,38,39,40};
 #define ART_W 320
 #define ART_H 375
 static unsigned short wall_pixels[ART_W*ART_H];
@@ -53,10 +55,10 @@ static void load_world_names(void){
 }
 static int wall_valid;
 _Static_assert(sizeof wall_names/sizeof wall_names[0]==WALL_COUNT,"wallpaper name count");
-static void save_wall(void){char p[512],t[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());snprintf(t,sizeof t,"%s/wallpaper.tmp",plat_dir());FILE *f=fopen(t,"w");if(!f)return;int ok=fprintf(f,"%d %d\n",wallpaper,wall_mode)>0;if(fclose(f)!=0)ok=0;if(ok)rename(t,p);else unlink(t);}
-static void load_wall(void){char p[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());FILE *f=fopen(p,"r");if(!f)return;int w,m;if(fscanf(f,"%d%d",&w,&m)==2&&w>=0&&w<WALL_COUNT&&m>=0&&m<4){wallpaper=w;wall_mode=m;}fclose(f);}
+static void save_wall(void){char p[512],t[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());snprintf(t,sizeof t,"%s/wallpaper.tmp",plat_dir());FILE *f=fopen(t,"w");if(!f)return;int ok=fprintf(f,"%d %d\n",wall_ids[wallpaper],wall_mode)>0;if(fclose(f)!=0)ok=0;if(ok)rename(t,p);else unlink(t);}
+static void load_wall(void){char p[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());FILE *f=fopen(p,"r");if(!f)return;int w,m;if(fscanf(f,"%d%d",&w,&m)==2&&m>=0&&m<4){wallpaper=0;for(int i=0;i<WALL_COUNT;i++)if(wall_ids[i]==w){wallpaper=i;break;}wall_mode=m;}fclose(f);}
 static void choose_wall(int w){wallpaper=(w+WALL_COUNT)%WALL_COUNT;wall_cached=-1;save_wall();}
-static void wall_path(char *p,size_t n,int w){if(w==WALL_CUSTOM)snprintf(p,n,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,n,"%s/wallpapers/%d.rgb565",plat_dir(),w);}
+static void wall_path(char *p,size_t n,int w){if(w==WALL_CUSTOM)snprintf(p,n,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,n,"%s/wallpapers/%d.rgb565",plat_dir(),wall_ids[w]);}
 static int read_wall(void){if(wall_cached==wallpaper)return wall_valid;wall_cached=wallpaper;wall_valid=0;char p[512];wall_path(p,sizeof p,wallpaper);FILE *f=fopen(p,"rb");if(!f)return 0;wall_valid=fread(wall_pixels,2,ART_W*ART_H,f)==ART_W*ART_H&&fgetc(f)==EOF&&!ferror(f);fclose(f);return wall_valid;}
 static int custom_present(void){char p[512];struct stat st;wall_path(p,sizeof p,WALL_CUSTOM);return !stat(p,&st)&&S_ISREG(st.st_mode)&&st.st_size==sizeof wall_pixels;}
 static int wall_step(int w,int step){int dir=step<0?-1:1;int custom=custom_present();while(step){int n=w+dir;if(n==WALL_CUSTOM&&!custom)n+=dir;if(n<0||n>=WALL_COUNT)break;w=n;step-=dir;}return w;}

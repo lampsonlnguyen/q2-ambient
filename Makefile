@@ -26,16 +26,16 @@ $(DIST)/CREDITS.md: CREDITS.md
 	mkdir -p $(DIST)
 	cp $< $@
 WALLPAPERS := $(addprefix assets/wallpapers/,$(addsuffix .rgb565,0 1 2 3 4 5))
-WORLD_IDS := $(shell seq 7 40)
+WORLD_IDS := 37 38 39 40
 WORLD_ART := $(addprefix assets/world-wallpapers/,$(addsuffix .png,$(WORLD_IDS))) assets/world-wallpapers/names.txt
 WORLD_TARGETS := $(addprefix $(DIST)/wallpapers/,$(addsuffix .rgb565,$(WORLD_IDS))) $(DIST)/wallpapers/world-names.txt
 WALL_TARGETS := $(patsubst assets/wallpapers/%,$(DIST)/wallpapers/%,$(WALLPAPERS)) $(WORLD_TARGETS)
-$(WORLD_TARGETS) &: tools/world_wallpapers.py $(WORLD_ART)
+$(WORLD_TARGETS) &: Makefile tools/world_wallpapers.py $(WORLD_ART)
 	python3 tools/world_wallpapers.py $(DIST)/wallpapers
 $(DIST)/wallpapers/%.rgb565: assets/wallpapers/%.rgb565
 	mkdir -p $(DIST)/wallpapers
 	cp $< $@
-dist/ambient.zip: $(WALL_TARGETS) $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
+dist/ambient.zip: Makefile $(WALL_TARGETS) $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
 	cd dist && rm -f ambient.zip && zip -qr ambient.zip .ambient
 	python3 tools/check_package.py $@
 host:

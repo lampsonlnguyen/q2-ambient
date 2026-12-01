@@ -59,4 +59,4 @@ jobs:
             echo "Release already exists; refusing to overwrite."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "Q2 Ambient update: all 36 built-in wallpapers, full-screen picker, Q2 wheel sensitivity and V4 navigation controls, plus local sysroot compatibility fixes. Host and MIPS package checks passed. Physical Q2 listening, performance and orientation validation still required. No proprietary Startide code or assets included."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "Q2 Ambient update: all 10 retained built-in wallpapers, full-screen picker, Q2 wheel sensitivity and V4 navigation controls, plus local sysroot compatibility fixes. Host and MIPS package checks passed. Physical Q2 listening, performance and orientation validation still required. No proprietary Startide code or assets included."

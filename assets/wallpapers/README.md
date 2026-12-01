@@ -1,9 +1,5 @@
 # Wallpaper assets
 
-Ambient includes 40 built-in wallpapers: six classic RGB565 assets (IDs 0–5) and 34 original landscape PNGs (IDs 7–40) in `assets/world-wallpapers/`. ID 6 is reserved for the optional custom image.
+Ten built-in wallpapers remain: six classic RGB565 files (IDs 0–5) and four detailed landscape PNGs (IDs 37–40). ID 6 is reserved for optional custom artwork. The classic and custom layout is 320×375; the four detailed landscapes use logical landscape 375×320. All runtime files are little-endian RGB565, 240,000 bytes.
 
-The original six use the legacy portrait source layout (320×375); the detailed world artwork uses logical landscape 375×320. All runtime files are little-endian RGB565, exactly 240,000 bytes. The build converts the 34 PNGs, includes the matching `world-names.txt` manifest, and refuses incomplete source sets. No external artwork is downloaded. Legacy duplicate world RGB565 files in `assets/wallpapers/` are ignored by the build.
-
-IDs 37–40: Sigiriya, New York, Cozy Snowy Cabin, Huangshan. Existing IDs 0–36 are unchanged.
-
-Run `make host && python3 tests/wallpapers.py` to verify every image through the actual picker. Run `make` to build and validate the installation ZIP.
+The original source files for IDs 37–40 are in `assets/world-wallpapers/`. The normal build converts them without resizing and packages matching names. IDs are stable: the picker uses a dense index mapped to the actual file ID, so retained saved selections continue to work and unavailable selections fall back to Dusk Lake. Removed artwork is not loaded, rotated or browsed. Future additions must update the catalog mapping, source manifest, build and validation lists together.

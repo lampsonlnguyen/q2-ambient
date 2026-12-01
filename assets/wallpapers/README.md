@@ -1,3 +1,10 @@
 # Wallpaper assets
 
-Place 0.rgb565 through 5.rgb565 here for packaging. Each is exactly 240000 bytes, 320x375, little-endian RGB565. Use tools/wallpaper.py to convert source artwork. The generated artwork pack is not currently checked in. Custom images belong in the SD card's .ambient/wallpapers/custom.rgb565.
+Six built-in landscapes are included as editable PNG originals (0.png through 5.png) and Q2-ready RGB565 files (0.rgb565 through 5.rgb565).
+
+- Runtime format: 320 x 375 pixels, little-endian RGB565.
+- Runtime size: exactly 240,000 bytes per wallpaper.
+- The Makefile automatically copies all `.rgb565` files into `.ambient/wallpapers/` in the install package.
+- Keep the PNG files as editable source artwork; regenerate RGB565 files with `tools/wallpaper.py` when artwork changes.
+
+Users can replace numbered wallpapers on the SD card at `.ambient/wallpapers/0.rgb565` through `5.rgb565`, or add `custom.rgb565` for the CUSTOM slot.

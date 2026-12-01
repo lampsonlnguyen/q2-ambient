@@ -43,6 +43,11 @@ int main(void){
  ambient_init(456);ambient_param(VOLUME,100);ambient_param(DENSITY,0);ambient_param(RATE,0);ambient_param(WAVEFORM,67);ambient_render(saw_shape,256);
  assert(memcmp(sine_shape,saw_shape,sizeof sine_shape)!=0);
  ambient_init(123);
+ short *tiny=ambient_sample_buffer();tiny[0]=1234;tiny[1]=-1234;ambient_sample_loaded(2);ambient_source(1);
+ ambient_param(REVERSE,100);ambient_param(PITCH,100);ambient_param(DENSITY,100);ambient_param(SIZE,100);
+ for(int k=0;k<600;k++)block();
+ ambient_sample_loaded(0);for(int k=0;k<200;k++)block();
+ ambient_init(123);
  ambient_render(out,127);
  char path[]="/tmp/ambient-wav-XXXXXX";int fd=mkstemp(path);assert(fd>=0);close(fd);
  short stereo[]={1000,-1000,3000,1000,-32768,-32768};

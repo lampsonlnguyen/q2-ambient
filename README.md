@@ -77,3 +77,7 @@ Wavetable shapes are built once at startup. The audio callback uses table lookup
 ### V2 implementation scope
 
 V2 adds a sixth Music page (12 roots, seven scales, four generated wavetables and chord progression speed), Auto DJ random-walk evolution, a four-pad Live Mode, up to eight selectable WAV samples, and import resampling. The audio path remains statically allocated; sample changes explicitly stop the audio stream before reloading the shared sample buffer. These features are software-implemented but require physical Q2 listening, CPU and underrun testing before a stable V2 release.
+
+## V3 development: grain and reverb labs
+
+Eight banks, 32 controls. Grain Lab adds bipolar octave pitch, reverse probability, slow position roaming and envelope shape. Reverb Lab adds modulated delay wind, short stereo ensemble chorus, high-pass reverb send and adjustable allpass diffusion. Grain overlap normalization limits excessive summing. Reloading a sample invalidates existing external grains. Previous/Next and page-title touch now cycle all eight banks. V2/V3 preset extensions remain readable. These are independently implemented effects, not Startide algorithms or assets. The existing Q2 audio output and framebuffer mappings are unchanged.

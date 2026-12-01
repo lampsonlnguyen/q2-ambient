@@ -140,7 +140,7 @@ static void draw(long long ms){
  static const char *pages[]={"GRANULAR","CATHEDRAL","GENERATIVE","ANALOG TAPE","MIXER"};
  outlined(48,18,pages[page],c);
  outlined(48,30,moods[scene],white);
- char pg[8];snprintf(pg,sizeof pg,"%d OF 5",page+1);outlined_center(W/2,18,pg,c);
+ static const char *page_labels[]={"1 OF 5","2 OF 5","3 OF 5","4 OF 5","5 OF 5"};outlined_center(W/2,18,page_labels[page],c);
  outlined(245,18,!audio_ok?"NO AUDIO":!playing?"PAUSED":frozen?"HOLD":auto_mode?"AUTO":"PLAY",white);
  outlined(245,30,"MENU",c);
  static const char *names[5][4]={{"POS","SPRAY","SIZE","DENSE"},{"DECAY","MIX","SHIMMER","TONE"},{"RATE","SPREAD","LAYERS","DRIFT"},{"WOW","FLUTTER","HISS","DRIVE"},{"PAD","GRAINS","BELLS","VOL"}};

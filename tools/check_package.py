@@ -6,6 +6,7 @@ from PIL import Image
 with zipfile.ZipFile(sys.argv[1]) as z:
     names=set(z.namelist())
     required={".ambient/"+n for n in ("q2-ambient","q2app","LICENSE.txt","CREDITS.md","icon.png","icon-40.png","pane.png")}
+    required |= {f".ambient/wallpapers/{i}.rgb565" for i in range(6)}
     assert required <= names, required-names
     manifest=z.read(".ambient/q2app").decode().splitlines()
     assert {"game=1","audio=1","row=library"} <= set(manifest)
@@ -16,4 +17,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         assert im.getchannel("A").getextrema()==(0,255)
         if name=="pane.png":
             assert all(p[:3]==(255,255,255) for p in im.getdata() if p[3])
-print("Q2 package verified")
+    for i in range(6):
+        data=z.read(f".ambient/wallpapers/{i}.rgb565")
+        assert len(data)==320*375*2, f"wallpaper {i}: unexpected size {len(data)}"
+print("Q2 package and six RGB565 wallpapers verified")

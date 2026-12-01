@@ -10,9 +10,9 @@
 20900 shot next_scene
 21000 t d 260 30
 21100 shot menu
-21200 t d 180 54
+21200 t d 180 44
 21300 shot wallpaper
-21400 t d 180 250
+21400 t d 180 242
 21500 shot back
 21600 t d 148 249
 21700 w -26

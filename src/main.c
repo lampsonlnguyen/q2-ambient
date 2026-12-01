@@ -14,7 +14,7 @@ static int values[PARAMS]=AMBIENT_DEFAULTS;
 static int page=0;
 static const int banks[6][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHIMMER,TONE},{RATE,SPREAD,LAYERS,DRIFT},{WOW,FLUTTER,HISS,DRIVE},{PAD_GAIN,GRAIN_GAIN,BELL_GAIN,VOLUME},{KEY,SCALE,WAVEFORM,TEMPO}};
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
-static int hidden, auto_mode=1, auto_dj=1, sleep_index;
+static int hidden, auto_mode=1, auto_dj=1, live_mode, sleep_index;
 #define WALL_COUNT 7
 #define MENU_COUNT 10
 static int wallpaper, wall_mode, wall_cached=-1;

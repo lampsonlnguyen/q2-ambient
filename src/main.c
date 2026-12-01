@@ -32,7 +32,11 @@ static const int banks[BANKS][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHI
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
-#define WALL_COUNT 13
+#define WALL_BUILTIN_COUNT 13
+#define WALL_PACK_SLOTS 16
+#define WALL_CAPACITY (WALL_BUILTIN_COUNT+WALL_PACK_SLOTS)
+static int wall_count=WALL_BUILTIN_COUNT;
+#define WALL_COUNT wall_count
 #define WALL_CUSTOM 6
 #define WORLD_FIRST 7
 #define MENU_COUNT 24
@@ -40,29 +44,52 @@ static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 static int environment=ENV_OFF;
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
-static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA","VIETNAM BEACH","SAKURA JAPAN"};
+static const char *wall_names[WALL_CAPACITY]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA","VIETNAM BEACH","SAKURA JAPAN"};
 /* Picker indices are dense; persisted IDs and filenames remain stable across catalog changes. */
-static const int wall_ids[WALL_COUNT]={0,1,2,3,4,5,6,37,38,39,40,41,42};
+static int wall_ids[WALL_CAPACITY]={0,1,2,3,4,5,6,37,38,39,40,41,42};
 #define ART_W 320
 #define ART_H 375
 static unsigned short wall_pixels[ART_W*ART_H];
-static char world_names[WALL_COUNT-WORLD_FIRST][32];
+static char world_names[WALL_BUILTIN_COUNT-WORLD_FIRST][32];
+static char wall_pack_names[WALL_PACK_SLOTS][32];
 /* Optional artwork packs provide their own names; reject partial or malformed manifests. */
 static void load_world_names(void){
  char path[512],line[80];snprintf(path,sizeof path,"%s/wallpapers/world-names.txt",plat_dir());FILE *f=fopen(path,"r");if(!f)return;
- int ok=1;for(int i=0;i<WALL_COUNT-WORLD_FIRST;i++){if(!fgets(line,sizeof line,f)){ok=0;break;}size_t n=strcspn(line,"\r\n");if(n==0||n>=sizeof world_names[i]||line[n]==0){ok=0;break;}
+ int ok=1;for(int i=0;i<WALL_BUILTIN_COUNT-WORLD_FIRST;i++){if(!fgets(line,sizeof line,f)){ok=0;break;}size_t n=strcspn(line,"\r\n");if(n==0||n>=sizeof world_names[i]||line[n]==0){ok=0;break;}
  for(size_t j=0;j<n;j++)if(!strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&",line[j])){ok=0;break;}
  if(!ok)break;
  memcpy(world_names[i],line,n);world_names[i][n]=0;}
- if(ok&&fgetc(f)==EOF&&!ferror(f))for(int i=0;i<WALL_COUNT-WORLD_FIRST;i++)wall_names[WORLD_FIRST+i]=world_names[i];
+ if(ok&&fgetc(f)==EOF&&!ferror(f))for(int i=0;i<WALL_BUILTIN_COUNT-WORLD_FIRST;i++)wall_names[WORLD_FIRST+i]=world_names[i];
  fclose(f);
 }
 static int wall_valid;
-_Static_assert(sizeof wall_names/sizeof wall_names[0]==WALL_COUNT,"wallpaper name count");
+_Static_assert(sizeof wall_names/sizeof wall_names[0]==WALL_CAPACITY,"wallpaper name capacity");
+/* Stable user IDs 100..115, independent of catalog order. Landscape RGB565. */
+static void scan_wall_packs(void){
+ char dir[512],path[512];int n=snprintf(dir,sizeof dir,"%s/wallpaper-packs",plat_dir());
+ if(n<0||(size_t)n>=sizeof dir)return;
+ mkdir(dir,0755);
+ for(int id=100;id<100+WALL_PACK_SLOTS;id++){
+  n=snprintf(path,sizeof path,"%s/%d",dir,id);struct stat st;
+  if(n<0||(size_t)n>=sizeof path||lstat(path,&st)||!S_ISDIR(st.st_mode))continue;
+  n=snprintf(path,sizeof path,"%s/%d/wallpaper.rgb565",dir,id);
+  if(n<0||(size_t)n>=sizeof path||lstat(path,&st)||!S_ISREG(st.st_mode)||st.st_size!=sizeof wall_pixels)continue;
+  char *name=wall_pack_names[id-100];snprintf(name,32,"WALLPAPER %d",id);
+  n=snprintf(path,sizeof path,"%s/%d/name.txt",dir,id);
+  if(n>=0&&(size_t)n<sizeof path&&!lstat(path,&st)&&S_ISREG(st.st_mode)&&st.st_size>0&&st.st_size<=33){
+   FILE *fp=fopen(path,"r");if(fp){char line[34];size_t len=fread(line,1,sizeof line-1,fp);int ok=!ferror(fp)&&fgetc(fp)==EOF;fclose(fp);
+    if(ok&&!memchr(line,0,len)){while(len&&(line[len-1]=='\n'||line[len-1]=='\r'))len--;
+     line[len]=0;if(len&&len<32&&strspn(line,"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 -_&")==len)memcpy(name,line,len+1);
+    }
+   }
+  }
+  wall_ids[wall_count]=id;wall_names[wall_count++]=name;
+ }
+}
 static void save_wall(void){char p[512],t[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());snprintf(t,sizeof t,"%s/wallpaper.tmp",plat_dir());FILE *f=fopen(t,"w");if(!f)return;int ok=fprintf(f,"%d %d %d\n",wall_ids[wallpaper],wall_mode,environment)>0;if(fclose(f)!=0)ok=0;if(ok)rename(t,p);else unlink(t);}
 static void load_wall(void){char p[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());FILE *f=fopen(p,"r");if(!f)return;int w,m;if(fscanf(f,"%d%d",&w,&m)==2&&m>=0&&m<4){wallpaper=0;for(int i=0;i<WALL_COUNT;i++)if(wall_ids[i]==w){wallpaper=i;break;}wall_mode=m;int effect;if(fscanf(f,"%d",&effect)==1&&effect>=ENV_OFF&&effect<ENV_COUNT)environment=effect;}fclose(f);}
 static void choose_wall(int w){wallpaper=(w+WALL_COUNT)%WALL_COUNT;wall_cached=-1;save_wall();}
-static void wall_path(char *p,size_t n,int w){if(w==WALL_CUSTOM)snprintf(p,n,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,n,"%s/wallpapers/%d.rgb565",plat_dir(),wall_ids[w]);}
+static void wall_path(char *p,size_t n,int w){if(w>=WALL_BUILTIN_COUNT)snprintf(p,n,"%s/wallpaper-packs/%d/wallpaper.rgb565",plat_dir(),wall_ids[w]);else if(w==WALL_CUSTOM)snprintf(p,n,"%s/wallpapers/custom.rgb565",plat_dir());else snprintf(p,n,"%s/wallpapers/%d.rgb565",plat_dir(),wall_ids[w]);}
 static int read_wall(void){if(wall_cached==wallpaper)return wall_valid;wall_cached=wallpaper;wall_valid=0;char p[512];wall_path(p,sizeof p,wallpaper);FILE *f=fopen(p,"rb");if(!f)return 0;wall_valid=fread(wall_pixels,2,ART_W*ART_H,f)==ART_W*ART_H&&fgetc(f)==EOF&&!ferror(f);fclose(f);return wall_valid;}
 static int custom_present(void){char p[512];struct stat st;wall_path(p,sizeof p,WALL_CUSTOM);return !stat(p,&st)&&S_ISREG(st.st_mode)&&st.st_size==sizeof wall_pixels;}
 static int wall_step(int w,int step){int dir=step<0?-1:1;int custom=custom_present();while(step){int n=w+dir;if(n==WALL_CUSTOM&&!custom)n+=dir;if(n<0||n>=WALL_COUNT)break;w=n;step-=dir;}return w;}
@@ -494,7 +521,7 @@ static void load(void){char p[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir()
 int main(int argc,char **argv){
  if(!plat_open(argc,argv)){plat_close();return 1;}
  srand((unsigned)time(NULL));
- gain=plat_start_gain();load();load_world_names();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
+ gain=plat_start_gain();load();load_world_names();scan_wall_packs();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
  scan_samples();scan_packs();load_sample(0);apply();audio_ok=plat_audio_start(ambient_render);
  long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_wall=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
  wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0;
@@ -578,7 +605,7 @@ int main(int argc,char **argv){
  }
  if(now>=next_save){next_save=now+15000;save();}
  if(wall_mode==3&&wallpaper!=scene*2)choose_wall(scene*2);
- if(now>=next_wall){next_wall=now+180000;if(wall_mode==1||wall_mode==2){int w=(wallpaper+1+(wall_mode==2?rand()%(WALL_COUNT-2):0))%WALL_COUNT;if(w==WALL_CUSTOM)w=(w+1)%WALL_COUNT;if(w==wallpaper)w=(w+1)%WALL_COUNT;if(w==WALL_CUSTOM)w++;choose_wall(w);}}
+ if(now>=next_wall){next_wall=now+180000;if(wall_mode==1||wall_mode==2){int w=(wallpaper+1+(wall_mode==2?rand()%(WALL_BUILTIN_COUNT-2):0))%WALL_BUILTIN_COUNT;if(w==WALL_CUSTOM)w=(w+1)%WALL_BUILTIN_COUNT;if(w==wallpaper)w=(w+1)%WALL_BUILTIN_COUNT;if(w==WALL_CUSTOM)w++;choose_wall(w);}}
  if(now>=next){draw(now);next=now+(hidden?(environment==ENV_OFF?500:200):100);}
  }
  ambient_play(0);plat_audio_stop();if(ambient_record_status()==3)export_record();save();if(wall_picker){wallpaper=wall_previous;wall_mode=wall_previous_mode;}save_wall();plat_close();return 0;

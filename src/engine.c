@@ -18,7 +18,10 @@ static atomic_int rec_state; /* 0 idle, 1 requested, 2 capturing, 3 ready */
 static atomic_int source_enabled;
 
 static unsigned hist_write,hist_count;
-static uint32_t wow,flutter;
+static uint32_t wow,flutter,noise_rng;
+static float shimmer_buf[4096], diff_buf[4][512];
+static unsigned shimmer_pos, shimmer_phase, diff_pos;
+static const unsigned diff_len[4]={113,173,241,397};
 static atomic_int sleep_gain, meter;
 static float sleep_level;
 #define DELAY 32768
@@ -51,6 +54,8 @@ int bt_gain(int v){v=clamp(v,0,100);return 65536*(v<50?2*v:18*v-800)/1000;}
 void ambient_init(unsigned seed){
  external_len=rec_frames=0;atomic_store(&rec_state,0);atomic_store(&source_enabled,0);
  hist_write=hist_count=wow=flutter=0;memset(history,0,sizeof history);sleep_level=1;atomic_store(&sleep_gain,1000);atomic_store(&meter,0);
+ noise_rng=(seed^0x9e3779b9u)|1u;shimmer_pos=shimmer_phase=diff_pos=0;
+ memset(shimmer_buf,0,sizeof shimmer_buf);memset(diff_buf,0,sizeof diff_buf);
  rng=seed?seed:1;pos=tick=chord=grainwait=current_scene=0;level=0;
  chord_length=FS*14u;bell_wait=FS*2u;transition=TRANSITION;
  memset(bells,0,sizeof bells);memset(old_phase,0,sizeof old_phase);memset(old_inc,0,sizeof old_inc);
@@ -60,7 +65,7 @@ void ambient_init(unsigned seed){
  revpos=0;memset(rev,0,sizeof rev);memset(damp,0,sizeof damp);
  memset(left,0,sizeof left);memset(right,0,sizeof right);memset(grains,0,sizeof grains);memset(phase,0,sizeof phase);memset(lp,0,sizeof lp);
  for(int i=0;i<TABLE;i++)wave[i]=sinf(6.28318530718f*i/TABLE);
- int defaults[PARAMS]={28,45,65,60};
+ int defaults[PARAMS]=AMBIENT_DEFAULTS;
  for(int i=0;i<PARAMS;i++){atomic_store(&params[i],defaults[i]);smooth[i]=defaults[i]/100.f;}
  for(int i=0;i<4;i++)inc[i]=step(notes[0][0][i]);
  atomic_store(&scene,0);atomic_store(&playing,1);atomic_store(&freeze,0);atomic_store(&pending,0);
@@ -83,17 +88,21 @@ void ambient_note(int note){atomic_store(&pending,clamp(note,0,3)+1);}
 static void grain(int n){
  for(int i=0;i<GRAINS;i++)if(grains[i].age>=grains[i].len){
   grains[i].phase=rnd();grains[i].step=step(notes[current_scene][chord][n]+12+(rnd()%3==0?12:0));
-  grains[i].age=0;grains[i].len=FS/3+rnd()%(FS*2);
-  grains[i].pan=(rnd()%1000)/1000.f;grains[i].amp=.10f;
+  grains[i].age=0;grains[i].len=(unsigned)(FS*(.04f+1.46f*smooth[SIZE]));
+  grains[i].pan=.5f+((rnd()%1000)/1000.f-.5f)*smooth[SPREAD];grains[i].amp=.10f;
   grains[i].sampled=hist_count>=FS*4u && rnd()%4!=0;
   if(external_len>=2&&atomic_load(&source_enabled))grains[i].sampled=2;
   if(grains[i].sampled){
-   unsigned delay=FS*2u+rnd()%FS;
+   float loc=smooth[POSITION]+((int)(rnd()%2001)-1000)/2000.f*smooth[SPRAY];
+   if(loc<0)loc=0;
+   if(loc>1)loc=1;
+   unsigned available=hist_count>FS*2u?hist_count-FS*2u:0;
+   unsigned delay=FS*2u+(unsigned)(available*loc);
    grains[i].read=(hist_write-delay)&HIST_MASK;grains[i].fraction=0;
    grains[i].rate=(rnd()%3==0?32768u:65536u);
-   grains[i].len=FS/5u+rnd()%(FS*3u/5u);
+   /* Shared grain duration. */
    grains[i].amp=.25f;
-   if(grains[i].sampled==2){grains[i].read=rnd()%external_len;grains[i].rate=65536u;}
+   if(grains[i].sampled==2){grains[i].read=(unsigned)(loc*(external_len-1));grains[i].rate=65536u;}
   }
   grains[i].inv_len=1.f/grains[i].len;
   break;
@@ -107,9 +116,9 @@ static void change_chord(unsigned next_scene,unsigned next_chord){
 }
 static void bell(int n){
  for(int i=0;i<6;i++)if(bells[i].age>=bells[i].len){
- bells[i].phase=0; bells[i].step=step(notes[current_scene][chord][n]+12+(rnd()%4==0?12:0));
+ bells[i].phase=0; bells[i].step=step(notes[current_scene][chord][n]+12+((rnd()%100)<(unsigned)(smooth[SPREAD]*60)?12:0));
  bells[i].age=0;bells[i].len=FS*(3u+rnd()%5u);
- bells[i].env=.045f+(rnd()%30)*.001f;bells[i].pan=(rnd()%801+100)/1000.f;break;
+ bells[i].env=.045f+(rnd()%30)*.001f;bells[i].pan=.5f+((rnd()%1000)/1000.f-.5f)*smooth[SPREAD];break;
  }
 }
 static short pcm(float x){if(x>0.95f)x=.95f;if(x<-.95f)x=-.95f;return (short)(x*32767.f);}
@@ -124,21 +133,21 @@ void ambient_render(short *out,int frames){
   for(int j=0;j<PARAMS;j++)smooth[j]+=(p[j]-smooth[j])*.0005f;
   level+=((float)on-level)*.0001f;
   if(on&&!hold&&++tick>=chord_length&&transition>=TRANSITION)change_chord(current_scene,(chord+1+rnd()%2)%4);
-  if(on&&!hold&&bell_wait>0&&--bell_wait==0){bell((int)(rnd()%4));bell_wait=FS*(2u+rnd()%7u);}
+  if(on&&!hold&&bell_wait>0&&--bell_wait==0){if(smooth[RATE]>.001f)bell((int)(rnd()%4));bell_wait=(unsigned)(FS*(.6f+8.f*(1-smooth[RATE]))*(.7f+(rnd()%601)/1000.f));}
   for(int j=0;j<3;j++)mood[j]+=(((unsigned)j==current_scene?1.f:0.f)-mood[j])*.00002f;
-  if(on&&!hold&&grainwait++>=(unsigned)(FS*(1.8f-1.7f*smooth[DENSITY]))){grainwait=0;grain((int)(rnd()%4));}
+  if(on&&!hold&&smooth[DENSITY]>.001f&&grainwait++>=(unsigned)(FS*(.04f+1.76f*(1-smooth[DENSITY])*(1-smooth[DENSITY])))){grainwait=0;grain((int)(rnd()%4));}
   float a=0,b=0;
   float mix=(float)transition/TRANSITION;
   if(transition<TRANSITION)transition++;
   for(int i=0;i<4;i++){
    drift[i]+=drift_step[i];
    float lfo=osc(drift[i]), amp=.75f+.25f*lfo;
-   uint32_t delta=(uint32_t)((float)inc[i]*(1.f+.0015f*lfo));
+   uint32_t delta=(uint32_t)((float)inc[i]*(1.f+.004f*smooth[DRIFT]*lfo));
    phase[i]+=delta;
    float harmonic=.08f+.16f*mood[0]+.08f*mood[1];
    float x=osc(phase[i])+harmonic*osc(phase[i]*2u);
    if(mix<1){old_phase[i]+=old_inc[i];float old=osc(old_phase[i])+harmonic*osc(old_phase[i]*2u);x=old*(1-mix)+x*mix;}
-   x*=amp;
+   x*=amp*smooth[PAD_GAIN]*(i<2?1.f:smooth[LAYERS]);
    a+=x*(i%2?.035f:.065f);b+=x*(i%2?.065f:.035f);
   }
   for(int i=0;i<6;i++)if(bells[i].age<bells[i].len){
@@ -146,7 +155,7 @@ void ambient_render(short *out,int frames){
    float attack=bells[i].age<FS/25u?(float)bells[i].age/(FS/25u):1.f;
    float tail=1.f-t;float env=attack*tail*tail*bells[i].env;
    bells[i].phase+=bells[i].step;bells[i].age++;
-   float x=(osc(bells[i].phase)+.26f*osc(bells[i].phase*3u))*env;
+   float x=(osc(bells[i].phase)+.26f*osc(bells[i].phase*3u))*env*smooth[BELL_GAIN];
    a+=x*(1-bells[i].pan);b+=x*bells[i].pan;
   }
   /* Capture dry pad/bell mix before grains and effects: no recursive feedback. */
@@ -177,13 +186,13 @@ void ambient_render(short *out,int frames){
     }
     grains[i].fraction=advance&65535u;
    }
-   float x=source*env*grains[i].amp;
+   float x=source*env*grains[i].amp*smooth[GRAIN_GAIN];
    a+=x*(1-grains[i].pan);b+=x*grains[i].pan;
   }
   float cut=.035f+.30f*(1-smooth[WARMTH]);
   lp[0]+=cut*(a-lp[0]);lp[1]+=cut*(b-lp[1]);
   wow+=29217u;flutter+=419287u;
-  float mod=(osc(wow)*26.f+osc(flutter)*3.f)*smooth[WARMTH];
+  float mod=osc(wow)*60.f*smooth[WOW]+osc(flutter)*12.f*smooth[FLUTTER];
   float tap=14321.f+mod;
   unsigned d=(unsigned)tap;float frac=tap-d;
   float dl=left[(pos-d)&(DELAY-1)]*(1-frac)+left[(pos-d-1)&(DELAY-1)]*frac;
@@ -196,18 +205,35 @@ void ambient_render(short *out,int frames){
   float v[4],sum=0;
   for(int j=0;j<4;j++){
    float z=rev[j][(revpos-revlen[j])&(REV_SIZE-1)];
-   damp[j]+=(.12f+.24f*(1-smooth[WARMTH]))*(z-damp[j]);
+   damp[j]+=(.04f+.45f*smooth[TONE])*(z-damp[j]);
    v[j]=damp[j];sum+=v[j];
   }
-  float decay=.60f+.385f*smooth[SPACE];
-  for(int j=0;j<4;j++)rev[j][revpos]=.10f*(j%2?lp[1]:lp[0])*level+(v[j]-.5f*sum)*decay;
+  /* Original allpass diffusion and feed-forward octave-up shimmer. */
+  float diffuse=(lp[0]+lp[1])*.5f*level;
+  for(int j=0;j<4;j++){
+   float z=diff_buf[j][(diff_pos-diff_len[j])&511u];
+   float q=diffuse-.55f*z;
+   diff_buf[j][diff_pos]=q;diffuse=z+.55f*q;
+  }
+  diff_pos=(diff_pos+1)&511u;
+  shimmer_buf[shimmer_pos]=diffuse;
+  unsigned q1=shimmer_phase&1023u,q2=(q1+512u)&1023u;
+  float w1=1.f-(float)(q1>512u?q1-512u:512u-q1)/512.f;
+  float sh=shimmer_buf[(shimmer_pos-2048u+q1)&4095u]*w1+
+           shimmer_buf[(shimmer_pos-2048u+q2)&4095u]*(1.f-w1);
+  shimmer_pos=(shimmer_pos+1)&4095u;shimmer_phase++;
+  float decay=.35f+.63f*smooth[DECAY];
+  for(int j=0;j<4;j++)rev[j][revpos]=.13f*(diffuse+sh*.5f*smooth[SHIMMER])+(v[j]-.5f*sum)*decay;
   revpos=(revpos+1)&(REV_SIZE-1);
   sleep_level+=(sleep_target-sleep_level)*.0002f;
   float gain=smooth[VOLUME]*level*sleep_level, wet=smooth[SPACE];
   float l=lp[0]+dl*wet*.4f+(v[0]+v[2])*wet;
   float r=lp[1]+dr*wet*.4f+(v[1]+v[3])*wet;
   /* Gentle bounded saturation, not a tape transport model. */
-  float drive=1.f+smooth[WARMTH]*.6f;
+  noise_rng^=noise_rng<<13;noise_rng^=noise_rng>>17;noise_rng^=noise_rng<<5;
+  float noise=((int)(noise_rng&65535u)-32768)/32768.f*.015f*smooth[HISS];
+  l+=noise;r+=noise;
+  float drive=1.f+smooth[DRIVE]*1.8f;
   l*=drive;r*=drive;
   l=l/(1.f+.25f*l*l);r=r/(1.f+.25f*r*r);
   out[2*f]=pcm(l*gain);

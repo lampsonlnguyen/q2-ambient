@@ -11,6 +11,8 @@
 #include <math.h>
 #include <dirent.h>
 #include <strings.h>
+#include <dirent.h>
+#include <strings.h>
 static pix canvas[W*H];
 static int values[PARAMS]=AMBIENT_DEFAULTS;
 static int page=0;
@@ -19,6 +21,7 @@ static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, sleep_index;
 #define WALL_COUNT 7
 #define MENU_COUNT 12
+#define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1;
 static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM"};
 #define ART_W 320

@@ -103,9 +103,12 @@ Only unfinished work is listed below. Implemented features are described in the 
 
 | Milestone | Remaining work |
 |---|---|
-| V6.4 | Investigate USB/Bluetooth MIDI and supported Linux interfaces without firmware modifications |
-| V6.5 | Evaluate optional network MIDI/RTP-MIDI, disabled by default |
+
 | V6.6 | Community release, compatibility checks, documentation and automated validation |
+
+### Future milestones
+
+- USB/Bluetooth MIDI and network MIDI (including RTP-MIDI) are deferred beyond V6. Investigate existing Linux interfaces and hardware support without firmware modifications before implementation. MIDI is not a V6 release requirement.
 
 Outstanding validation and refinement:
 

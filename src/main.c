@@ -35,7 +35,8 @@ static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 #define WALL_COUNT 13
 #define WALL_CUSTOM 6
 #define WORLD_FIRST 7
-#define MENU_COUNT 21
+#define MENU_COUNT 23
+#define MENU_VISIBLE 20
 static int environment=ENV_OFF;
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
@@ -257,8 +258,9 @@ static void draw(long long ms){
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
  char env_label[32];snprintf(env_label,sizeof env_label,"ANIMATE %s",env_names[environment]);
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY SOUNDS",env_label,"QUICK START"};
- for(int i=0;i<MENU_COUNT;i++){int y=36+i*12;rect(38,y,W-76,11,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY SOUNDS",env_label,"QUICK START","EXPORT SOUND","IMPORT SOUND"};
+ int first=menu_row>=MENU_VISIBLE?menu_row-MENU_VISIBLE+1:0;
+ for(int i=first;i<MENU_COUNT&&i<first+MENU_VISIBLE;i++){int y=36+(i-first)*12;rect(38,y,W-76,11,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
  center(W/2,291,message,1,muted);
  center(W/2,304,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
@@ -344,6 +346,52 @@ static int preset_io(int write){
  for(int i=0;i<4;i++)if(v[i]<0||v[i]>100){fclose(fp);return 0;}
  scene=sc;memcpy(values,v,sizeof v);read_extra(fp);fclose(fp);sample_on=src&&sample_available;ambient_source(sample_on);apply();return 1;
 }
+/* Portable sound recipe: deliberately excludes local WAV paths, master volume and locks.
+ * Import is transactional and never writes a personal preset slot. */
+static int share_io(int write){
+ char dir[512],path[512];int n=snprintf(dir,sizeof dir,"%s/shared",plat_dir());
+ if(n<0||(size_t)n>=sizeof dir)return 0;
+ if(mkdir(dir,0755)!=0&&access(dir,F_OK)!=0)return 0;
+ if(write){
+  for(int i=1;i<=999;i++){
+   n=snprintf(path,sizeof path,"%s/SOUND%03d.txt",dir,i);
+   if(n<0||(size_t)n>=sizeof path)return 0;
+   if(access(path,F_OK)==0)continue;
+   FILE *fp=fopen(path,"wx");if(!fp)return 0;
+   int ok=fprintf(fp,"Q2AMBIENT1 %d",scene)>0;
+   for(int p=0;p<PARAMS&&ok;p++)ok=fprintf(fp," %d",p==VOLUME?0:values[p])>0;
+   if(ok)ok=fputc('\n',fp)!=EOF;
+   if(fclose(fp)!=0)ok=0;
+   if(!ok)unlink(path);
+   return ok;
+  }
+  return 0;
+ }
+ n=snprintf(path,sizeof path,"%s/import.txt",dir);
+ if(n<0||(size_t)n>=sizeof path)return 0;
+ FILE *fp=fopen(path,"r");if(!fp)return 0;
+ char buf[1024];size_t len=fread(buf,1,sizeof buf-1,fp);
+ int ok=!ferror(fp)&&fgetc(fp)==EOF&&!ferror(fp);fclose(fp);
+ if(!ok||memchr(buf,0,len))return 0;
+ buf[len]=0;
+ const char *cur=buf;
+ if(strncmp(cur,"Q2AMBIENT1 ",11)!=0)return 0;
+ cur+=11;
+ int v[PARAMS],sc;
+ for(int p=-1;p<PARAMS;p++){
+  while(*cur==' '||*cur=='\t'||*cur=='\r'||*cur=='\n')cur++;
+  if(*cur<'0'||*cur>'9')return 0;
+  int x=0;while(*cur>='0'&&*cur<='9'){x=x*10+*cur++-'0';if(x>100)return 0;}
+  if(*cur&&*cur!=' '&&*cur!='\t'&&*cur!='\r'&&*cur!='\n')return 0;
+  if(p<0){if(x>2)return 0;sc=x;}else v[p]=x;
+ }
+ while(*cur==' '||*cur=='\t'||*cur=='\r'||*cur=='\n')cur++;
+ if(*cur)return 0;
+ for(int p=0;p<PARAMS;p++)if(p!=VOLUME&&!is_locked(p))values[p]=v[p];
+ scene=sc;sample_on=0;ambient_source(0);auto_mode=0;auto_dj=0;dj_recycle=0;
+ ambient_notes_off();touch_note=key_note=-1;tap_param=-1;apply();
+ return 1;
+}
 static void apply_factory(void){
  const factory_preset *p=&factory_presets[factory_row];factory_apply((unsigned)factory_row,values,locked);scene=p->scene;wall_mode=0;
  for(int i=0;i<WALL_COUNT;i++)if(wall_ids[i]==p->wall_id){choose_wall(i);break;}
@@ -373,6 +421,8 @@ static void menu_action(int row){
  case 18:factory_row=0;factory_open=1;break;
  case 19:environment=(environment+1)%ENV_COUNT;save_wall();break;
  case 20:help_page=0;help_open=1;break;
+ case 21:message=share_io(1)?"SOUND EXPORTED":"EXPORT FAILED";break;
+ case 22:message=share_io(0)?"SOUND IMPORTED":"CHECK SHARED IMPORT.TXT";break;
  }
 }
 static void export_record(void){
@@ -431,7 +481,7 @@ int main(int argc,char **argv){
   else if(e.kind=='t'&&e.what=='d'&&e.b>=250){if(e.b>=285||help_page==HELP_PAGES-1)help_open=0;else help_page++;}
   }else if(menu){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=menu_row;menu_row=wheel_clamp(menu_row,n,MENU_COUNT-1);if(previous!=menu_row)plat_wheel_click();}
- else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+12*MENU_COUNT){menu_row=(e.b-36)/12;menu_action(menu_row);}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+12*MENU_VISIBLE){int first=menu_row>=MENU_VISIBLE?menu_row-MENU_VISIBLE+1:0;menu_row=first+(e.b-36)/12;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
  }else if(e.kind=='w'){
  int n=wheel_steps(&wheel,e.a,now);

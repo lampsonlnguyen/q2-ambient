@@ -208,7 +208,7 @@ void ambient_render(short *out,int frames){
    float x=source*env*grains[i].amp*smooth[GRAIN_GAIN];
    a+=x*(1-grains[i].pan);b+=x*grains[i].pan;
   }
-  float cut=.035f+.30f*(1-smooth[WARMTH]);
+  float cut=.035f+.30f*(1-smooth[TONE]);
   lp[0]+=cut*(a-lp[0]);lp[1]+=cut*(b-lp[1]);
   wow+=29217u;flutter+=419287u;
   float mod=osc(wow)*60.f*smooth[WOW]+osc(flutter)*12.f*smooth[FLUTTER];

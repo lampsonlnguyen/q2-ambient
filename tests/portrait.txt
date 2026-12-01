@@ -17,3 +17,9 @@
 21600 t d 148 249
 21700 w -26
 21800 shot dial
+22000 t d 260 30
+22100 shot menu_live
+22200 t d 180 224
+22300 shot live_mode
+22400 t d 220 250
+22500 shot live_pad

@@ -98,7 +98,24 @@ static int chord_note(unsigned s,unsigned c,int voice,int extra_octaves){
 }
 static uint32_t chord_step(unsigned s,unsigned c,int voice,int extra_octaves){return pitch_table[chord_note(s,c,voice,extra_octaves)];}
 /* Select an octave inversion nearest the previous voice while retaining ascending voices. */
-static void next_voicing(unsigned s,unsigned c){int lower=23;for(int i=0;i<4;i++){int root=chord_note(s,c,i,0),best=root,cost=999;for(int o=-2;o<=2;o++){int n=root+12*o;if(n<36||n>96||n<=lower)continue;int d=n-voicing[i];if(d<0)d=-d;int penalty=d+(o<0?-o:o);if(penalty<cost){best=n;cost=penalty;}}voicing[i]=best;lower=best;}}
+/* Keep ascending chord voices even when a high previous inversion would
+ * otherwise exhaust the remaining range. Leave an octave of room per voice. */
+static void next_voicing(unsigned s,unsigned c){
+ int lower=23;
+ for(int i=0;i<4;i++){
+  int root=chord_note(s,c,i,0),best=-1,cost=999,upper=108-12*(3-i);
+  for(int o=-10;o<=10;o++){
+   int n=root+12*o;
+   if(n<36||n>upper||n<=lower)continue;
+   int d=n-voicing[i];if(d<0)d=-d;
+   int penalty=d+(o<0?-o:o);
+   if(penalty<cost){best=n;cost=penalty;}
+  }
+  /* The search bounds guarantee a pitch-class candidate in the available range. */
+  if(best<0)best=lower+1;
+  voicing[i]=best;lower=best;
+ }
+}
 static int next_motif(void){unsigned p=motif_pos++&7u;int n=motifs[motif_variant&3u][p];if(p==7){if((rnd()&3u)==0)motif_variant=(motif_variant+1)%4;}return n;}
 /* All twelve sounds are synthesized from original oscillator/noise recipes at startup. */
 static float fm(uint32_t p,uint32_t mod,float depth){int32_t shift=(int32_t)(osc(mod)*depth*341782638.f);return osc(p+(uint32_t)shift);}

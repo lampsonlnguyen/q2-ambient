@@ -136,7 +136,7 @@ The next three milestones are the agreed implementation priorities, in order. Al
 | V4.6 | Hardware stability and battery validation | Critical |
 
 **V4.1 — Navigation and controls**
-- [ ] Respect Q2 Pod's clickwheel sound setting.
+- [x] Respect Q2 Pod's clickwheel sound setting (conservative headphone opt-in; device validation pending).
 - [x] Organize the nine banks into three main categories (Sound, Effects and Performance) while retaining access to every parameter.
 - [x] Display meaningful parameter units (milliseconds, seconds, semitones, decibels or named choices) instead of percentages where appropriate.
 - [x] Double-tap a knob to restore its default; keep native wheel sensitivity and fine adjustment behavior.
@@ -179,7 +179,7 @@ The next three milestones are the agreed implementation priorities, in order. Al
 - [ ] Test sustained playback, audio underruns, battery life, thermal behavior and CPU headroom for each quality mode.
 - [ ] Verify wired, Bluetooth and USB audio paths where supported; test launch, exit, resume and recording.
 - [ ] Confirm display orientation, touch mapping and wheel sensitivity on physical hardware.
-- [ ] Require passing host tests, MIPS cross-compilation and installation package checks before release.
+- [x] Require passing host tests, MIPS cross-compilation and installation package checks before release.
 
 ### V5 — Presets, animated environments and usability
 
@@ -260,3 +260,7 @@ Five band-limited wavetable tiers limit high oscillator harmonics according to p
 ### Native wheel feedback
 
 Raw wheel changes that actually move a menu, wallpaper or knob request a native MCU buzzer click on a bounded background worker. Ambient reads `[SYSSET] KEYTONE` and `[IPOD] KEYTONEHP` from `/mnt/data/config.ini`. Since Ambient owns an audio route and does not have a reliable stock jack-status API, it conservatively requires both preferences to be enabled, even with no headphones attached. Missing preferences or unavailable MCU hardware remain silent. Physical button events do not generate extra clicks. This intentionally avoids external shell commands and blocking the audio/UI threads. Device verification remains required.
+
+### V0.4.0 release candidate
+
+The retained collection contains ten built-in wallpapers and optional custom artwork. Tape View reports sampled average DSP load, maximum render load, deadline overruns and ALSA recovery events. These measure render wall time relative to the nominal 256-frame period at 44.1 kHz; they do not establish CPU utilization or battery consumption. Chord voicing reserves space for ascending upper voices. The release is a prerelease gated on automated build and package checks. Multisampled instrument packs, further DSP tuning, measured battery/thermal/CPU baselines, and hardware listening and route testing remain open; no physical-device validation is claimed. High quality remains the default pending measurements.

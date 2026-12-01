@@ -39,7 +39,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.3.1-alpha')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.4.0')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -53,10 +53,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.3.1-alpha' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.4.0' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "Q2 Ambient update: all 10 retained built-in wallpapers, full-screen picker, Q2 wheel sensitivity and V4 navigation controls, plus local sysroot compatibility fixes. Host and MIPS package checks passed. Physical Q2 listening, performance and orientation validation still required. No proprietary Startide code or assets included."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "V0.4.0 prerelease: ten retained wallpapers, category navigation, wheel feedback, DJ locks and randomization, richer instruments, band-limited oscillators, independent live envelopes, modulated reverb, three DSP rates, motifs, expanded WAV import and render diagnostics. Host checks and MIPS packaging passed. Hardware validation, listening, battery and thermal measurements remain outstanding. No proprietary Startide assets or code included."

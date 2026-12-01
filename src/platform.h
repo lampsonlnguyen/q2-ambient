@@ -20,6 +20,8 @@ int plat_audio_start(void (*render)(short *stereo, int frames)); /* argv-chosen 
 void plat_audio_stop(void);
 int plat_underruns(void);
 int plat_audio_load(void); /* sampled DSP wall time as percent of period */
+int plat_audio_peak(void); /* maximum measured render load */
+int plat_audio_late(void); /* render callbacks exceeding their deadline */
 int plat_wheel_pct(void);
 void plat_wheel_click(void);
 int plat_start_gain(void);                  /* unity, or hciplayer's curve for argv[2] on BT/USB */

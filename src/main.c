@@ -245,7 +245,7 @@ static void draw(long long ms){
   rect(0,0,W,H,0xff111824);int group=group_of(page);static const char *group_names[]={"SOUND","EFFECTS","PERFORMANCE"};
   outlined(48,18,group_names[group],c);outlined(245,18,"MENU",c);
   for(int row=0;row<3;row++)for(int i=0;i<4;i++){int p=groups[group][row],x=69+i*79,y=65+row*76;int v=values[banks[p][i]];dial(x,y,v,p==page&&i==selected,c);outlined_center(x,y+26,names[p][i],p==page&&i==selected?c:white);char label[24];value_label(label,sizeof label,banks[p][i],v);outlined_center(x,y+36,label,white);if(is_locked(banks[p][i]))outlined_center(x,y-22,"L",c);}
-  char diag[64];snprintf(diag,sizeof diag,"%s  DSP %d PCT  XRUN %d",quality_names[active_quality],plat_audio_load(),plat_underruns());outlined_center(W/2,294,diag,muted);
+  char diag[80];snprintf(diag,sizeof diag,"DSP %d%% PEAK %d%% LATE %d XRUN %d",plat_audio_load(),plat_audio_peak(),plat_audio_late(),plat_underruns());outlined_center(W/2,294,diag,muted);
   plat_show(canvas);return;
  }
  landscape(ms,0,H);

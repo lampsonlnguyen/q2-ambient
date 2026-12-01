@@ -33,6 +33,8 @@ int plat_start_gain(void) { return 65536; }
 int plat_wheel_pct(void) { return 50; }
 void plat_wheel_click(void) {}
 int plat_underruns(void) { return 0; }
+int plat_audio_peak(void) { return 0; }
+int plat_audio_late(void) { return 0; }
 int plat_audio_load(void) { return 0; } /* Device-only diagnostic. */
 
 int plat_open(int argc, char **argv) {

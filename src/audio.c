@@ -34,11 +34,13 @@
 static snd_pcm_t *pcm;
 static int jack; /* the headphone DAC, plughw:0,0: its mute is this program's while it runs */
 static pthread_t thread;
-static atomic_int run, underruns, audio_load;
+static atomic_int run, underruns, audio_load, audio_peak, audio_late;
 static void (*render_cb)(short *, int);
 
 int plat_underruns(void) { return underruns; }
 int plat_audio_load(void) { return atomic_load(&audio_load); }
+int plat_audio_peak(void) { return atomic_load(&audio_peak); }
+int plat_audio_late(void) { return atomic_load(&audio_late); }
 
 /* "usb", the USB DAC, as plughw:N,0: the card /proc/asound/cards lists as "N [id]: USB-Audio - name". */
 static const char *usb_device(char *out) {
@@ -83,12 +85,19 @@ static void *audio_thread(void *arg) {
             if (!mono) mono = flag_map(MONO_FILE);
             if (!swap) swap = flag_map(SWAP_FILE);
         }
-        if(!(tries&7u)){
-            struct timespec a,b;clock_gettime(CLOCK_MONOTONIC,&a);render_cb(buf,PERIOD);clock_gettime(CLOCK_MONOTONIC,&b);
-            long long ns=(b.tv_sec-a.tv_sec)*1000000000LL+b.tv_nsec-a.tv_nsec;
-            int pct=(int)(ns/(10000000LL*PERIOD/FS));if(pct<0)pct=0;if(pct>999)pct=999;
-            atomic_store(&audio_load,(atomic_load(&audio_load)*3+pct)/4);
-        }else render_cb(buf, PERIOD);
+        /* Measure each render, not ALSA's blocking output. Single producer;
+         * diagnostics are atomics read by the UI, never locks or file writes. */
+        struct timespec a,b;
+        clock_gettime(CLOCK_MONOTONIC,&a);
+        render_cb(buf,PERIOD);
+        clock_gettime(CLOCK_MONOTONIC,&b);
+        long long ns=(b.tv_sec-a.tv_sec)*1000000000LL+b.tv_nsec-a.tv_nsec;
+        int pct=(int)(ns/(10000000LL*PERIOD/FS));
+        if(pct<0)pct=0;
+        if(pct>999)pct=999;
+        if(pct>atomic_load(&audio_peak))atomic_store(&audio_peak,pct);
+        if(ns*FS>=1000000000LL*PERIOD)atomic_fetch_add(&audio_late,1);
+        if(!(tries&7u))atomic_store(&audio_load,(atomic_load(&audio_load)*3+pct)/4);
         if (mono && *mono > 0)
             for (int i = 0; i < PERIOD * 2; i += 2) buf[i] = buf[i + 1] = (short)((buf[i] + buf[i + 1]) / 2);
         if (swap && *swap > 0)
@@ -124,6 +133,7 @@ int plat_audio_start(void (*render)(short *, int)) {
     if (err) return snd_pcm_close(pcm), pcm = 0, 0;
     if (jack) dac_set(DAC_PCM, 0), dac_set(DAC_MUTE, 0); /* hciplayer's close muted it */
     render_cb = render;
+    atomic_store(&underruns,0);atomic_store(&audio_load,0);atomic_store(&audio_peak,0);atomic_store(&audio_late,0);
     run = 1;
     if (pthread_create(&thread, 0, audio_thread, 0)) { if (jack) dac_set(DAC_MUTE, 1); return run = 0, snd_pcm_close(pcm), pcm = 0, 0; }
     return 1;

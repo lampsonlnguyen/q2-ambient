@@ -54,4 +54,4 @@ Wallpapers are 320 x 375 little-endian RGB565 (240,000 bytes each). Put them in 
 
     python3 tools/wallpaper.py photo.png /path/to/sd/.ambient/wallpapers/custom.rgb565
 
-Select CUSTOM in the menu. Restart the app or reselect the slot after replacing a file. Missing or malformed artwork falls back to the procedural landscape. Only one wallpaper is loaded at a time. Build packaging includes numbered RGB565 files when present under assets/wallpapers/. The six generated landscape assets are not yet committed; install the separate artwork pack until they are added. Keep user artwork backed up before updating the application.
+Select CUSTOM in the menu. Restart the app or reselect the slot after replacing a file. Missing or malformed artwork falls back to the procedural landscape. Only one wallpaper is loaded at a time. Build packaging includes numbered RGB565 files when present under assets/wallpapers/. The six built-in landscape assets are included in the repository and automatically packaged into the Q2 installation ZIP. Keep user artwork backed up before updating the application.

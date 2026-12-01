@@ -39,6 +39,8 @@ check:
 	mkdir -p build/host
 	cc $(CFLAGS) -fsanitize=address,undefined -g -Isrc src/engine.c src/wav.c tests/check.c -o build/host/check -lm
 	./build/host/check
+	cc $(CFLAGS) -Isrc tests/orientation.c -o build/host/orientation
+	./build/host/orientation
 clean:
 	rm -rf build dist
 .PHONY: all host check clean

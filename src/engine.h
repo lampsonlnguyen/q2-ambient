@@ -2,8 +2,8 @@
 #ifndef ENGINE_H
 #define ENGINE_H
 #include "groovebox.h"
-enum { VOLUME, DENSITY, SPACE, WARMTH, POSITION, SPRAY, SIZE, DECAY, SHIMMER, TONE, RATE, SPREAD, LAYERS, DRIFT, WOW, FLUTTER, HISS, DRIVE, PAD_GAIN, GRAIN_GAIN, BELL_GAIN, KEY, SCALE, WAVEFORM, TEMPO, PITCH, REVERSE, ROAM, WINDOW, WIND, ENSEMBLE, LOWCUT, DIFFUSE, PARAMS };
-#define AMBIENT_DEFAULTS {28,45,65,60,35,45,60,75,25,45,45,50,50,30,30,15,0,25,60,45,30,0,0,0,50,50,0,20,50,15,15,0,55}
+enum { VOLUME, DENSITY, SPACE, WARMTH, POSITION, SPRAY, SIZE, DECAY, SHIMMER, TONE, RATE, SPREAD, LAYERS, DRIFT, WOW, FLUTTER, HISS, DRIVE, PAD_GAIN, GRAIN_GAIN, BELL_GAIN, KEY, SCALE, WAVEFORM, TEMPO, PITCH, REVERSE, ROAM, WINDOW, WIND, ENSEMBLE, LOWCUT, DIFFUSE, TIMBRE, OCTAVE, STYLE, DJ_DEPTH, PARAMS };
+#define AMBIENT_DEFAULTS {28,45,65,60,35,45,60,75,25,45,45,50,50,30,30,15,0,25,60,45,30,0,0,0,50,50,0,20,50,15,15,0,55,0,50,0,50}
 void ambient_init(unsigned seed);
 void ambient_param(int p, int value);
 void ambient_scene(int scene);
@@ -20,6 +20,12 @@ int ambient_record_status(void);
 const short *ambient_record_data(void);
 void ambient_record_done(void);
 void ambient_note(int note);
+void ambient_note_on(int note);
+void ambient_note_off(int note);
+void ambient_notes_off(void);
+unsigned ambient_record_frames(void);
+int ambient_sample_root(void);
+const char *ambient_timbre_name(int value);
 void ambient_render(short *out, int frames);
 int bt_gain(int v);
 #endif

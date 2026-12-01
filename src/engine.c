@@ -13,7 +13,18 @@ static short history[HISTORY];
 static short external[SAMPLE_MAX];
 static unsigned external_len;
 static short recording[SAMPLE_MAX*2u];
-static unsigned rec_frames;
+static unsigned rec_frames, rec_pos;
+static int rec_ordered;
+#define BUILTIN_LEN (FS*2u)
+#define BUILTIN_COUNT 12
+static short instruments[BUILTIN_COUNT][BUILTIN_LEN];
+static int external_root=-1;
+static const char *instrument_names[]={"LIVE","FELT PIANO","SINGING BOWL","GLASS BELL","CHOIR","STRINGS","SOFT ORGAN","MALLET","HARP","WARM DRONE","WIND CHIME","RAIN","OCEAN"};
+const char *ambient_timbre_name(int value){unsigned n=(unsigned)(value<0?0:value>100?100:value)*13u/101u;return instrument_names[n];}
+static atomic_uint held_notes, pressed_notes;
+static float held_env[4];
+static uint32_t held_phase[4];
+static unsigned perf_wait,perf_index;
 static atomic_int rec_state; /* 0 idle, 1 requested, 2 capturing, 3 ready */
 static atomic_int source_enabled;
 
@@ -24,7 +35,7 @@ static unsigned shimmer_pos, shimmer_phase, diff_pos;
 static float chorus[2][2048], hp[2], grain_norm;
 static unsigned chorus_pos;
 static uint32_t wind_phase, chorus_phase, roam_phase;
-static unsigned tune_key, tune_scale;
+static unsigned tune_key, tune_scale, tune_octave;
 static const unsigned diff_len[4]={113,173,241,397};
 static atomic_int sleep_gain, meter;
 static float sleep_level;
@@ -53,16 +64,70 @@ static const int notes[3][4][4]={
 static uint32_t rnd(void){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return rng;}
 static float osc(uint32_t p){return wave_table[0][p>>21];}
 static float voice(uint32_t p){unsigned i=p>>21;int a=(int)wave_select;if(a<0)a=0;if(a>3)a=3;int b=a<3?a+1:a;float f=wave_select-a;return wave_table[a][i]*(1.f-f)+wave_table[b][i]*f;}
-static int musical_note(int n){static const unsigned char sc[7][7]={{0,2,4,5,7,9,11},{0,2,3,5,7,8,10},{0,2,4,7,9,0,2},{0,3,5,7,10,0,3},{0,2,3,5,7,9,10},{0,2,4,5,7,9,10},{0,2,4,6,7,9,11}};static const unsigned char degree[12]={0,0,1,1,2,3,3,4,4,5,5,6};int key=atomic_load(&params[KEY])*12/101,scale=atomic_load(&params[SCALE])*7/101;if(key>11)key=11;if(scale>6)scale=6;return (n/12)*12+key+sc[scale][degree[n%12]];}
+static int musical_note(int n){
+ static const unsigned char sc[7][7]={{0,2,4,5,7,9,11},{0,2,3,5,7,8,10},{0,2,4,7,9,0,0},{0,3,5,7,10,0,0},{0,2,3,5,7,9,10},{0,2,4,5,7,9,10},{0,2,4,6,7,9,11}};
+ int key=atomic_load(&params[KEY])*12/101,scale=atomic_load(&params[SCALE])*7/101,oct=atomic_load(&params[OCTAVE])*3/101-1;
+ int len=(scale==2||scale==3)?5:7,pc=n%12,best=0,dist=99;
+ for(int i=0;i<len;i++){int d=pc-sc[scale][i];if(d<0)d=-d;if(d<dist){dist=d;best=sc[scale][i];}}
+ return (n/12)*12+key+best+12*oct;
+}
 static uint32_t step(int n){n=musical_note(n);return pitch_table[n<0?0:n>127?127:n];}
+/* All twelve sounds are synthesized from original oscillator/noise recipes at startup. */
+static void build_instruments(void){
+ uint32_t seed=0x12345678u;float filtered=0;
+ for(unsigned k=0;k<BUILTIN_COUNT;k++){
+  uint32_t p=0,det=0;float peak=0;uint32_t base=pitch_table[60];
+  for(unsigned i=0;i<BUILTIN_LEN;i++){
+   float t=(float)i/BUILTIN_LEN,tail=1.f-t,attack=t<.03f?t/.03f:1.f;
+   p+=base;det+=base+base/127u;seed^=seed<<13;seed^=seed>>17;seed^=seed<<5;
+   float noise=((int)(seed&65535u)-32768)/32768.f;filtered+=.035f*(noise-filtered);
+   float a=osc(p),b=osc(p*2u),c=osc(p*3u),d=osc(p*5u),x=0;
+   switch(k){
+    case 0:x=(a+.35f*b*tail+.13f*c*tail*tail)*tail*tail;break;
+    case 1:x=(a+.25f*osc(p*2u+p/9u)+.10f*osc(p*5u+p/7u))*tail;break;
+    case 2:x=(a+.32f*osc(p*4u+p/3u)+.15f*d)*tail*tail;break;
+    case 3:x=(a+.30f*osc(det)+.16f*c+.08f*d)*attack*tail;break;
+    case 4:x=(a+.23f*b+.18f*osc(det*2u)+.11f*c)*attack*tail;break;
+    case 5:x=(a+.25f*b+.12f*c+.08f*osc(p/2u))*attack*tail;break;
+    case 6:x=(a+.45f*c*tail+.15f*d*tail)*tail*tail;break;
+    case 7:x=(a+.28f*b+.12f*c+.06f*d)*tail*tail*tail;break;
+    case 8:x=(.7f*a+.35f*osc(det)+.20f*osc(p/2u))*attack*tail;break;
+    case 9:x=(a+.30f*osc(p*3u+p/4u)+.18f*d)*tail*tail;break;
+    case 10:x=(noise*.32f+filtered*.9f)*(.65f+.35f*osc((uint32_t)i*32000u))*attack*tail;break;
+    default:x=filtered*(.6f+.4f*osc((uint32_t)i*12000u))*attack*tail;break;
+   }
+   float fade=t<.004f?t/.004f:1.f;x*=fade*.55f;
+   if(fabsf(x)>peak)peak=fabsf(x);
+   instruments[k][i]=(short)(x*30000.f);
+  }
+  if(peak>.001f){float gain=.65f/peak;for(unsigned i=0;i<BUILTIN_LEN;i++)instruments[k][i]=(short)(instruments[k][i]*gain);}
+ }
+}
+/* Pitch estimate on a short, decimated window. Reject weak or unpitched input. */
+static int estimate_root(const short *s,unsigned n){
+ enum { N=1024, L=180 };float x[N],corr[L+1];
+ if(n<N*4u)return -1;
+ unsigned start=(n-N*4u)/2u;float mean=0,energy=0;
+ for(unsigned i=0;i<N;i++){x[i]=s[start+i*4u]/32768.f;mean+=x[i];}mean/=N;
+ for(unsigned i=0;i<N;i++){x[i]-=mean;energy+=x[i]*x[i];}if(energy<.02f)return -1;
+ float best=0;unsigned lag=0;corr[0]=0;
+ for(unsigned j=1;j<=L;j++){float ab=0,aa=0,bb=0;for(unsigned i=j;i<N;i++){ab+=x[i]*x[i-j];aa+=x[i]*x[i];bb+=x[i-j]*x[i-j];}corr[j]=aa*bb>1e-8f?ab/sqrtf(aa*bb):0;if(j>=8&&corr[j]>best){best=corr[j];lag=j;}}
+ if(best<.72f)return -1;
+ for(unsigned j=8;j<L;j++)if(corr[j]>=best*.90f&&corr[j]>=corr[j-1]&&corr[j]>=corr[j+1]){lag=j;break;}
+ if(!lag)return -1;
+ float fine=lag;if(lag>1&&lag<L){float denom=corr[lag-1]-2*corr[lag]+corr[lag+1];if(fabsf(denom)>.0001f)fine+=.5f*(corr[lag-1]-corr[lag+1])/denom;}
+ int midi=(int)lroundf(69.f+12.f*log2f((FS/4.f/fine)/440.f));return midi>=24&&midi<=100?midi:-1;
+}
+int ambient_sample_root(void){return external_root;}
 static int clamp(int v,int lo,int hi){return v<lo?lo:v>hi?hi:v;}
 int bt_gain(int v){v=clamp(v,0,100);return 65536*(v<50?2*v:18*v-800)/1000;}
 void ambient_init(unsigned seed){
- external_len=rec_frames=0;atomic_store(&rec_state,0);atomic_store(&source_enabled,0);
+ external_len=rec_frames=rec_pos=0;rec_ordered=0;external_root=-1;atomic_store(&rec_state,0);atomic_store(&source_enabled,0);
+ atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);memset(held_env,0,sizeof held_env);memset(held_phase,0,sizeof held_phase);perf_wait=perf_index=0;
  hist_write=hist_count=wow=flutter=0;memset(history,0,sizeof history);sleep_level=1;atomic_store(&sleep_gain,1000);atomic_store(&meter,0);
  noise_rng=(seed^0x9e3779b9u)|1u;shimmer_pos=shimmer_phase=diff_pos=0;
  memset(shimmer_buf,0,sizeof shimmer_buf);memset(diff_buf,0,sizeof diff_buf);
- memset(chorus,0,sizeof chorus);memset(hp,0,sizeof hp);chorus_pos=wind_phase=chorus_phase=roam_phase=0;grain_norm=1; tune_key=tune_scale=0;
+ memset(chorus,0,sizeof chorus);memset(hp,0,sizeof hp);chorus_pos=wind_phase=chorus_phase=roam_phase=0;grain_norm=1; tune_key=tune_scale=0;tune_octave=50;
  rng=seed?seed:1;pos=tick=chord=grainwait=current_scene=0;level=0;
  chord_length=FS*14u;bell_wait=FS*2u;transition=TRANSITION;
  memset(bells,0,sizeof bells);memset(old_phase,0,sizeof old_phase);memset(old_inc,0,sizeof old_inc);
@@ -85,6 +150,7 @@ void ambient_init(unsigned seed){
   wave_table[3][i]=pulse*.55f;
  }
  for(int w=1;w<4;w++){float peak=0;for(int i=0;i<TABLE;i++)if(fabsf(wave_table[w][i])>peak)peak=fabsf(wave_table[w][i]);if(peak>0)for(int i=0;i<TABLE;i++)wave_table[w][i]/=peak;}
+ build_instruments();
  int defaults[PARAMS]=AMBIENT_DEFAULTS;
  for(int i=0;i<PARAMS;i++){atomic_store(&params[i],defaults[i]);smooth[i]=defaults[i]/100.f;}
  wave_select=smooth[WAVEFORM]*3.f;
@@ -101,13 +167,23 @@ void ambient_sleep_gain(int permille){atomic_store(&sleep_gain,clamp(permille,0,
 int ambient_meter(void){return atomic_load(&meter);}
 /* Import only before audio starts. The external buffer is immutable thereafter. */
 short *ambient_sample_buffer(void){return external;}
-void ambient_sample_loaded(unsigned frames){external_len=frames<=SAMPLE_MAX?frames:0;/* Caller must stop audio before replacing the source. */for(int i=0;i<GRAINS;i++)if(grains[i].sampled==2)grains[i].age=grains[i].len;}
+void ambient_sample_loaded(unsigned frames){external_len=frames<=SAMPLE_MAX?frames:0;external_root=estimate_root(external,external_len);/* Caller must stop audio before replacing the source. */for(int i=0;i<GRAINS;i++)if(grains[i].sampled==2)grains[i].age=grains[i].len;}
 void ambient_source(int enabled){atomic_store(&source_enabled,!!enabled);}
 int ambient_record_start(void){int idle=0;return atomic_compare_exchange_strong(&rec_state,&idle,1);}
 int ambient_record_status(void){return atomic_load(&rec_state);}
-const short *ambient_record_data(void){return atomic_load(&rec_state)==3?recording:0;}
+unsigned ambient_record_frames(void){return atomic_load(&rec_state)==3?rec_frames:0;}
+static void reverse_frames(unsigned a,unsigned b){while(a<b){--b;if(a>=b)break;for(unsigned ch=0;ch<2;ch++){short x=recording[2*a+ch];recording[2*a+ch]=recording[2*b+ch];recording[2*b+ch]=x;}a++;}}
+const short *ambient_record_data(void){
+ if(atomic_load(&rec_state)!=3)return 0;
+ /* Audio thread freezes the ring before publishing ready. Reorder only in UI thread. */
+ if(!rec_ordered){if(rec_frames==SAMPLE_MAX&&rec_pos){reverse_frames(0,rec_pos);reverse_frames(rec_pos,rec_frames);reverse_frames(0,rec_frames);}rec_pos=rec_frames%SAMPLE_MAX;rec_ordered=1;}
+ return recording;
+}
 void ambient_record_done(void){if(atomic_load(&rec_state)==3)atomic_store(&rec_state,0);}
 void ambient_note(int note){atomic_store(&pending,clamp(note,0,3)+1);}
+void ambient_note_on(int note){unsigned bit=1u<<clamp(note,0,3);atomic_fetch_or(&held_notes,bit);atomic_fetch_or(&pressed_notes,bit);}
+void ambient_note_off(int note){atomic_fetch_and(&held_notes,~(1u<<clamp(note,0,3)));}
+void ambient_notes_off(void){atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);}
 static void grain(int n){
  for(int i=0;i<GRAINS;i++)if(grains[i].age>=grains[i].len){
   grains[i].phase=rnd();grains[i].step=step(notes[current_scene][chord][n]+12+(rnd()%3==0?12:0));
@@ -117,20 +193,27 @@ static void grain(int n){
   grains[i].step=(uint32_t)(grains[i].step*pitch);
   grains[i].pan=.5f+((rnd()%1000)/1000.f-.5f)*smooth[SPREAD];grains[i].amp=.10f;
   grains[i].sampled=hist_count>=FS*4u && rnd()%4!=0;
+  int timbre=atomic_load(&params[TIMBRE])*13/101;
+  if(timbre>0)grains[i].sampled=timbre+2;
   if(external_len>=2&&atomic_load(&source_enabled))grains[i].sampled=2;
   if(grains[i].sampled){
    float loc=smooth[POSITION]+((int)(rnd()%2001)-1000)/2000.f*smooth[SPRAY]+osc(roam_phase)*.5f*smooth[ROAM];
    if(loc<0)loc=0;
    if(loc>1)loc=1;
-   unsigned guard=FS*3u; /* at most 1.5 seconds at 2x speed */
-   unsigned available=hist_count>guard?hist_count-guard:0;
-   unsigned delay=guard+(unsigned)(available*loc);
-   if(delay>=hist_count)delay=hist_count-1;
-   grains[i].read=(hist_write-delay)&HIST_MASK;grains[i].fraction=0;
-   grains[i].rate=(unsigned)(pitch*65536.f);
-   /* Shared grain duration. */
-   grains[i].amp=.25f;
-   if(grains[i].sampled==2){grains[i].read=(unsigned)(loc*(external_len-1));}
+   grains[i].fraction=0;grains[i].rate=(unsigned)(pitch*65536.f);grains[i].amp=.25f;
+   if(grains[i].sampled==1){
+    unsigned span=(unsigned)(grains[i].len*(pitch+1.f))+4u;
+    if(hist_count<=span*2u){grains[i].sampled=0;grains[i].amp=.10f;}
+    else {unsigned delay=span+(unsigned)((hist_count-2u*span)*loc);grains[i].read=(hist_write-delay)&HIST_MASK;}
+   }else{
+    unsigned len=grains[i].sampled==2?external_len:BUILTIN_LEN;
+    int root=grains[i].sampled==2?external_root:grains[i].sampled<=12?60:-1;
+    if(root>=0){float ratio=powf(2.f,(musical_note(notes[current_scene][chord][n])-root)/12.f)*pitch;
+     if(ratio<.125f)ratio=.125f;
+     if(ratio>4.f)ratio=4.f;
+     grains[i].rate=(unsigned)(ratio*65536.f);}
+    grains[i].read=(unsigned)(loc*(len-1));
+   }
   }
   grains[i].inv_len=1.f/grains[i].len;
   break;
@@ -153,14 +236,21 @@ static short pcm(float x){if(x>0.95f)x=.95f;if(x<-.95f)x=-.95f;return (short)(x*
 void ambient_render(short *out,int frames){
  float p[PARAMS];for(int j=0;j<PARAMS;j++)p[j]=atomic_load(&params[j])/100.f;
  float sleep_target=atomic_load(&sleep_gain)/1000.f;int peak=0;
- int capture=atomic_load(&rec_state);if(capture==1){rec_frames=0;atomic_store(&rec_state,2);capture=2;}
+ int capture=atomic_load(&rec_state);if(capture==1&&rec_frames){rec_ordered=0;atomic_store(&rec_state,3);capture=3;}
  int on=atomic_load(&playing),hold=atomic_load(&freeze),s=atomic_load(&scene),note=atomic_exchange(&pending,0);
  if((unsigned)s!=current_scene&&transition>=TRANSITION)change_chord((unsigned)s,0);
- unsigned key=(unsigned)atomic_load(&params[KEY]),scale=(unsigned)atomic_load(&params[SCALE]);
- if((key!=tune_key||scale!=tune_scale)&&transition>=TRANSITION){tune_key=key;tune_scale=scale;change_chord(current_scene,chord);}
+ unsigned key=(unsigned)atomic_load(&params[KEY]),scale=(unsigned)atomic_load(&params[SCALE]),octave=(unsigned)atomic_load(&params[OCTAVE]);
+ if((key!=tune_key||scale!=tune_scale||octave!=tune_octave)&&transition>=TRANSITION){tune_key=key;tune_scale=scale;tune_octave=octave;change_chord(current_scene,chord);}
+ unsigned held=atomic_load(&held_notes),pressed=atomic_exchange(&pressed_notes,0),style=(unsigned)atomic_load(&params[STYLE])*6u/101u;
+ for(int i=0;i<4;i++)if(on&&(pressed&(1u<<i))){if(style!=2)bell(i);if(style==0||style==5)grain(i);perf_wait=0;}
+ uint32_t perf_pitch[4];for(int i=0;i<4;i++)perf_pitch[i]=step(notes[current_scene][chord][i]+12);
+ /* RT60 mapping, recalculated once per callback rather than per sample. */
+ float rt=1.5f+58.5f*smooth[DECAY]*smooth[DECAY];
+ float decay=powf(.001f,18285.f/(FS*rt));
  if(note&&on){grain(note-1);bell(note-1);}
  for(int f=0;f<frames;f++){
-  for(int j=0;j<PARAMS;j++)smooth[j]+=(p[j]-smooth[j])*.0005f;
+  /* Smooth control values every eighth sample; expensive control work stays off the hot path. */
+  if((f&7)==0)for(int j=0;j<PARAMS;j++)smooth[j]+=(p[j]-smooth[j])*.003993f;
   wave_select=smooth[WAVEFORM]*3.f;
   level+=((float)on-level)*.0001f;
   if(on&&!hold&&++tick>=chord_length&&transition>=TRANSITION)change_chord(current_scene,(chord+1+rnd()%2)%4);
@@ -189,6 +279,19 @@ void ambient_render(short *out,int frames){
    float x=(voice(bells[i].phase)+.26f*voice(bells[i].phase*3u))*env*smooth[BELL_GAIN];
    a+=x*(1-bells[i].pan);b+=x*bells[i].pan;
   }
+  /* Six playable styles: soft repeats, sustain, swell, arp, rolled chord, grain stream. */
+  if(on&&held){if(perf_wait)perf_wait--;else{
+    unsigned n=perf_index++%4u;for(unsigned j=0;j<4&&!(held&(1u<<n));j++)n=(n+1)%4u;
+    if(style==0){bell((int)n);grain((int)n);perf_wait=FS;}
+    else if(style==3){bell((int)((n+perf_index)%4));perf_wait=FS/3u;}
+    else if(style==4){bell((int)((n+perf_index)%4));perf_wait=(perf_index%4u)?FS/12u:FS;}
+    else if(style==5){grain((int)n);perf_wait=FS/12u;}else perf_wait=FS/4u;
+  }}else perf_wait=0;
+  for(int i=0;i<4;i++){
+   float target=(on&&(held&(1u<<i))&&(style==1||style==2))?.085f:0;
+   held_env[i]+=(target-held_env[i])*(style==2?.000035f:.00035f);
+   held_phase[i]+=perf_pitch[i];float v=(osc(held_phase[i])+.12f*osc(held_phase[i]*2u))*held_env[i];a+=v*.65f;b+=v*.65f;
+  }
   /* Capture dry pad/bell mix before grains and effects: no recursive feedback. */
   if(on&&!hold){
    float dry=(a+b)*.5f;
@@ -210,13 +313,15 @@ void ambient_render(short *out,int frames){
     unsigned read=grains[i].read;
     float frac=grains[i].fraction/65536.f;
     unsigned advance=grains[i].fraction+grains[i].rate;
-    if(grains[i].sampled==2){
-     if(external_len<2){grains[i].age=grains[i].len;continue;}
-     unsigned next=grains[i].reverse?(read?read-1:external_len-1):(read+1==external_len?0:read+1);
-     source=(external[read]*(1-frac)+external[next]*frac)/32768.f;
+    if(grains[i].sampled>=2){
+     unsigned len=grains[i].sampled==2?external_len:BUILTIN_LEN;
+     const short *src=grains[i].sampled==2?external:instruments[grains[i].sampled-3];
+     if(len<2||read>=len){grains[i].age=grains[i].len;continue;}
+     unsigned next=grains[i].reverse?(read?read-1:len-1):(read+1==len?0:read+1);
+     source=(src[read]*(1-frac)+src[next]*frac)/32768.f;
      unsigned skip=advance>>16;
-     if(grains[i].reverse){while(skip--){read=read?read-1:external_len-1;}}
-     else {while(skip--){if(++read==external_len)read=0;}}
+     if(grains[i].reverse){while(skip--){read=read?read-1:len-1;}}
+     else {while(skip--){if(++read==len)read=0;}}
      grains[i].read=read;
     }else{
      unsigned next=(read+(grains[i].reverse?HIST_MASK:1u))&HIST_MASK;
@@ -279,7 +384,6 @@ void ambient_render(short *out,int frames){
   float sh=shimmer_buf[(shimmer_pos-2048u+q1)&4095u]*w1+
            shimmer_buf[(shimmer_pos-2048u+q2)&4095u]*(1.f-w1);
   shimmer_pos=(shimmer_pos+1)&4095u;shimmer_phase++;
-  float decay=.35f+.63f*smooth[DECAY];
   for(int j=0;j<4;j++)rev[j][revpos]=.13f*(diffuse+sh*.5f*smooth[SHIMMER])+(v[j]-.5f*sum)*decay;
   revpos=(revpos+1)&(REV_SIZE-1);
   sleep_level+=(sleep_target-sleep_level)*.0002f;
@@ -295,9 +399,10 @@ void ambient_render(short *out,int frames){
   l=l/(1.f+.25f*l*l);r=r/(1.f+.25f*r*r);
   out[2*f]=pcm(l*gain);
   out[2*f+1]=pcm(r*gain);
-  if(capture==2){
-   recording[2*rec_frames]=out[2*f];recording[2*rec_frames+1]=out[2*f+1];
-   if(++rec_frames==SAMPLE_MAX){atomic_store(&rec_state,3);capture=3;}
+  if(capture!=3){
+   recording[2*rec_pos]=out[2*f];recording[2*rec_pos+1]=out[2*f+1];
+   if(++rec_pos==SAMPLE_MAX)rec_pos=0;
+   if(rec_frames<SAMPLE_MAX)rec_frames++;
   }
   int apeak=out[2*f];if(apeak<0)apeak=-apeak;
   int bpeak=out[2*f+1];if(bpeak<0)bpeak=-bpeak;

@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <fcntl.h>
+#include <math.h>
 static short out[512], reference[512];
 static int peak;
 static void block(void){
@@ -48,6 +49,10 @@ int main(void){
  for(int k=0;k<600;k++)block();
  ambient_sample_loaded(0);for(int k=0;k<200;k++)block();
  ambient_init(123);
+ for(int k=0;k<12;k++){ambient_param(TIMBRE,(k+1)*8);ambient_note(k%4);for(int j=0;j<40;j++)block();}
+ for(int k=0;k<6;k++){ambient_param(STYLE,k*17);ambient_note_on(k%4);for(int j=0;j<120;j++)block();ambient_note_off(k%4);}
+ ambient_notes_off();ambient_init(123);
+ short *tone=ambient_sample_buffer();for(unsigned i=0;i<FS;i++)tone[i]=(short)(12000*sin(6.28318530718*440*i/FS));ambient_sample_loaded(FS);assert(ambient_sample_root()==69);
  ambient_render(out,127);
  char path[]="/tmp/ambient-wav-XXXXXX";int fd=mkstemp(path);assert(fd>=0);close(fd);
  short stereo[]={1000,-1000,3000,1000,-32768,-32768};
@@ -62,9 +67,11 @@ int main(void){
  assert(resampled[0]==-32768&&resampled[2]==-11008&&resampled[6]==32512&&resampled[7]==32512);unlink(path);
  short *sample=ambient_sample_buffer();for(unsigned i=0;i<1000;i++)sample[i]=(short)(i*20);
  ambient_sample_loaded(1000);ambient_source(1);
- assert(ambient_record_start());assert(!ambient_record_start());
  for(unsigned i=0;i<(AMBIENT_SAMPLE_MAX+255)/256;i++)block();
- assert(ambient_record_status()==3&&ambient_record_data()!=NULL);
+ short last[512];memcpy(last,out,sizeof last);
+ assert(ambient_record_start());assert(!ambient_record_start());block();
+ assert(ambient_record_status()==3&&ambient_record_frames()==AMBIENT_SAMPLE_MAX);
+ const short *saved=ambient_record_data();assert(saved!=NULL);assert(memcmp(saved+2*AMBIENT_SAMPLE_MAX-512,last,sizeof last)==0);
  ambient_record_done();assert(ambient_record_status()==0);
  puts("ambient DSP deterministic reset, stress, mute and pause checks passed");return 0;
 }

@@ -41,7 +41,7 @@ int main(void){
  char path[]="/tmp/ambient-wav-XXXXXX";int fd=mkstemp(path);assert(fd>=0);close(fd);
  short stereo[]={1000,-1000,3000,1000,-32768,-32768};
  short mono[3];assert(wav_save_stereo(path,stereo,3));
- assert(wav_load_mono(path,mono,3)==3);assert(mono[0]==0&&mono[1]==2000&&mono[2]==-32768);unlink(path);
+ assert(wav_load_mono(path,mono,3)==3);assert(mono[0]==0&&mono[1]==2000&&mono[2]==-32768);
  /* 8-bit mono at 22.05 kHz must resample to the 44.1 kHz engine rate. */
  unsigned char wh[48]={0};memcpy(wh,"RIFF",4);wh[4]=40;memcpy(wh+8,"WAVEfmt ",8);
  wh[16]=16;wh[20]=1;wh[22]=1;wh[24]=0x22;wh[25]=0x56;wh[28]=0x22;wh[29]=0x56;wh[32]=1;wh[34]=8;

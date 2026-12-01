@@ -111,7 +111,7 @@ Ambient reads `[Q2POD] WHEELSENSITIVITY` from `/mnt/data/config.ini` at launch (
 
 ## Development roadmap (V4–V6)
 
-Ambient is a free, independent GPL-3.0-only community project. The next releases prioritize sound quality, native Q2 usability and reliable performance over increasing the number of controls. The milestones below are planned work, not release promises. A checked item indicates implementation, not necessarily physical-device validation.
+Ambient is a free, independent GPL-3.0-only community project. The next releases prioritize sound quality, native Q2 usability and reliable performance over increasing the number of controls. Every listed feature is retained as a development goal; priorities indicate implementation order, not removal from scope. Hardware-dependent features require feasibility checks. The milestones below are planned work, not release promises. A checked item indicates implementation, not necessarily physical-device validation.
 
 ### Current baseline — V3
 
@@ -122,34 +122,49 @@ Ambient is a free, independent GPL-3.0-only community project. The next releases
 - [x] 36 built-in wallpapers, custom artwork and full-screen wallpaper picker.
 - [ ] Validate the latest build, display orientation, touch and wheel behavior on physical Q2 hardware.
 
-### V4 — Performance and sound quality
+### V4 — Navigation, sound quality and battery efficiency
+
+The next three milestones are the agreed implementation priorities, in order. All other previously planned features remain in the roadmap. Collect profiling baselines throughout development; use hardware measurements to guide optimization rather than assuming battery savings.
 
 | Milestone | Feature | Priority |
 |---|---|---|
-| V4.1 | DSP profiling and optimization | Critical |
-| V4.2 | Selectable internal DSP quality | High |
-| V4.3 | Higher-quality instrument synthesis and effects | High |
+| V4.1 | Native navigation, meaningful units, Auto DJ locks and randomization | Immediate |
+| V4.2 | Realistic instrument synthesis, reverb and shimmer | High |
+| V4.3 | DSP profiling, optimization and selectable audio quality | High |
 | V4.4 | Intelligent musical composition | High |
 | V4.5 | Expanded audio sample formats | Medium |
 | V4.6 | Hardware stability and battery validation | Critical |
 
-**V4.1 — DSP profiling and optimization**
+**V4.1 — Navigation and controls**
+- [ ] Respect Q2 Pod's clickwheel sound setting.
+- [ ] Organize the nine banks into three main categories (Sound, Effects and Performance) while retaining access to every parameter.
+- [ ] Display meaningful parameter units (milliseconds, seconds, semitones, decibels or named choices) instead of percentages where appropriate.
+- [ ] Double-tap a knob to restore its default; keep native wheel sensitivity and fine adjustment behavior.
+- [ ] Lock individual knobs from Auto DJ evolution; persist locks with settings/presets.
+- [ ] Add a bounded randomize sound option and a New Piece action for generating a fresh musical experience.
+- [ ] Preserve master volume and safe parameter limits when randomizing.
+
+**V4.2 — Instrument and effects quality**
+- [ ] Karplus–Strong / physical modeling for plucked strings and richer string textures, including detuned oscillators.
+- [ ] FM synthesis for felt piano, bells and metallic sounds (including modal synthesis); formant filtering for choir.
+- [ ] Evaluate multisampled instruments and improved anti-aliased oscillator tables.
+- [ ] Independent attack/release envelopes and improved headroom, saturation and limiting.
+- [ ] Evaluate an eight-line modulated reverb, higher-quality pitch shifting and feedback shimmer and smoother stereo diffusion within the Q2 CPU budget.
+- [ ] Use original implementations or license-compatible DSP references (DaisySP, Mutable Instruments Rings/Clouds), preserving required notices.
+
+**V4.3 — Battery optimization and audio quality**
+- [ ] Eco (22.05 kHz), Balanced (32 kHz) and High Quality (44.1 kHz) internal DSP modes.
+- [ ] Maintain 44.1 kHz hardware output through appropriate resampling; scale delay lengths, envelopes and recording timing correctly.
+- [ ] Measure audio quality and battery savings before choosing a default; avoid introducing clicks or underruns when switching.
 - [ ] Establish CPU, peak callback time, underrun, memory and startup baselines on Q2.
 - [ ] Profile granular processing, oscillators, modulation, reverb and resampling; optimize the measured bottlenecks.
 - [ ] Preserve bounded buffers, lock-free parameter exchange and no filesystem I/O or heap allocation in the real-time audio path.
 
-**V4.2 — Audio quality**
-- [ ] Eco (22.05 kHz), Balanced (32 kHz) and High Quality (44.1 kHz) internal DSP modes.
-- [ ] Maintain 44.1 kHz hardware output through appropriate resampling; scale delay lengths, envelopes and recording timing correctly.
-- [ ] Measure audio quality and battery savings before choosing a default; avoid introducing clicks or underruns when switching.
-
-**V4.3 — Instrument and effects quality**
-- [ ] Karplus–Strong / physical modeling for plucked strings and richer string textures.
-- [ ] FM synthesis for felt piano, bells and metallic sounds; formant filtering for choir.
-- [ ] Evaluate multisampled instruments and improved anti-aliased oscillator tables.
-- [ ] Independent attack/release envelopes and improved headroom, saturation and limiting.
-- [ ] Evaluate an eight-line modulated reverb, feedback shimmer and smoother stereo diffusion within the Q2 CPU budget.
-- [ ] Use original implementations or license-compatible DSP references (DaisySP, Mutable Instruments Rings/Clouds), preserving required notices.
+| Quality mode | Internal DSP rate | Hardware output |
+|---|---:|---:|
+| Eco | 22.05 kHz | 44.1 kHz |
+| Balanced | 32 kHz | 44.1 kHz |
+| High Quality | 44.1 kHz | 44.1 kHz |
 
 **V4.4 — Musical intelligence**
 - [ ] Recurring melodic motifs with controlled variations, smoother chord voice leading and inversions.
@@ -166,41 +181,28 @@ Ambient is a free, independent GPL-3.0-only community project. The next releases
 - [ ] Confirm display orientation, touch mapping and wheel sensitivity on physical hardware.
 - [ ] Require passing host tests, MIPS cross-compilation and installation package checks before release.
 
-### V5 — Native controls, presets and animated environments
+### V5 — Presets, animated environments and usability
 
 | Milestone | Feature | Priority |
 |---|---|---|
-| V5.1 | Native Q2 controls and UI refinement | High |
-| V5.2 | Factory sound presets | High |
-| V5.3 | Auto DJ controls and sound discovery | High |
-| V5.4 | Animated wallpapers | Medium |
-| V5.5 | Onboarding and usability validation | High |
+| V5.1 | Factory sound presets | High |
+| V5.2 | Animated wallpapers and world collection expansion | Medium |
+| V5.3 | Onboarding and usability validation | High |
 
-**V5.1 — Controls and UI**
-- [ ] Respect Q2 Pod's clickwheel sound setting.
-- [ ] Organize the nine banks into three main categories while retaining access to every parameter.
-- [ ] Display meaningful parameter units (milliseconds, seconds, semitones, decibels or named choices) instead of percentages where appropriate.
-- [ ] Double-tap a knob to restore its default; keep native wheel sensitivity and fine adjustment behavior.
-
-**V5.2 — Factory presets**
+**V5.1 — Factory presets**
 - [ ] Zen Garden: soft bells and gentle reverb.
 - [ ] Deep Space: long drones and shimmer.
 - [ ] Rainy Evening: felt piano and analog tape.
 - [ ] Ocean Dreams: slow granular textures.
 - [ ] Expand the factory collection, match presets with suitable wallpapers, and retain personal preset slots.
 
-**V5.3 — Auto DJ and discovery**
-- [ ] Lock individual knobs from Auto DJ evolution; persist locks with settings/presets.
-- [ ] Add a bounded randomize sound option and a New Piece action for generating a fresh musical experience.
-- [ ] Preserve master volume and safe parameter limits when randomizing.
-
-**V5.4 — Animated environments**
+**V5.2 — Animated environments**
 - [ ] Add optional falling petals, snow, rain, shooting stars and moving water.
 - [ ] Add gradual day-to-night scenery transitions and note-reactive stars.
 - [ ] Extend the original destination-inspired wallpaper collection and retain the existing custom slot.
 - [ ] Allow animation to be disabled; measure rendering cost and preserve the existing framebuffer orientation.
 
-**V5.5 — Usability**
+**V5.3 — Usability**
 - [ ] Interactive tutorial explaining the controls and starting from factory presets.
 - [ ] Test menu navigation, knob reset, preset selection, wallpaper browsing and accessibility on the Q2.
 - [ ] Validate backwards-compatible settings and firmware-compatible application updates.
@@ -212,8 +214,8 @@ Ambient is a free, independent GPL-3.0-only community project. The next releases
 | V6.1 | Shareable sound presets | High |
 | V6.2 | Importable instrument packs | Medium |
 | V6.3 | Custom wallpaper packs | Medium |
-| V6.4 | External USB/Bluetooth MIDI | Optional |
-| V6.5 | Network MIDI | Optional |
+| V6.4 | External USB/Bluetooth MIDI | Planned, hardware-dependent |
+| V6.5 | Network MIDI | Planned, feasibility-dependent |
 | V6.6 | Community release and compatibility | High |
 
 - [ ] Define versioned, validated preset import/export with backward compatibility and no silent overwrites.

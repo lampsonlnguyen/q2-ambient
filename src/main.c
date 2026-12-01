@@ -202,12 +202,18 @@ static void value_label(char *s,size_t n,int p,int v){
  float x=v/100.f;
  switch(p){
  case SIZE:snprintf(s,n,"%d MS",40+1460*v/100);break;
+ case DENSITY:snprintf(s,n,"%.0f MS",40+1760*(1-x)*(1-x));break;
+ case RATE:snprintf(s,n,"%.1f S",.6f+8*(1-x));break;
+ case WOW:snprintf(s,n,"%.2f MS",60*x*1000/FS);break;
+ case FLUTTER:snprintf(s,n,"%.2f MS",12*x*1000/FS);break;
+ case DRIVE:snprintf(s,n,"%.1f DB",20*log10f(1+1.8f*x));break;
+ case TIMBRE:snprintf(s,n,"SRC %d",v*13/101);break;
  case DECAY:snprintf(s,n,"%.1f S",1.5f+58.5f*x*x);break;
  case TEMPO:snprintf(s,n,"%d S",24-v/5);break;
  case PITCH:snprintf(s,n,"%.1f ST",24*x-12);break;
  case OCTAVE:snprintf(s,n,"%d OCT",v*3/101-1);break;
  case VOLUME:case PAD_GAIN:case GRAIN_GAIN:case BELL_GAIN:if(v)snprintf(s,n,"%.0f DB",20*log10f(x));else snprintf(s,n,"MUTE");break;
- default:snprintf(s,n,"%d",v);break;
+ default:snprintf(s,n,"%d PCT",v);break;
  }
 }
 static void draw(long long ms){
@@ -236,7 +242,7 @@ static void draw(long long ms){
  if(tape_view){
   rect(0,0,W,H,0xff111824);int group=group_of(page);static const char *group_names[]={"SOUND","EFFECTS","PERFORMANCE"};
   outlined(48,18,group_names[group],c);outlined(245,18,"MENU",c);
-  for(int row=0;row<3;row++)for(int i=0;i<4;i++){int p=groups[group][row],x=69+i*79,y=65+row*76;int v=values[banks[p][i]];dial(x,y,v,p==page&&i==selected,c);outlined_center(x,y+26,names[p][i],p==page&&i==selected?c:white);}
+  for(int row=0;row<3;row++)for(int i=0;i<4;i++){int p=groups[group][row],x=69+i*79,y=65+row*76;int v=values[banks[p][i]];dial(x,y,v,p==page&&i==selected,c);outlined_center(x,y+26,names[p][i],p==page&&i==selected?c:white);char label[24];value_label(label,sizeof label,banks[p][i],v);outlined_center(x,y+36,label,white);if(is_locked(banks[p][i]))outlined_center(x,y-22,"L",c);}
   char diag[64];snprintf(diag,sizeof diag,"%s  DSP %d PCT  XRUN %d",quality_names[active_quality],plat_audio_load(),plat_underruns());outlined_center(W/2,294,diag,muted);
   plat_show(canvas);return;
  }

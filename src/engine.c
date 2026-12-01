@@ -45,7 +45,8 @@ static const unsigned diff_len[4]={113,173,241,397};
 static atomic_int sleep_gain, meter;
 static float sleep_level;
 #define DELAY 32768
-static float wave_table[4][TABLE], wave_select, left[DELAY], right[DELAY];
+static float wave_table[4][TABLE], band_table[5][3][TABLE], wave_select, left[DELAY], right[DELAY];
+static const unsigned band_harmonics[5]={1,3,7,15,31};
 static atomic_int params[PARAMS], scene, playing, freeze, pending;
 static uint32_t rng, phase[4], inc[4];
 static unsigned pos, tick, chord, grainwait, current_scene;
@@ -78,7 +79,12 @@ static const int notes[3][4][4]={
  {{50,57,62,65},{46,53,58,62},{48,55,60,63},{45,52,57,60}}};
 static uint32_t rnd(void){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return rng;}
 static float osc(uint32_t p){return wave_table[0][p>>21];}
-static float voice(uint32_t p){unsigned i=p>>21;int a=(int)wave_select;if(a<0)a=0;if(a>3)a=3;int b=a<3?a+1:a;float f=wave_select-a;return wave_table[a][i]*(1.f-f)+wave_table[b][i]*f;}
+/* Phase increments are cycles per 2^32 samples. Select a table whose highest
+ * harmonic stays below Nyquist; interpolate adjacent samples to suppress stepping. */
+static unsigned voice_band(uint32_t step){if(step<=69273666u)return 4;if(step<=143165576u)return 3;if(step<=306783378u)return 2;if(step<=715827882u)return 1;return 0;}
+static float lookup(const float *t,uint32_t p){unsigned i=p>>21;float f=(p&2097151u)*(1.f/2097152.f);return t[i]+(t[(i+1)&(TABLE-1)]-t[i])*f;}
+static float voice(uint32_t p,uint32_t step){if(step>=2147483648u)return 0;unsigned band=voice_band(step);int a=(int)wave_select;if(a<0)a=0;if(a>3)a=3;int b=a<3?a+1:a;float f=wave_select-a;const float *ta=a?band_table[band][a-1]:wave_table[0],*tb=b?band_table[band][b-1]:wave_table[0];return lookup(ta,p)*(1.f-f)+lookup(tb,p)*f;}
+static float harmonic_voice(uint32_t p,uint32_t step,unsigned h){if(step>2147483647u/h)return 0;return voice(p*h,step*h);}
 /* Diatonic chord tones: the progression supplies a root, then stack scale thirds.
  * Pentatonic scales use their own five-note degree cycle. */
 static int chord_note(unsigned s,unsigned c,int voice,int extra_octaves){
@@ -185,6 +191,13 @@ void ambient_init_quality(unsigned seed,int quality){
   wave_table[3][i]=pulse*.55f;
  }
  for(int w=1;w<4;w++){float peak=0;for(int i=0;i<TABLE;i++)if(fabsf(wave_table[w][i])>peak)peak=fabsf(wave_table[w][i]);if(peak>0)for(int i=0;i<TABLE;i++)wave_table[w][i]/=peak;}
+ /* Precompute band-limited tables once. Common normalization retains timbre
+  * amplitude across table changes instead of boosting each narrow band. */
+ for(unsigned b=0;b<5;b++)for(unsigned i=0;i<TABLE;i++){
+  float p=6.28318530718f*i/TABLE,tri=0,saw=0,pulse=0;
+  for(unsigned h=1;h<=band_harmonics[b];h++){float q=sinf(p*h);if(h&1){tri+=(h&2?-1.f:1.f)*q/(h*h);pulse+=q/h;}saw+=(h&1?1.f:-1.f)*q/h;}
+  band_table[b][0][i]=tri*.78f;band_table[b][1][i]=saw*.55f;band_table[b][2][i]=pulse*.85f;
+ }
  build_instruments();
  int defaults[PARAMS]=AMBIENT_DEFAULTS;
  for(int i=0;i<PARAMS;i++){atomic_store(&params[i],defaults[i]);smooth[i]=defaults[i]/100.f;}
@@ -321,8 +334,8 @@ static void render_dsp(short *out,int frames){
    uint32_t delta=(uint32_t)((float)inc[i]*(1.f+.004f*smooth[DRIFT]*lfo));
    phase[i]+=delta;
    float harmonic=.08f+.16f*mood[0]+.08f*mood[1];
-   float x=voice(phase[i])+harmonic*voice(phase[i]*2u);
-   if(mix<1){old_phase[i]+=old_inc[i];float old=voice(old_phase[i])+harmonic*voice(old_phase[i]*2u);x=old*(1-mix)+x*mix;}
+   float x=voice(phase[i],delta)+harmonic*harmonic_voice(phase[i],delta,2);
+   if(mix<1){old_phase[i]+=old_inc[i];float old=voice(old_phase[i],old_inc[i])+harmonic*harmonic_voice(old_phase[i],old_inc[i],2);x=old*(1-mix)+x*mix;}
    x*=amp*smooth[PAD_GAIN]*(i<2?1.f:smooth[LAYERS]);
    a+=x*(i%2?.035f:.065f);b+=x*(i%2?.065f:.035f);
   }
@@ -331,7 +344,7 @@ static void render_dsp(short *out,int frames){
    float attack=bells[i].age<dsp_rate/25u?(float)bells[i].age/(dsp_rate/25u):1.f;
    float tail=1.f-t;float env=attack*tail*tail*bells[i].env;
    bells[i].phase+=bells[i].step;bells[i].age++;
-   float x=(voice(bells[i].phase)+.26f*voice(bells[i].phase*3u))*env*smooth[BELL_GAIN];
+   float x=(voice(bells[i].phase,bells[i].step)+.26f*harmonic_voice(bells[i].phase,bells[i].step,3))*env*smooth[BELL_GAIN];
    a+=x*(1-bells[i].pan);b+=x*bells[i].pan;
   }
   /* Six playable styles: soft repeats, sustain, swell, arp, rolled chord, grain stream. */
@@ -344,8 +357,10 @@ static void render_dsp(short *out,int frames){
   }}else perf_wait=0;
   for(int i=0;i<4;i++){
    float target=(on&&(held&(1u<<i))&&(style==1||style==2))?.085f:0;
-   held_env[i]+=(target-held_env[i])*((style==2?.000035f:.00035f)*time_scale);
-   if(held_env[i]>.000001f){held_phase[i]+=perf_pitch[i];float v=(osc(held_phase[i])+.12f*osc(held_phase[i]*2u))*held_env[i];a+=v*.65f;b+=v*.65f;}
+   /* Independent attack and release: swell rises slowly, release avoids abrupt note cuts. */
+   float coeff=target>held_env[i]?(style==2?.000035f:.00035f):.000075f;
+   held_env[i]+=(target-held_env[i])*(coeff*time_scale);
+   if(held_env[i]>.000001f){held_phase[i]+=perf_pitch[i];float v=(osc(held_phase[i])+(perf_pitch[i]<1073741824u?.12f*osc(held_phase[i]*2u):0))*held_env[i];a+=v*.65f;b+=v*.65f;}
   }
   /* Capture dry pad/bell mix before grains and effects: no recursive feedback. */
   if(on&&!hold){
@@ -384,7 +399,7 @@ static void render_dsp(short *out,int frames){
      grains[i].read=(grains[i].reverse?read-(advance>>16):read+(advance>>16))&HIST_MASK;
     }
     grains[i].fraction=advance&65535u;
-   }else source=voice(grains[i].phase);
+   }else source=voice(grains[i].phase,grains[i].step);
    float x=source*env*grains[i].amp*smooth[GRAIN_GAIN];
    ga+=x*(1-grains[i].pan);gb+=x*grains[i].pan;
   }

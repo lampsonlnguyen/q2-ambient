@@ -137,24 +137,24 @@ The next three milestones are the agreed implementation priorities, in order. Al
 
 **V4.1 — Navigation and controls**
 - [ ] Respect Q2 Pod's clickwheel sound setting.
-- [ ] Organize the nine banks into three main categories (Sound, Effects and Performance) while retaining access to every parameter.
-- [ ] Display meaningful parameter units (milliseconds, seconds, semitones, decibels or named choices) instead of percentages where appropriate.
-- [ ] Double-tap a knob to restore its default; keep native wheel sensitivity and fine adjustment behavior.
-- [ ] Lock individual knobs from Auto DJ evolution; persist locks with settings/presets.
-- [ ] Add a bounded randomize sound option and a New Piece action for generating a fresh musical experience.
-- [ ] Preserve master volume and safe parameter limits when randomizing.
+- [x] Organize the nine banks into three main categories (Sound, Effects and Performance) while retaining access to every parameter.
+- [x] Display meaningful parameter units (milliseconds, seconds, semitones, decibels or named choices) instead of percentages where appropriate.
+- [x] Double-tap a knob to restore its default; keep native wheel sensitivity and fine adjustment behavior.
+- [x] Lock individual knobs from Auto DJ evolution; persist locks with settings/presets.
+- [x] Add a bounded randomize sound option and a New Piece action for generating a fresh musical experience.
+- [x] Preserve master volume and safe parameter limits when randomizing.
 
 **V4.2 — Instrument and effects quality**
-- [ ] Karplus–Strong / physical modeling for plucked strings and richer string textures, including detuned oscillators.
-- [ ] FM synthesis for felt piano, bells and metallic sounds (including modal synthesis); formant filtering for choir.
+- [x] Karplus–Strong / physical modeling for plucked strings and richer string textures, including detuned oscillators.
+- [x] FM synthesis for felt piano, bells and metallic sounds (including modal synthesis); formant filtering for choir.
 - [ ] Evaluate multisampled instruments and improved anti-aliased oscillator tables.
 - [ ] Independent attack/release envelopes and improved headroom, saturation and limiting.
 - [ ] Evaluate an eight-line modulated reverb, higher-quality pitch shifting and feedback shimmer and smoother stereo diffusion within the Q2 CPU budget.
 - [ ] Use original implementations or license-compatible DSP references (DaisySP, Mutable Instruments Rings/Clouds), preserving required notices.
 
 **V4.3 — Battery optimization and audio quality**
-- [ ] Eco (22.05 kHz), Balanced (32 kHz) and High Quality (44.1 kHz) internal DSP modes.
-- [ ] Maintain 44.1 kHz hardware output through appropriate resampling; scale delay lengths, envelopes and recording timing correctly.
+- [x] Eco (22.05 kHz), Balanced (32 kHz) and High Quality (44.1 kHz) internal DSP modes.
+- [x] Maintain 44.1 kHz hardware output through appropriate resampling; scale delay lengths, envelopes and recording timing correctly.
 - [ ] Measure audio quality and battery savings before choosing a default; avoid introducing clicks or underruns when switching.
 - [ ] Establish CPU, peak callback time, underrun, memory and startup baselines on Q2.
 - [ ] Profile granular processing, oscillators, modulation, reverb and resampling; optimize the measured bottlenecks.
@@ -167,12 +167,12 @@ The next three milestones are the agreed implementation priorities, in order. Al
 | High Quality | 44.1 kHz | 44.1 kHz |
 
 **V4.4 — Musical intelligence**
-- [ ] Recurring melodic motifs with controlled variations, smoother chord voice leading and inversions.
+- [x] Recurring melodic motifs with controlled variations, smoother chord voice leading and inversions.
 - [ ] Musical phrases, arpeggios, coherent harmonic progression and an evolving emotional arc.
 - [ ] Improve chapter-based Auto DJ transitions while retaining user-selected musical settings.
 
 **V4.5 — Sample import**
-- [ ] Extend WAV support beyond current 8/16-bit PCM where practical (evaluate 24-bit, 32-bit PCM and float).
+- [x] Extend WAV support beyond current 8/16-bit PCM where practical (evaluate 24-bit, 32-bit PCM and float).
 - [ ] Validate malformed inputs, resampling, pitch detection and memory limits; retain existing WAV compatibility.
 
 **V4.6 — Hardware validation**
@@ -252,3 +252,7 @@ The wallpaper builder accepts an optional complete 30-image source pack in `asse
 ### Current wallpaper collection
 
 40 built-in wallpapers (six classics and 34 detailed original landscape scenes) plus optional custom artwork. IDs 37–40 add Sigiriya Sri Lanka, New York USA, Cozy Snowy Cabin, and Huangshan China. The build now requires all 34 source PNGs and validates all 40 runtime files and picker selections; there is no procedural fallback. Existing artwork IDs and the framebuffer orientation are unchanged.
+
+### V4 oscillator and control refinement
+
+Five band-limited wavetable tiers limit high oscillator harmonics according to phase increment; linear table interpolation reduces stepping. Explicit harmonics above Nyquist are suppressed. Live held notes now use independent attack and release coefficients. Tape View displays parameter units and lock indicators, with density, rate, modulation and drive labels derived from the actual DSP mappings. These changes are original implementations; physical listening and CPU validation remain outstanding. All 40 wallpapers remain mandatory.

@@ -107,3 +107,124 @@ Ambient reads `[Q2POD] WHEELSENSITIVITY` from `/mnt/data/config.ini` at launch (
 ### World wallpaper collection
 
 36 built-in wallpapers (six originals plus 30 original procedural pixel-art destinations), and one custom slot. Open Menu → Wall to browse a full-screen preview using the clickwheel or Previous/Next, Centre to confirm, Return to cancel. Rotate and Random include all built-ins; Match Mood keeps the original three mood wallpapers. New world images are landscape 375×320 RGB565; legacy and custom art remain 320×375. All files occupy 240,000 bytes, and only one is loaded into RAM at a time. `python3 tools/world_wallpapers.py /tmp/wallpapers /tmp/previews` generates originals and a contact sheet. Illustrations are stylized, not geographic reconstructions.
+
+
+## Development roadmap (V4–V6)
+
+Ambient is a free, independent GPL-3.0-only community project. The next releases prioritize sound quality, native Q2 usability and reliable performance over increasing the number of controls. Every listed feature is retained as a development goal; priorities indicate implementation order, not removal from scope. Hardware-dependent features require feasibility checks. The milestones below are planned work, not release promises. A checked item indicates implementation, not necessarily physical-device validation.
+
+### Current baseline — V3
+
+- [x] Nine sound banks / 36 controls, twelve synthesized sources and six live performance styles.
+- [x] Chapter-based Auto DJ, retrospective recording and optional sample recycling.
+- [x] Tape View, DSP load and underrun diagnostics.
+- [x] Native Q2 wheel sensitivity setting and single-point knob adjustments.
+- [x] 36 built-in wallpapers, custom artwork and full-screen wallpaper picker.
+- [ ] Validate the latest build, display orientation, touch and wheel behavior on physical Q2 hardware.
+
+### V4 — Navigation, sound quality and battery efficiency
+
+The next three milestones are the agreed implementation priorities, in order. All other previously planned features remain in the roadmap. Collect profiling baselines throughout development; use hardware measurements to guide optimization rather than assuming battery savings.
+
+| Milestone | Feature | Priority |
+|---|---|---|
+| V4.1 | Native navigation, meaningful units, Auto DJ locks and randomization | Immediate |
+| V4.2 | Realistic instrument synthesis, reverb and shimmer | High |
+| V4.3 | DSP profiling, optimization and selectable audio quality | High |
+| V4.4 | Intelligent musical composition | High |
+| V4.5 | Expanded audio sample formats | Medium |
+| V4.6 | Hardware stability and battery validation | Critical |
+
+**V4.1 — Navigation and controls**
+- [ ] Respect Q2 Pod's clickwheel sound setting.
+- [ ] Organize the nine banks into three main categories (Sound, Effects and Performance) while retaining access to every parameter.
+- [ ] Display meaningful parameter units (milliseconds, seconds, semitones, decibels or named choices) instead of percentages where appropriate.
+- [ ] Double-tap a knob to restore its default; keep native wheel sensitivity and fine adjustment behavior.
+- [ ] Lock individual knobs from Auto DJ evolution; persist locks with settings/presets.
+- [ ] Add a bounded randomize sound option and a New Piece action for generating a fresh musical experience.
+- [ ] Preserve master volume and safe parameter limits when randomizing.
+
+**V4.2 — Instrument and effects quality**
+- [ ] Karplus–Strong / physical modeling for plucked strings and richer string textures, including detuned oscillators.
+- [ ] FM synthesis for felt piano, bells and metallic sounds (including modal synthesis); formant filtering for choir.
+- [ ] Evaluate multisampled instruments and improved anti-aliased oscillator tables.
+- [ ] Independent attack/release envelopes and improved headroom, saturation and limiting.
+- [ ] Evaluate an eight-line modulated reverb, higher-quality pitch shifting and feedback shimmer and smoother stereo diffusion within the Q2 CPU budget.
+- [ ] Use original implementations or license-compatible DSP references (DaisySP, Mutable Instruments Rings/Clouds), preserving required notices.
+
+**V4.3 — Battery optimization and audio quality**
+- [ ] Eco (22.05 kHz), Balanced (32 kHz) and High Quality (44.1 kHz) internal DSP modes.
+- [ ] Maintain 44.1 kHz hardware output through appropriate resampling; scale delay lengths, envelopes and recording timing correctly.
+- [ ] Measure audio quality and battery savings before choosing a default; avoid introducing clicks or underruns when switching.
+- [ ] Establish CPU, peak callback time, underrun, memory and startup baselines on Q2.
+- [ ] Profile granular processing, oscillators, modulation, reverb and resampling; optimize the measured bottlenecks.
+- [ ] Preserve bounded buffers, lock-free parameter exchange and no filesystem I/O or heap allocation in the real-time audio path.
+
+| Quality mode | Internal DSP rate | Hardware output |
+|---|---:|---:|
+| Eco | 22.05 kHz | 44.1 kHz |
+| Balanced | 32 kHz | 44.1 kHz |
+| High Quality | 44.1 kHz | 44.1 kHz |
+
+**V4.4 — Musical intelligence**
+- [ ] Recurring melodic motifs with controlled variations, smoother chord voice leading and inversions.
+- [ ] Musical phrases, arpeggios, coherent harmonic progression and an evolving emotional arc.
+- [ ] Improve chapter-based Auto DJ transitions while retaining user-selected musical settings.
+
+**V4.5 — Sample import**
+- [ ] Extend WAV support beyond current 8/16-bit PCM where practical (evaluate 24-bit, 32-bit PCM and float).
+- [ ] Validate malformed inputs, resampling, pitch detection and memory limits; retain existing WAV compatibility.
+
+**V4.6 — Hardware validation**
+- [ ] Test sustained playback, audio underruns, battery life, thermal behavior and CPU headroom for each quality mode.
+- [ ] Verify wired, Bluetooth and USB audio paths where supported; test launch, exit, resume and recording.
+- [ ] Confirm display orientation, touch mapping and wheel sensitivity on physical hardware.
+- [ ] Require passing host tests, MIPS cross-compilation and installation package checks before release.
+
+### V5 — Presets, animated environments and usability
+
+| Milestone | Feature | Priority |
+|---|---|---|
+| V5.1 | Factory sound presets | High |
+| V5.2 | Animated wallpapers and world collection expansion | Medium |
+| V5.3 | Onboarding and usability validation | High |
+
+**V5.1 — Factory presets**
+- [ ] Zen Garden: soft bells and gentle reverb.
+- [ ] Deep Space: long drones and shimmer.
+- [ ] Rainy Evening: felt piano and analog tape.
+- [ ] Ocean Dreams: slow granular textures.
+- [ ] Expand the factory collection, match presets with suitable wallpapers, and retain personal preset slots.
+
+**V5.2 — Animated environments**
+- [ ] Add optional falling petals, snow, rain, shooting stars and moving water.
+- [ ] Add gradual day-to-night scenery transitions and note-reactive stars.
+- [ ] Extend the original destination-inspired wallpaper collection and retain the existing custom slot.
+- [ ] Allow animation to be disabled; measure rendering cost and preserve the existing framebuffer orientation.
+
+**V5.3 — Usability**
+- [ ] Interactive tutorial explaining the controls and starting from factory presets.
+- [ ] Test menu navigation, knob reset, preset selection, wallpaper browsing and accessibility on the Q2.
+- [ ] Validate backwards-compatible settings and firmware-compatible application updates.
+
+### V6 — Community sharing and external control
+
+| Milestone | Feature | Priority |
+|---|---|---|
+| V6.1 | Shareable sound presets | High |
+| V6.2 | Importable instrument packs | Medium |
+| V6.3 | Custom wallpaper packs | Medium |
+| V6.4 | External USB/Bluetooth MIDI | Planned, hardware-dependent |
+| V6.5 | Network MIDI | Planned, feasibility-dependent |
+| V6.6 | Community release and compatibility | High |
+
+- [ ] Define versioned, validated preset import/export with backward compatibility and no silent overwrites.
+- [ ] Define instrument pack and wallpaper pack formats with clear licensing, size limits and safe import validation.
+- [ ] Investigate firmware and driver support for USB/Bluetooth MIDI before implementation; external devices are not assumed to work on Q2.
+- [ ] Evaluate optional network MIDI (including RTP-MIDI), disabled by default, with clear connection controls.
+- [ ] Document community contribution, packaging, firmware compatibility and upgrade procedures.
+- [ ] Repeat hardware stability, battery, audio quality and regression checks for the community release.
+
+### Release policy
+
+Keep development in small testable milestones. All releases must pass portable regression tests, host simulation, MIPS build and package verification. A stable designation additionally requires physical Q2 validation. Features that exceed the device's CPU, RAM or battery budget should be optional, optimized or deferred rather than compromising playback.

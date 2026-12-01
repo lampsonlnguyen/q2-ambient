@@ -13,7 +13,7 @@ static pix canvas[W*H];
 static int values[PARAMS]={28,45,65,60}, selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, sleep_index;
 #define WALL_COUNT 7
-#define MENU_COUNT 8
+#define MENU_COUNT 9
 static int wallpaper, wall_mode, wall_cached=-1;
 static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM"};
 #define ART_W 320
@@ -89,10 +89,28 @@ static void landscape(long long ms,int top,int h){
  rect(W/2-w/2,y,w,1,blend(horizon[scene],moon[scene],110));
  }
 }
-static void knob(int x,int y,int value,int active,pix c){
- for(int i=0;i<=100;i+=2){float angle=2.35619449f+i*.04712389f;int dx=(int)(cosf(angle)*19),dy=(int)(sinf(angle)*19);rect(x+dx-1,y+dy-1,3,3,i<=value?c:0xff515271);}
- float angle=2.35619449f+value*.04712389f;rect(x+(int)(cosf(angle)*19)-2,y+(int)(sinf(angle)*19)-2,5,5,active?0xffffffff:c);
- if(active)rect(x-12,y+24,24,2,c);
+/* Pixel instrument dial: dark face, radial ticks and a clear pointer. */
+static void dial(int x,int y,int value,int active,pix c){
+ for(int dy=-16;dy<=16;dy++)for(int dx=-16;dx<=16;dx++){
+  int d=dx*dx+dy*dy;if(d<=256)rect(x+dx,y+dy,1,1,d>=196?0xff39425a:0xff182136);
+ }
+ for(int i=0;i<=10;i++){
+  float a=2.35619449f+i*.4712389f;
+  int dx=(int)(cosf(a)*22),dy=(int)(sinf(a)*22);
+  rect(x+dx-1,y+dy-1,2,2,i*10<=value?c:0xff596174);
+ }
+ float a=2.35619449f+value*.04712389f;
+ for(int j=4;j<=13;j++)rect(x+(int)(cosf(a)*j),y+(int)(sinf(a)*j),2,2,c);
+ if(active)rect(x-17,y+39,34,1,c);
+}
+static void outlined(int x,int y,const char *s,pix c){
+ text(x-1,y, s,1,0xff0c1020);text(x+1,y,s,1,0xff0c1020);
+ text(x,y-1,s,1,0xff0c1020);text(x,y+1,s,1,0xff0c1020);
+ text(x,y,s,1,c);
+}
+static void outlined_center(int x,int y,const char *s,pix c){outlined(x-(int)strlen(s)*3,y,s,c);}
+static void tint(int y0,int y1,pix color,int alpha){
+ for(int y=y0;y<y1;y++)for(int x=0;x<W;x++)canvas[y*W+x]=blend(canvas[y*W+x],color,alpha);
 }
 static void draw(long long ms){
  static const pix accent[]={0xffffbd91,0xff9edcd4,0xffbec4ff};
@@ -102,24 +120,36 @@ static void draw(long long ms){
  char slot[24],source[24];snprintf(slot,sizeof slot,"PRESET SLOT %d",preset_slot+1);
  snprintf(source,sizeof source,"SOURCE %s",sample_on?"WAV":"LIVE");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",source,ambient_record_status()?"RECORD BUSY":"RECORD 20 SEC","BACK"};
- for(int i=0;i<MENU_COUNT;i++){int y=44+i*28;rect(38,y,W-76,25,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+9,items[i],1,i==menu_row?c:white);}
+ char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",source,ambient_record_status()?"RECORD BUSY":"RECORD 20 SEC",timer,"BACK"};
+ for(int i=0;i<MENU_COUNT;i++){int y=44+i*25;rect(38,y,W-76,23,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+8,items[i],1,i==menu_row?c:white);}
  center(W/2,274,message,1,muted);
  center(W/2,291,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
  if(hidden){landscape(ms,0,H);plat_show(canvas);return;}
  landscape(ms,0,H);
- for(int y=0;y<H;y++){int shade=y<70?210-y*3:y>=170?(y<200?(y-170)*7:210):0;if(shade<0)shade=0;if(shade>230)shade=230;if(shade)for(int x=0;x<W;x++)canvas[y*W+x]=blend(canvas[y*W+x],0xff101622,shade);}
- center(W/2,22,"AMBIENT",2,white);
- center(W/2,42,wall_names[wallpaper],1,c);
- center(W/2,55,!audio_ok?"NO AUDIO":!playing?"PAUSED":frozen?"FROZEN":auto_mode?"AUTO PLAYING":"PLAYING",1,white);
- rect(W/2-34,69,68,23,0xff202b3e);center(W/2,77,"MENU",1,c);
- static const char *short_labels[]={"VOL","GRAIN","SPACE","WARM"};
- for(int i=0;i<PARAMS;i++){int x=69+i*79;knob(x,204,values[i],i==selected,c);center(x,232,short_labels[i],1,white);char b[8];snprintf(b,sizeof b,"%d",values[i]);center(x,243,b,1,c);}
- for(int i=0;i<4;i++){int x=94+i*48;rect(x,255,42,22,0xff263148);char b[8];snprintf(b,sizeof b,"%d",i+1);center(x+21,263,b,1,c);}
- center(112,283,"FREEZE",1,frozen?c:muted);center(W/2,283,"AUTO",1,auto_mode?c:muted);center(263,283,playing?"PAUSE":"PLAY",1,c);
- char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");center(W/2,298,timer,1,sleep_end?c:muted);
+ /* Keep the artwork visible through the instrument panel. */
+ tint(0,48,0xff101622,115);
+ tint(203,H,0xff101622,155);
+ rect(30,203,W-60,1,blend(c,0xff101622,100));
+ const char *moods[]={"DUSK","MOONLIT TIDE","STARRY NIGHT"};
+ outlined(48,18,moods[scene],c);
+ outlined(48,30,sample_on?"WAV":"LIVE",white);
+ outlined(245,18,!audio_ok?"NO AUDIO":!playing?"PAUSED":frozen?"HOLD":auto_mode?"AUTO":"PLAY",white);
+ outlined(245,30,"MENU",c);
+ static const char *names[]={"VOL","GRAIN","SPACE","WARM"};
+ static const char *hint[]={"OUTPUT VOLUME","HOW OFTEN GRAINS PLAY","LENGTH AND DEPTH OF REVERB","SOFTNESS AND TAPE DRIFT"};
+ outlined_center(W/2,211,hint[selected],c);
+ for(int i=0;i<PARAMS;i++){
+  int x=69+i*79;dial(x,249,values[i],i==selected,c);
+  char num[8];snprintf(num,sizeof num,"%d",values[i]);outlined(x+20,257,num,white);
+  outlined_center(x,282,names[i],i==selected?c:muted);
+ }
+ /* Footer actions centered away from the rounded glass. */
+ outlined_center(112,300,frozen?"HOLD ON":"FREEZE",frozen?c:muted);
+ outlined_center(W/2,300,auto_mode?"AUTO ON":"AUTO OFF",c);
+ outlined_center(263,300,playing?"PAUSE":"PLAY",c);
  plat_show(canvas);
 }
 static int preset_io(int write){
@@ -148,7 +178,8 @@ static void menu_action(int row){
  case 4:message=preset_io(0)?"PRESET LOADED":"NO VALID PRESET";break;
  case 5:if(sample_available){sample_on=!sample_on;ambient_source(sample_on);}else message="ADD SAMPLE WAV";break;
  case 6:if(!playing||!audio_ok)message="START PLAYBACK";else message=ambient_record_start()?"RECORDING 20 SEC":"RECORD BUSY";break;
- case 7:menu=0;break;
+ case 7:cycle_sleep(plat_ms());break;
+ case 8:menu=0;break;
  }
 }
 static void export_record(void){
@@ -187,7 +218,7 @@ int main(int argc,char **argv){
  if(was_hidden&&((e.kind=='t'&&e.what=='d')||e.kind=='w'||(e.kind=='k'&&e.what=='d'&&e.a==218))){acc=0;}
  else if(menu){
  if(e.kind=='w'){int d=e.a;if(d>200)d=200;if(d< -200)d=-200;acc-=d;int n=acc/13;acc%=13;menu_row=(menu_row+n%MENU_COUNT+MENU_COUNT)%MENU_COUNT;}
- else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=44&&e.b<44+28*MENU_COUNT){menu_row=(e.b-44)/28;menu_action(menu_row);}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=44&&e.b<44+25*MENU_COUNT){menu_row=(e.b-44)/25;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
  }else if(e.kind=='w'){
  if(now-lastwheel>250)acc=0;
@@ -195,12 +226,10 @@ int main(int argc,char **argv){
  acc-=d;int n=acc/13;acc%=13;
  values[selected]+=n*2;if(values[selected]<0)values[selected]=0;if(values[selected]>100)values[selected]=100;
  }else if(e.kind=='t'&&e.what=='d'){
- if(e.b>=69&&e.b<92&&e.a>=W/2-34&&e.a<W/2+34){menu=1;menu_row=0;message="";}
- else if(e.b>=180&&e.b<253&&e.a>=30&&e.a<346)selected=(e.a-30)/79;
- else if(e.b>=255&&e.b<277&&e.a>=94&&e.a<286)ambient_note((e.a-94)/48);
- else if(e.b>=278&&e.b<295&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
- else if(e.b>=295&&e.b<312&&e.a>=105&&e.a<270)cycle_sleep(now);
- else if(e.b>=92&&e.b<175)hidden=1;
+ if(e.b>=12&&e.b<48&&e.a>=230&&e.a<325){menu=1;menu_row=0;message="";}
+ else if(e.b>=222&&e.b<295&&e.a>=30&&e.a<346)selected=(e.a-30)/79;
+ else if(e.b>=295&&e.b<315&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
+ else if(e.b>=48&&e.b<203)hidden=1;
  }else if(e.kind=='k'){
  if(e.what=='d'){switch(e.a){case 218:ambient_note(selected);break;case 171:playing=!playing;break;case 222:scene=(scene+2)%3;next_scene=now+180000;break;case 223:scene=(scene+1)%3;next_scene=now+180000;break;case 170:back=now;break;}}
  else if(e.what=='u'&&e.a==170&&back>=0){if(now-back>=600)done=1;else selected=(selected+1)%4;back=-1;}

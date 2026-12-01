@@ -39,7 +39,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.4.0')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.5.0')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -53,10 +53,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.4.0' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.5.0' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "V0.4.0 prerelease: ten retained wallpapers, category navigation, wheel feedback, DJ locks and randomization, richer instruments, band-limited oscillators, independent live envelopes, modulated reverb, three DSP rates, motifs, expanded WAV import and render diagnostics. Host checks and MIPS packaging passed. Hardware validation, listening, battery and thermal measurements remain outstanding. No proprietary Startide assets or code included."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "V0.5.0 prerelease: four factory sound presets, twelve built-in wallpapers including Vietnam Beach and Sakura Japan, six optional wallpaper animation effects, and an in-app Quick Start guide. Personal preset slots retained. Host checks, MIPS cross-compilation and package verification passed. Physical Q2 navigation, listening, battery and thermal validation remain outstanding."

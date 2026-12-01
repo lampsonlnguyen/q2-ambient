@@ -31,15 +31,15 @@ static const int banks[BANKS][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHI
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
-#define WALL_COUNT 11
+#define WALL_COUNT 12
 #define WALL_CUSTOM 6
 #define WORLD_FIRST 7
 #define MENU_COUNT 19
 #define SAMPLE_SLOTS 8
 static int wallpaper, wall_mode, wall_cached=-1, wall_picker, wall_previous, wall_previous_mode;
-static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA"};
+static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM","SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA","VIETNAM BEACH"};
 /* Picker indices are dense; persisted IDs and filenames remain stable across catalog changes. */
-static const int wall_ids[WALL_COUNT]={0,1,2,3,4,5,6,37,38,39,40};
+static const int wall_ids[WALL_COUNT]={0,1,2,3,4,5,6,37,38,39,40,41};
 #define ART_W 320
 #define ART_H 375
 static unsigned short wall_pixels[ART_W*ART_H];

@@ -268,3 +268,7 @@ The retained collection contains ten built-in wallpapers and optional custom art
 ### V5.1 — Factory sounds
 
 Open Menu → Factory Sounds. Scroll with the wheel or Previous/Next, press Centre to apply, or Return to cancel. Zen Garden pairs soft bells with Sigiriya; Deep Space uses Aurora Ice; Rainy Evening pairs felt piano and warm tape with Cozy Snowy Cabin; Ocean Dreams uses Moon Cove. Selecting a sound loads a deterministic baseline while retaining master volume and locked knobs, turns off Auto DJ/automatic scene and wallpaper changes, and uses the built-in instrument instead of a user WAV. It does not overwrite any of the four personal preset slots. These are initial sound recipes awaiting physical listening refinement. The ten retained wallpaper assets are unchanged.
+
+### V5 Vietnam Beach
+
+The eleventh built-in wallpaper is Vietnam Beach (stable ID 41), paired with Ocean Dreams. The source PNG lives in `assets/world-wallpapers/41.png`; the normal build generates the 240,000-byte landscape RGB565 file automatically. The other ten built-ins and optional custom slot remain unchanged.

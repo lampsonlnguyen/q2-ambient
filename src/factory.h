@@ -13,7 +13,7 @@ static const factory_preset factory_presets[]={
  {"ZEN GARDEN","SOFT BELLS AND GENTLE REVERB",37,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
  {"DEEP SPACE","LONG DRONES AND SHIMMER",2,2,factory_1,sizeof factory_1/sizeof factory_1[0]},
  {"RAINY EVENING","FELT PIANO AND WARM TAPE",39,1,factory_2,sizeof factory_2/sizeof factory_2[0]},
- {"OCEAN DREAMS","SLOW GRANULAR TEXTURES",1,1,factory_3,sizeof factory_3/sizeof factory_3[0]}
+ {"OCEAN DREAMS","SLOW GRANULAR TEXTURES",41,1,factory_3,sizeof factory_3/sizeof factory_3[0]}
 };
 enum { FACTORY_COUNT=sizeof factory_presets/sizeof factory_presets[0] };
 /* A factory sound starts from a reproducible baseline, but preserves master

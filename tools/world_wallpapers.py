@@ -5,8 +5,8 @@ import sys
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-WORLD_IDS = (37, 38, 39, 40)
-WORLD_NAMES = ["SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA"]
+WORLD_IDS = (37, 38, 39, 40, 41)
+WORLD_NAMES = ["SIGIRIYA SRI LANKA","NEW YORK USA","COZY SNOWY CABIN","HUANGSHAN CHINA","VIETNAM BEACH"]
 
 def main():
     dest = Path(sys.argv[1])
@@ -22,7 +22,7 @@ def main():
             p.unlink()
     if preview:
         preview.mkdir(parents=True, exist_ok=True)
-        sheet = Image.new("RGB", (2*188, 2*180), (20,24,34))
+        sheet = Image.new("RGB", (2*188, ((len(WORLD_IDS)+1)//2)*180), (20,24,34))
         draw = ImageDraw.Draw(sheet)
     (dest / "world-names.txt").write_text("\n".join(names)+"\n", encoding="ascii")
     for index, (i, name) in enumerate(zip(WORLD_IDS, names)):

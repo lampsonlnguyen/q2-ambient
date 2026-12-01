@@ -20,4 +20,11 @@ jobs:
                   assert f.readline() == b'375 320\n'
                   assert f.readline() == b'255\n'
                   assert len(f.read()) == 320 * 375 * 3
+          for a, b in (('live_mode', 'live_style'), ('live_mode', 'tape'), ('tape', 'tape_next')):
+              assert (Path('build/frames') / (a + '.ppm')).read_bytes() != (Path('build/frames') / (b + '.ppm')).read_bytes(), (a, b)
           PY
+      - uses: actions/upload-artifact@v6
+        with:
+          name: ambient-ui-replay
+          path: build/frames/*.ppm
+          if-no-files-found: error

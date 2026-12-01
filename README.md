@@ -87,3 +87,15 @@ Eight banks, 32 controls. Grain Lab adds bipolar octave pitch, reverse probabili
 Nine four-knob banks (36 controls). Performance bank selects one of twelve original synthesized grain sources, octave, six live note behaviors and DJ evolution depth. In Live Mode, Previous/Next switches styles; touch and Centre support press/release. Auto DJ follows six chapter targets and moves controls gradually. WAV imports receive a confidence-gated single-note pitch estimate, then sampled grains are transposed toward chord tones. Complex or unpitched sounds may not tune correctly. SAVE LAST 20 SEC snapshots the rolling output (or the available portion if shorter). Audio capture freezes while the main thread orders and saves the snapshot. TAPE VIEW displays twelve dials per group, with touch selection and wheel editing; Previous/Next changes groups. The Q2 Tape View footer shows sampled DSP load and ALSA underruns. Existing V2 presets migrate; state is saved every 15 seconds. Cathedral decay targets 1.5–60 seconds, not a measured RT60 guarantee. The output remains 44.1 kHz; no selectable internal DSP rate or RTP-MIDI is implemented. Physical Q2 performance, input, sound quality and orientation remain to be tested.
 
 Optional DJ RECYCLE (off by default) keeps up to eight seconds of recent output in RAM at chapter changes and occasionally uses it for new grains when the live source is selected. Two bounded immutable slots are exchanged at audio-block boundaries, without stopping ALSA, writing files or overwriting personal samples. Manual SAVE LAST 20 SEC still exports a WAV. Recycled material is not persisted on exit. The UI records this option in the V6 state extension.
+
+### V3 release checklist
+
+- [x] 36 controls, original synthesized sources, diatonic harmony and grain pitch estimation.
+- [x] Six live styles, DJ chapters, optional recycled audio and retrospective recording.
+- [x] Tape overview, reactive artwork and device audio-budget / underrun display.
+- [x] Backward-compatible preset migration and periodic state save.
+- [ ] Physical Q2 CPU/thermal/battery profiling, listening and input/display validation.
+- [ ] Selectable internal DSP sample rate (deferred until measured device profiling).
+- [ ] Optional network MIDI (future work).
+
+This is a free independent alpha release, not a claim of sound-for-sound parity with Startide. The source and original assets are GPL-licensed as documented in this repository; upstream notices remain intact.

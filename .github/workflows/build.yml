@@ -38,7 +38,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.2.0-alpha')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.3.0-alpha')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -52,10 +52,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.2.0-alpha' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.3.0-alpha' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "Q2 Ambient V2 alpha: six control banks, granular position and size, diffused reverb/shimmer, four oscillator wavetables, key/scale quantization, Auto DJ, live performance pads, WAV sample browser with resampling, pixel-art wallpapers. Host tests, MIPS cross-compilation and package verification passed. Physical Q2 listening, performance and orientation validation still required."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "Q2 Ambient V3 alpha: nine control banks, 36 controls, 12 original synthesized sounds, six live performance styles, sample tuning, rolling recording, chapter-based DJ and optional RAM recycling, Tape View and DSP diagnostics. Host and MIPS package checks passed. Physical Q2 listening, performance and orientation validation still required. No proprietary Startide code or assets included."

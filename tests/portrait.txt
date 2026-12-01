@@ -1,10 +1,10 @@
 0 shot controls
-100 t d 150 90
+100 t d 187 125
 200 shot fullscreen
-300 t d 150 90
+300 t d 187 125
 400 shot restored
 20500 shot idle
-20600 t d 150 90
+20600 t d 187 125
 20700 shot wake
 20800 k d 223
 20900 shot next_scene

@@ -7,7 +7,11 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     names=set(z.namelist())
     required={".ambient/"+n for n in ("q2-ambient","q2app","LICENSE.txt","CREDITS.md","icon.png","icon-40.png","pane.png")}
     required |= {f".ambient/wallpapers/{i}.rgb565" for i in list(range(6))+list(range(7,37))}
+    required.add(".ambient/wallpapers/world-names.txt")
     assert required <= names, required-names
+    titles=z.read(".ambient/wallpapers/world-names.txt").decode("ascii").splitlines()
+    assert len(titles)==30 and len(set(titles))==30
+    assert all(0<len(n)<=31 and all(c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&" for c in n) for n in titles)
     manifest=z.read(".ambient/q2app").decode().splitlines()
     assert {"game=1","audio=1","row=library"} <= set(manifest)
     assert z.getinfo(".ambient/q2-ambient").external_attr >> 16 & 0o111

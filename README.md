@@ -244,3 +244,7 @@ Menu quality selects Eco (22,050 Hz), Balanced (32,000 Hz), or High (44,100 Hz).
 ### V4 musical and reverb refinement
 
 Automatic bell phrases now reuse four eight-note motifs, with occasional motif changes. Chords advance through the scene progression in sequence, and pad voices choose nearby octave inversions for smoother transitions. The reverb uses an eight-line modulated Householder feedback network in Balanced/High and four lines in Eco, with per-line decay coefficients and stereo sign distribution. Strum timing follows the internal DSP rate. Listening tests and measured RT60, CPU and battery benchmarks remain required. All 36 wallpaper checks remain mandatory.
+
+### Detailed world wallpaper artwork
+
+The wallpaper builder accepts an optional complete 30-image source pack in `assets/world-wallpapers/`, with original PNG artwork and `names.txt`. The package includes matching display names, 36 distinct RGB565 wallpapers, and keeps IDs 0–5 unchanged. The approved detailed artwork must be added to that source directory before release; until it is present, builds retain the procedural world set. See `assets/wallpapers/README.md` for installation and validation instructions.

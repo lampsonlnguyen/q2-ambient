@@ -40,6 +40,17 @@ static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT ME
 #define ART_W 320
 #define ART_H 375
 static unsigned short wall_pixels[ART_W*ART_H];
+static char world_names[30][32];
+/* Optional artwork packs provide their own names; reject partial or malformed manifests. */
+static void load_world_names(void){
+ char path[512],line[80];snprintf(path,sizeof path,"%s/wallpapers/world-names.txt",plat_dir());FILE *f=fopen(path,"r");if(!f)return;
+ int ok=1;for(int i=0;i<30;i++){if(!fgets(line,sizeof line,f)){ok=0;break;}size_t n=strcspn(line,"\r\n");if(n==0||n>=sizeof world_names[i]||line[n]==0){ok=0;break;}
+ for(size_t j=0;j<n;j++)if(!strchr("ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 -&",line[j])){ok=0;break;}
+ if(!ok)break;
+ memcpy(world_names[i],line,n);world_names[i][n]=0;}
+ if(ok&&fgetc(f)==EOF&&!ferror(f))for(int i=0;i<30;i++)wall_names[WORLD_FIRST+i]=world_names[i];
+ fclose(f);
+}
 static int wall_valid;
 _Static_assert(sizeof wall_names/sizeof wall_names[0]==WALL_COUNT,"wallpaper name count");
 static void save_wall(void){char p[512],t[512];snprintf(p,sizeof p,"%s/wallpaper.txt",plat_dir());snprintf(t,sizeof t,"%s/wallpaper.tmp",plat_dir());FILE *f=fopen(t,"w");if(!f)return;int ok=fprintf(f,"%d %d\n",wallpaper,wall_mode)>0;if(fclose(f)!=0)ok=0;if(ok)rename(t,p);else unlink(t);}
@@ -345,7 +356,7 @@ static void load(void){char p[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir()
 int main(int argc,char **argv){
  if(!plat_open(argc,argv)){plat_close();return 1;}
  srand((unsigned)time(NULL));
- gain=plat_start_gain();load();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
+ gain=plat_start_gain();load();load_world_names();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
  scan_samples();load_sample(0);apply();audio_ok=plat_audio_start(ambient_render);
  long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_wall=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
  wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0;

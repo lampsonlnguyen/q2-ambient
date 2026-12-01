@@ -13,7 +13,7 @@ jobs:
           build/host/q2-ambient --script tests/portrait.txt build/frames
           python3 - <<'PY'
           from pathlib import Path
-          for name in ('controls', 'fullscreen', 'restored', 'idle', 'wake', 'next_scene', 'menu', 'wallpaper', 'back', 'dial'):
+          for name in ('controls', 'fullscreen', 'restored', 'idle', 'wake', 'next_scene', 'menu', 'wallpaper', 'back', 'dial', 'menu_live', 'live_mode', 'live_pad'):
               p = Path('build/frames') / (name + '.ppm')
               with p.open('rb') as f:
                   assert f.readline() == b'P6\n'

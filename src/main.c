@@ -18,7 +18,7 @@ static const int banks[6][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHIMMER
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, sleep_index;
 #define WALL_COUNT 7
-#define MENU_COUNT 10
+#define MENU_COUNT 12
 static int wallpaper, wall_mode, wall_cached=-1;
 static const char *wall_names[]={"DUSK LAKE","MOON COVE","AURORA ICE","SUNLIT MEADOW","MIST FOREST","DESERT DAWN","CUSTOM"};
 #define ART_W 320
@@ -155,9 +155,9 @@ static void draw(long long ms){
  if(sample_count)snprintf(sample_label,sizeof sample_label,"SAMPLE %d/%d",sample_index+1,sample_count);else snprintf(sample_label,sizeof sample_label,"NO WAV FILES");
  char wall[40],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALL %s",wall_names[wallpaper]);snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
- const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",source,ambient_record_status()?"RECORD BUSY":"RECORD 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF","BACK"};
- for(int i=0;i<MENU_COUNT;i++){int y=40+i*22;rect(38,y,W-76,20,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+7,items[i],1,i==menu_row?c:white);}
- center(W/2,271,message,1,muted);
+ const char *items[]={wall,mode,slot,"SAVE PRESET","LOAD PRESET",sample_on?"SOURCE WAV":"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"RECORD 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF","BACK"};
+ for(int i=0;i<MENU_COUNT;i++){int y=36+i*18;rect(38,y,W-76,16,i==menu_row?0xff38435c:0xff202b3e);center(W/2,y+4,items[i],1,i==menu_row?c:white);}
+ center(W/2,263,message,1,muted);
  center(W/2,292,"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
@@ -241,11 +241,13 @@ static void menu_action(int row){
  case 2:preset_slot=(preset_slot+1)%4;break;
  case 3:message=preset_io(1)?"PRESET SAVED":"SAVE FAILED";break;
  case 4:message=preset_io(0)?"PRESET LOADED":"NO VALID PRESET";break;
- case 5:if(sample_available){sample_on=!sample_on;ambient_source(sample_on);}else message="ADD SAMPLE WAV";break;
- case 6:if(!playing||!audio_ok)message="START PLAYBACK";else message=ambient_record_start()?"RECORDING 20 SEC":"RECORD BUSY";break;
- case 7:cycle_sleep(plat_ms());break;
- case 8:auto_dj=!auto_dj;break;
- case 9:menu=0;break;
+ case 5:if(sample_available){sample_on=!sample_on;ambient_source(sample_on);}else message="ADD WAV TO SAMPLES";break;
+ case 6:next_sample();break;
+ case 7:if(!playing||!audio_ok)message="START PLAYBACK";else message=ambient_record_start()?"RECORDING 20 SEC":"RECORD BUSY";break;
+ case 8:cycle_sleep(plat_ms());break;
+ case 9:auto_dj=!auto_dj;break;
+ case 10:live_mode=!live_mode;break;
+ case 11:menu=0;break;
  }
 }
 static void export_record(void){
@@ -283,7 +285,7 @@ int main(int argc,char **argv){
  if(was_hidden&&((e.kind=='t'&&e.what=='d')||e.kind=='w'||(e.kind=='k'&&e.what=='d'&&e.a==218))){acc=0;}
  else if(menu){
  if(e.kind=='w'){int d=e.a;if(d>200)d=200;if(d< -200)d=-200;acc-=d;int n=acc/13;acc%=13;menu_row=(menu_row+n%MENU_COUNT+MENU_COUNT)%MENU_COUNT;}
- else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=40&&e.b<40+22*MENU_COUNT){menu_row=(e.b-40)/22;menu_action(menu_row);}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+18*MENU_COUNT){menu_row=(e.b-36)/18;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
  }else if(e.kind=='w'){
  if(now-lastwheel>250)acc=0;

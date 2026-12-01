@@ -384,17 +384,17 @@ int main(int argc,char **argv){
   if(e.kind=='w')step=wheel_steps(&wheel,e.a,now);
   else if(e.kind=='k'&&e.what=='d'){if(e.a==222)step=-1;else if(e.a==223)step=1;else if(e.a==218)accept=1;else if(e.a==170)cancel=1;}
   else if(e.kind=='t'&&e.what=='d'&&e.b>=266){if(e.a<125)step=-1;else if(e.a>250)step=1;else accept=1;}
-  if(step){wallpaper=wall_step(wallpaper,step);wall_cached=-1;}
+  if(step){int previous=wallpaper;wallpaper=wall_step(wallpaper,step);wall_cached=-1;if(e.kind=='w'&&previous!=wallpaper)plat_wheel_click();}
   if(accept&&!read_wall()){message="WALLPAPER FILE MISSING";accept=0;}
   if(accept||cancel){if(cancel){wallpaper=wall_previous;wall_mode=wall_previous_mode;wall_cached=-1;}else save_wall();wall_picker=0;wheel_reset(&wheel);}
  }
  else if(menu){
- if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);menu_row=wheel_clamp(menu_row,n,MENU_COUNT-1);}
+ if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=menu_row;menu_row=wheel_clamp(menu_row,n,MENU_COUNT-1);if(previous!=menu_row)plat_wheel_click();}
  else if(e.kind=='t'&&e.what=='d'&&e.a>=38&&e.a<W-38&&e.b>=36&&e.b<36+12*MENU_COUNT){menu_row=(e.b-36)/12;menu_action(menu_row);}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)menu_action(menu_row);else if(e.a==170)menu=0;else if(e.a==171)playing=!playing;}
  }else if(e.kind=='w'){
  int n=wheel_steps(&wheel,e.a,now);
- if(live_mode){selected=wheel_clamp(selected,n,3);}else{int param=banks[page][selected];values[param]=wheel_clamp(values[param],n,100);}
+ if(live_mode){int previous=selected;selected=wheel_clamp(selected,n,3);if(previous!=selected)plat_wheel_click();}else{int param=banks[page][selected],previous=values[param];values[param]=wheel_clamp(values[param],n,100);if(previous!=values[param])plat_wheel_click();}
  }else if(e.kind=='t'&&e.what=='d'){
  if(e.b>=12&&e.b<48&&e.a>=230&&e.a<325){menu=1;menu_row=0;message="";}
  else if(tape_view&&e.b>=40&&e.b<268&&e.a>=30&&e.a<346){page=groups[group_of(page)][(e.b-40)/76];selected=(e.a-30)/79;tap_knob(banks[page][selected],now);}

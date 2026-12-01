@@ -51,6 +51,8 @@ check:
 	./build/host/orientation
 	cc $(CFLAGS) -Isrc tests/wheel.c -o build/host/wheel
 	./build/host/wheel
+	cc $(CFLAGS) -Isrc tests/keytone.c -o build/host/keytone
+	./build/host/keytone
 clean:
 	rm -rf build dist
 .PHONY: all host check clean

@@ -5,6 +5,9 @@
  * and the firmware's argv: the ALSA device, then on Bluetooth or USB its volume (NN to apply here,
  * hNN applied by the DAC itself: unity here). */
 #include <fcntl.h>
+#include <pthread.h>
+#include <stdatomic.h>
+#include "keytone.h"
 #include <linux/fb.h>
 #include <poll.h>
 #include <signal.h>
@@ -31,6 +34,16 @@ static unsigned *mem, line, y0, back, mem_len, visible;
 static int can_pan;
 static char dir[256];
 static volatile sig_atomic_t quit;
+static atomic_int click_busy;
+static long long last_click=-1000;
+/* One detached worker at most. No subprocess, waiting or audio-thread I/O. */
+static void *click_worker(void *unused){
+ (void)unused;
+ FILE *f=fopen("/mnt/data/config.ini","r");int enabled=keytone_allowed(f);if(f)fclose(f);
+ if(enabled){const struct {const char *data;int len,timeout;} msg={"buzzer",7,300000};int fd=open("/dev/mcu",O_RDWR|O_CLOEXEC);if(fd>=0){(void)ioctl(fd,0x80044d76u,&msg);close(fd);}}
+ atomic_store(&click_busy,0);return NULL;
+}
+void plat_wheel_click(void){long long now=plat_ms();if(now-last_click<45||atomic_exchange(&click_busy,1))return;last_click=now;pthread_t tid;if(pthread_create(&tid,NULL,click_worker,NULL))atomic_store(&click_busy,0);else pthread_detach(tid);}
 
 static void on_term(int sig) { (void)sig; quit = 1; }
 

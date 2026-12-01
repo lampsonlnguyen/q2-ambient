@@ -256,3 +256,7 @@ The wallpaper builder accepts an optional complete 30-image source pack in `asse
 ### V4 oscillator and control refinement
 
 Five band-limited wavetable tiers limit high oscillator harmonics according to phase increment; linear table interpolation reduces stepping. Explicit harmonics above Nyquist are suppressed. Live held notes now use independent attack and release coefficients. Tape View displays parameter units and lock indicators, with density, rate, modulation and drive labels derived from the actual DSP mappings. These changes are original implementations; physical listening and CPU validation remain outstanding. All 40 wallpapers remain mandatory.
+
+### Native wheel feedback
+
+Raw wheel changes that actually move a menu, wallpaper or knob request a native MCU buzzer click on a bounded background worker. Ambient reads `[SYSSET] KEYTONE` and `[IPOD] KEYTONEHP` from `/mnt/data/config.ini`. Since Ambient owns an audio route and does not have a reliable stock jack-status API, it conservatively requires both preferences to be enabled, even with no headphones attached. Missing preferences or unavailable MCU hardware remain silent. Physical button events do not generate extra clicks. This intentionally avoids external shell commands and blocking the audio/UI threads. Device verification remains required.

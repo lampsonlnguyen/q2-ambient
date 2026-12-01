@@ -212,9 +212,11 @@ static int write_extra(FILE *fp){
 static void read_extra(FILE *fp){
  int p,v[PARAMS-4],dj=1;char mark[8];
  if(fscanf(fp,"%7s%d",mark,&p)!=2||(strcmp(mark,"V2")&&strcmp(mark,"V3"))||p<0||p>=6)return;
- if(!strcmp(mark,"V3")&&fscanf(fp,"%d",&dj)!=1)return;
- for(int i=0;i<PARAMS-4;i++)if(fscanf(fp,"%d",&v[i])!=1||v[i]<0||v[i]>100)return;
- memcpy(values+4,v,sizeof v);page=p;auto_dj=!!dj;
+ int count=PARAMS-4;
+ if(!strcmp(mark,"V2"))count=17;
+ else if(fscanf(fp,"%d",&dj)!=1)return;
+ for(int i=0;i<count;i++)if(fscanf(fp,"%d",&v[i])!=1||v[i]<0||v[i]>100)return;
+ memcpy(values+4,v,(size_t)count*sizeof v[0]);page=p;auto_dj=!!dj;
 }
 static int preset_io(int write){
  char path[512],tmp[512];snprintf(path,sizeof path,"%s/preset%d.txt",plat_dir(),preset_slot+1);

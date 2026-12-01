@@ -9,19 +9,19 @@ Four-voice evolving harmony with three-second chord crossfades, randomly spaced 
 ## Controls
 
 - Tap a parameter and turn the wheel to adjust it.
-- Tap a numbered pad or press Centre to trigger a grain.
+- Press Centre to trigger the selected chord note. The main view keeps four rotary controls and contextual descriptions instead of a separate note-pad row.
 - Previous / Next: change scene and harmonic palette.
 - Play/Pause: fade generation in or out.
 - Tap the landscape: enter fullscreen; tap again to restore controls.
 - FREEZE toggles automatic progression; AUTO toggles automatic scene changes; PAUSE/PLAY controls transport.
-- Tap SLEEP at the bottom to cycle Off, 15, 30, 60 and 120 minutes. The last minute fades gradually, then playback pauses; the app does not shut the device down.
+- Select SLEEP in MENU to cycle Off, 15, 30, 60 and 120 minutes. The last minute fades gradually, then playback pauses; the app does not shut the device down.
 - Return: select next parameter; hold Return: save and quit.
 
 Volume starts conservatively and is capped by the firmware-supplied soft gain on Bluetooth/USB. Use low hardware volume initially.
 
 ## Samples, presets and recordings
 
-Tap MENU near the top center. Place a 44.1 kHz, 16-bit PCM mono or stereo file named sample.wav beside the executable before launching. The first 20 seconds are loaded into a bounded mono buffer. Choose SOURCE WAV to use it for grains; SOURCE LIVE restores automatic live sampling. Four preset slots store scene, knobs and source choice. RECORD 20 SEC captures the next 20 seconds of rendered stereo output (including current app gain), then writes a numbered WAV to .ambient/recordings/. Incomplete recordings are discarded on exit. No recording I/O occurs on the audio callback.
+Tap MENU in the upper-right status strip. Place a 44.1 kHz, 16-bit PCM mono or stereo file named sample.wav beside the executable before launching. The first 20 seconds are loaded into a bounded mono buffer. Choose SOURCE WAV to use it for grains; SOURCE LIVE restores automatic live sampling. Four preset slots store scene, knobs and source choice. RECORD 20 SEC captures the next 20 seconds of rendered stereo output (including current app gain), then writes a numbered WAV to .ambient/recordings/. Incomplete recordings are discarded on exit. No recording I/O occurs on the audio callback.
 
 ## Build
 
@@ -48,7 +48,7 @@ v0.1.0-alpha is an experimental prerelease with six bundled pixel-art wallpapers
 
 ## Wallpaper customization
 
-The upright UI overlays live rotary knobs on separate artwork. Tap the central MENU button and select WALL to cycle the seven slots; MODE cycles manual, rotate, random and match mood. Automatic wallpaper rotation runs every three minutes and does not change the audio. Wallpaper selection is saved in wallpaper.txt. The custom slot is not included in automatic rotation.
+The upright UI overlays live rotary knobs on separate artwork. Tap MENU in the upper-right status strip and select WALL to cycle the seven slots; MODE cycles manual, rotate, random and match mood. Automatic wallpaper rotation runs every three minutes and does not change the audio. Wallpaper selection is saved in wallpaper.txt. The custom slot is not included in automatic rotation.
 
 Wallpapers are 320 x 375 little-endian RGB565 (240,000 bytes each). Put them in .ambient/wallpapers/ on the SD card. Built-in slots 0 through 5 correspond to Dusk Lake, Moon Cove, Aurora Ice, Sunlit Meadow, Mist Forest, Desert Dawn. Replace any numbered file, or add custom.rgb565 for the custom slot. Convert a PNG or JPEG on your computer using Python and Pillow:
 
@@ -57,3 +57,7 @@ Wallpapers are 320 x 375 little-endian RGB565 (240,000 bytes each). Put them in 
 Select CUSTOM in the menu. Restart the app or reselect the slot after replacing a file. Missing or malformed artwork falls back to the procedural landscape. Only one wallpaper is loaded at a time. Build packaging includes numbered RGB565 files when present under assets/wallpapers/. The six built-in landscape assets are included in the repository and automatically packaged into the Q2 installation ZIP. Keep user artwork backed up before updating the application.
 
 Existing 320 x 375 RGB565 wallpapers remain supported and are center-cropped to the upright view without stretching. No wallpaper conversion or replacement is required for the orientation update.
+
+## Instrument layout
+
+The instrument view uses original pixel-art wallpapers with a translucent bottom strip, four rotary controls, live values and a description of the selected control. It is inspired by the compact Startide screen composition, but uses Ambient's own DSP and original artwork. The framebuffer orientation and wallpaper format are unchanged. Tap a dial, use the wheel to adjust it, or use Centre to play its corresponding note. Sleep, recording and presets remain in MENU.

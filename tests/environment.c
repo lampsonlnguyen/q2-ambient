@@ -11,6 +11,7 @@ int main(void){
  assert(env_effect(ENV_AUTO,6)==ENV_OFF);
  for(int i=0;i<W*H;i++)a[i]=b[i]=0xff334455u;
  env_draw(a,ENV_OFF,41,123456u,0,H,3000);assert(!memcmp(a,b,sizeof a));
+ env_draw_density(a,ENV_SNOW,41,123456u,0,H,3000,0);assert(!memcmp(a,b,sizeof a));
  for(int mode=ENV_SNOW;mode<ENV_COUNT;mode++){
   memcpy(a,b,sizeof a);env_draw(a,mode,41,123456u,20,H-40,3000);
   assert(memcmp(a,b,sizeof a));

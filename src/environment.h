@@ -27,7 +27,9 @@ static inline void env_dot(pix *c,int x,int y,int top,int h,pix color,unsigned a
 }
 /* No random-state mutation, heap allocation, I/O or floating point. A full
  * scene effect is bounded to 72 small sprites (except slow color tint). */
-static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter){
+static inline void env_draw_density(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter,int density){
+ if(density<=0)return;
+ if(density>100)density=100;
  if(top<0||h<16||top>=H||h>H-top)return;
  mode=env_effect(mode,id);
  if(mode<=ENV_AUTO||mode>=ENV_COUNT)return;
@@ -35,11 +37,12 @@ static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int
  if(mode==ENV_DAY_NIGHT){
   unsigned cycle=(ms%1200000u)/4688u;
   unsigned a=cycle<128?cycle:256-cycle;
-  a/=3;
+  a=a*(unsigned)density/150u;
   for(int y=top;y<top+h;y++)for(int x=0;x<W;x++)c[y*W+x]=env_mix(c[y*W+x],0xff182442u,a);
   return;
  }
  int count=mode==ENV_SNOW?64:mode==ENV_RAIN?72:mode==ENV_PETALS?44:mode==ENV_WATER?32:24;
+ count=(count*density+49)/50;if(count>72)count=72;
  for(int i=0;i<count;i++){
   uint32_t u=env_hash((uint32_t)(i+1)*0x9e3779b9u+(uint32_t)id);
   int x=(int)(u%W),y=(int)((u>>12)%(unsigned)h);
@@ -70,4 +73,5 @@ static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int
   }
  }
 }
+static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter){env_draw_density(c,mode,id,ms,top,h,meter,50);}
 #endif

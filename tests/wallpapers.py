@@ -155,7 +155,14 @@ with tempfile.TemporaryDirectory() as tmp:
     (w/"Sakura Japan.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
     (w/"Aurora Ice.rgb565").write_bytes(struct.pack("<H",0x07e0)*120000)
     script=d/"factory.txt"
-    script.write_text("0 t d 290 30\n100 t d 180 55\n200 t d 180 70\n300 shot applied\n")
+    script.write_text("0 t d 290 30\n100 t d 180 55\n200 t d 180 55\n250 shot gallery\n300 t d 180 70\n400 shot applied\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/Sakura Japan.rgb565"
-print("Factory presets accessible directly from first menu row")
+
+    # Personal slot 2 saves only its own preset and loads from the same slot.
+    script.write_text("0 t d 290 30\n100 t d 180 55\n200 t d 180 108\n300 t d 180 82\n400 shot saved\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    assert (d/"preset2.txt").is_file()
+    assert not (d/"preset1.txt").exists()
+
+print("Factory gallery and personal slot navigation passed")

@@ -35,17 +35,19 @@ static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 /* Visible menus map to the existing action IDs, preserving all sound features. */
-enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS };
-enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, MENU_BACK };
-static int menu_level,menu_parent_row[6];
-static const int menu_root[]={20,1,2,OPEN_PRESETS,10,OPEN_ADVANCED,22,19};
-static const int menu_presets[]={4,5,6,MENU_BACK};
+enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL };
+enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, MENU_BACK, PERSONAL_1, PERSONAL_2, PERSONAL_3, PERSONAL_4 };
+static int menu_level,menu_parent_row[7];
+static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,19};
+static const int menu_presets[]={20,PERSONAL_1,PERSONAL_2,PERSONAL_3,PERSONAL_4,MENU_BACK};
+static const int menu_personal[]={6,5,MENU_BACK};
 static const int menu_advanced[]={3,OPEN_SOUND,OPEN_PERFORMANCE,9,OPEN_SETTINGS,MENU_BACK};
 static const int menu_sound[]={7,8,25,15,16,17,MENU_BACK};
 static const int menu_performance[]={11,12,13,14,MENU_BACK};
 static const int menu_settings[]={0,18,21,23,24,MENU_BACK};
 static const int *menu_entries(int *count){
  switch(menu_level){
+ case MENU_PERSONAL:*count=sizeof menu_personal/sizeof *menu_personal;return menu_personal;
  case MENU_PRESETS:*count=sizeof menu_presets/sizeof *menu_presets;return menu_presets;
  case MENU_ADVANCED:*count=sizeof menu_advanced/sizeof *menu_advanced;return menu_advanced;
  case MENU_SOUND:*count=sizeof menu_sound/sizeof *menu_sound;return menu_sound;
@@ -258,14 +260,14 @@ static int menu, menu_row, preset_slot, sample_available, sample_on;
 static void menu_close_or_back(void){
  if(quick_edit){quick_edit=0;return;}
  if(menu_level==MENU_ROOT){menu=0;return;}
- int child=menu_level;menu_level=child==MENU_PRESETS||child==MENU_ADVANCED?MENU_ROOT:MENU_ADVANCED;menu_row=menu_parent_row[child];
+ int child=menu_level;menu_level=child==MENU_PERSONAL?MENU_PRESETS:child==MENU_PRESETS||child==MENU_ADVANCED?MENU_ROOT:MENU_ADVANCED;menu_row=menu_parent_row[child];
 }
 static void menu_reset(void){menu=1;menu_level=MENU_ROOT;menu_row=0;quick_edit=0;}
 static int factory_open,factory_row;
 static int help_open,help_page;
 #define HELP_PAGES 4
 static const char *help_titles[]={"GUIDE","CONTROLS","YOUR SOUND","RELAX AND LISTEN"};
-static const char *help_lines[HELP_PAGES][4]={{"OPEN MENU AND CHOOSE FACTORY PRESETS","PICK A SOUND WITH THE WHEEL","PRESS CENTRE TO APPLY","YOUR PERSONAL PRESETS STAY SAFE"},{"WHEEL BROWSES KNOBS AND BANKS","CENTRE TO EDIT, CENTRE TO FINISH","RETURN OPENS OR CLOSES MENU","HOLD RETURN TO EXIT AMBIENT"},{"AUTO DJ EVOLVES YOUR SOUND","LOCK SELECTED PROTECTS A KNOB","TAP A KNOB TWICE TO RESET","SAVE PRESET TO KEEP YOUR SOUND"},{"MENU ANIMATE AUTO MATCHES WALLPAPER","ANIMATE OFF SAVES VISUAL WORK","TAP ART TO HIDE THE CONTROLS","MENU SLEEP SETS A FADE TIMER"}};
+static const char *help_lines[HELP_PAGES][4]={{"MENU - PRESETS - FACTORY PRESETS","PICK A SOUND WITH THE WHEEL","PRESS CENTRE TO APPLY","YOUR PERSONAL PRESETS STAY SAFE"},{"WHEEL BROWSES KNOBS AND BANKS","CENTRE TO EDIT, CENTRE TO FINISH","RETURN OPENS OR CLOSES MENU","HOLD RETURN TO EXIT AMBIENT"},{"AUTO DJ EVOLVES YOUR SOUND","LOCK SELECTED PROTECTS A KNOB","TAP A KNOB TWICE TO RESET","SAVE PRESET TO KEEP YOUR SOUND"},{"ANIMATE DIAL AUTO MATCHES ART","ANIMATE OFF SAVES VISUAL WORK","TAP ART TO HIDE THE CONTROLS","MENU SLEEP SETS A FADE TIMER"}};
 static char sample_paths[SAMPLE_SLOTS][512];
 static int sample_count, sample_index;
 #define PACK_SLOTS 16
@@ -484,6 +486,37 @@ static void wall_arrows(pix c){
   }
  }
 }
+/* Cache four small thumbnails, not four full-size wallpapers. */
+#define FACTORY_THUMB_W 92
+#define FACTORY_THUMB_H 46
+static pix factory_thumbs[FACTORY_COUNT][FACTORY_THUMB_W*FACTORY_THUMB_H];
+static int factory_thumb_ready[FACTORY_COUNT];
+static int factory_wall(int index){
+ static const char *const preferred[]={"Zen Garden","Purple Galaxy","Rainy Cabin","Vietnam Beach"};
+ int i=wall_find_id(factory_presets[index].wall_id);
+ for(int j=0;j<WALL_COUNT;j++)if(!strcasecmp(wall_names[j],preferred[index]))return j;
+ if(i<0)for(int j=0;j<WALL_COUNT;j++)if(wall_effect_id(wall_ids[j],wall_names[j])==factory_presets[index].wall_id)return j;
+ return i;
+}
+static void factory_prepare_thumbs(void){
+ memset(factory_thumb_ready,0,sizeof factory_thumb_ready);
+ int previous=wallpaper;
+ for(int i=0;i<FACTORY_COUNT;i++){
+  int w=factory_wall(i);if(w<0)continue;
+  wallpaper=w;wall_cached=-1;
+  if(!read_wall())continue;
+  int sw=wall_portrait[w]?ART_W:W,sh=wall_portrait[w]?ART_H:H;
+  int crop=sw*FACTORY_THUMB_H/FACTORY_THUMB_W,offset=(sh-crop)/2;
+  for(int y=0;y<FACTORY_THUMB_H;y++)for(int x=0;x<FACTORY_THUMB_W;x++)
+   factory_thumbs[i][y*FACTORY_THUMB_W+x]=wall_color(wall_pixels[(offset+y*crop/FACTORY_THUMB_H)*sw+x*sw/FACTORY_THUMB_W]);
+  factory_thumb_ready[i]=1;
+ }
+ wallpaper=previous;wall_cached=-1;
+}
+static int personal_exists(int slot){
+ char relative[32],path[512];snprintf(relative,sizeof relative,"preset%d.txt",slot+1);
+ return wall_full_path(path,sizeof path,relative)&&access(path,R_OK)==0;
+}
 static void draw(long long ms){
  static const pix accent[]={0xffffbd91,0xff9edcd4,0xffbec4ff};
  pix c=accent[scene], white=0xffe8e9f2, muted=0xff9aa6bb;
@@ -503,7 +536,21 @@ static void draw(long long ms){
  }
  if(factory_open){
  rect(0,0,W,H,0xff101622);center(W/2,18,"FACTORY PRESETS",2,white);
- for(int i=0;i<FACTORY_COUNT;i++){int y=48+i*52;rect(34,y,W-68,46,i==factory_row?0xff38435c:0xff202b3e);center(W/2,y+8,factory_presets[i].name,2,i==factory_row?c:white);center(W/2,y+30,factory_presets[i].description,1,muted);}
+ for(int i=0;i<FACTORY_COUNT;i++){
+  int y=42+i*57,active=i==factory_row;
+  rect(24,y,W-48,52,active?0xff38435c:0xff202b3e);
+  if(active)rect(24,y,3,52,c);
+  if(factory_thumb_ready[i]){
+   for(int yy=0;yy<FACTORY_THUMB_H;yy++)for(int xx=0;xx<FACTORY_THUMB_W;xx++)
+    canvas[(y+3+yy)*W+30+xx]=factory_thumbs[i][yy*FACTORY_THUMB_W+xx];
+  }else{
+   static const pix colors[]={0xff94728b,0xff434c83,0xff506777,0xff387d83};
+   for(int yy=0;yy<FACTORY_THUMB_H;yy++)rect(30,y+3+yy,FACTORY_THUMB_W,1,blend(colors[i],0xff101622,yy*3));
+   for(int k=0;k<9;k++)rect(36+k*9,y+23+(k%3)*4,5,3,white);
+  }
+  text(132,y+9,factory_presets[i].name,2,active?c:white);
+  text(132,y+33,factory_presets[i].description,1,muted);
+ }
  center(W/2,280,"CENTRE TO APPLY  RETURN TO CANCEL",1,muted);
  plat_show(canvas);return;
  }
@@ -514,18 +561,19 @@ static void draw(long long ms){
   center(W/2,270,"WHEEL BROWSE  CENTRE NEXT",1,muted);center(W/2,290,"RETURN CLOSE",1,muted);plat_show(canvas);return;
  }
  if(menu){
- landscape(ms,0,H);tint(0,H,0xff101622,155);static const char *titles[]={"AMBIENT MENU","PERSONAL PRESETS","ADVANCED","SOUND DESIGN","PERFORMANCE","SETTINGS"};center(W/2,18,titles[menu_level],2,white);rect(294,12,42,24,0xff202b3e);center(315,21,"CLOSE",1,c);
+ landscape(ms,0,H);tint(0,H,0xff101622,155);static const char *titles[]={"AMBIENT MENU","PRESETS","ADVANCED","SOUND DESIGN","PERFORMANCE","SETTINGS","PERSONAL PRESET"};center(W/2,18,titles[menu_level],2,white);rect(294,12,42,24,0xff202b3e);center(315,21,"CLOSE",1,c);
  char slot[24],sample_label[24];snprintf(slot,sizeof slot,"PRESET SLOT %d",preset_slot+1);
  if(sample_count)snprintf(sample_label,sizeof sample_label,"SAMPLE %d/%d",sample_index+1,sample_count);else snprintf(sample_label,sizeof sample_label,"NO WAV FILES");
  char wall[60],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALLPAPERS");snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
  char env_label[32];snprintf(env_label,sizeof env_label,"ANIMATE %s",env_names[environment]);
  char bright_label[32],volume_label[32];if(brightness<0)snprintf(bright_label,sizeof bright_label,"BRIGHTNESS UNAVAILABLE");else snprintf(bright_label,sizeof bright_label,"BRIGHTNESS %d%%",brightness);snprintf(volume_label,sizeof volume_label,"VOLUME %d%%",values[VOLUME]);
- const char *all_items[]={bright_label,volume_label,wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?(pack_index>=0?"SOURCE PACK":"SOURCE WAV"):"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",selected<4&&is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY PRESETS",env_label,"GUIDE","EXPORT SOUND","IMPORT SOUND","INSTRUMENT PACKS","PERSONAL PRESETS","ADVANCED","SOUND DESIGN","PERFORMANCE","SETTINGS","BACK"};
+ char personal_labels[4][32];for(int i=0;i<4;i++)snprintf(personal_labels[i],sizeof personal_labels[i],"PERSONAL %d - %s",i+1,personal_exists(i)?"SAVED":"EMPTY");
+ const char *all_items[]={bright_label,volume_label,wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?(pack_index>=0?"SOURCE PACK":"SOURCE WAV"):"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",selected<4&&is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY PRESETS",env_label,"GUIDE","EXPORT SOUND","IMPORT SOUND","INSTRUMENT PACKS","PRESETS","ADVANCED","SOUND DESIGN","PERFORMANCE","SETTINGS","BACK",personal_labels[0],personal_labels[1],personal_labels[2],personal_labels[3]};
  int count;const int *entries=menu_entries(&count);
  int first=menu_row>=MENU_VISIBLE?menu_row-MENU_VISIBLE+1:0;
  for(int i=first;i<count&&i<first+MENU_VISIBLE;i++){int y=MENU_TOP+(i-first)*MENU_STEP;for(int yy=y;yy<y+24;yy++)for(int xx=MENU_LEFT;xx<W-MENU_LEFT;xx++)canvas[yy*W+xx]=blend(canvas[yy*W+xx],i==menu_row?0xff38435c:0xff202b3e,210);if(i==menu_row)rect(MENU_LEFT,y,3,24,c);if(entries[i]==0||entries[i]==1){int v=entries[i]==0?brightness:values[VOLUME];center(W/2,y+3,all_items[entries[i]],1,i==menu_row?c:white);if(v>=0){rect(MENU_LEFT+12,y+15,W-2*MENU_LEFT-24,4,muted);rect(MENU_LEFT+12,y+15,(W-2*MENU_LEFT-24)*v/100,4,c);}if(quick_edit&&i==menu_row)rect(MENU_LEFT,y+23,W-2*MENU_LEFT,1,c);}else center(W/2,y+9,all_items[entries[i]],1,i==menu_row?c:white);}
- center(W/2,291,message,1,muted);
+ center(W/2,291,*message?message:menu_level==MENU_PERSONAL?slot:"",1,muted);
  center(W/2,304,quick_edit?"WHEEL ADJUST  CENTRE DONE":"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
@@ -661,7 +709,7 @@ static int share_io(int write){
 }
 static void apply_factory(void){
  const factory_preset *p=&factory_presets[factory_row];factory_apply((unsigned)factory_row,values,locked);scene=p->scene;wall_mode=0;
- choose_wall_id(p->wall_id);
+ int w=factory_wall(factory_row);if(w>=0)choose_wall(w);else save_wall();
  sample_on=0;ambient_source(0);auto_mode=0;auto_dj=0;dj_recycle=0;ambient_notes_off();touch_note=key_note=-1;tap_param=-1;factory_open=0;menu=0;message=p->name;
 }
 static void menu_action(int row){
@@ -669,6 +717,7 @@ static void menu_action(int row){
  int count;const int *entries=menu_entries(&count);if(row<0||row>=count)return;
  int action=entries[row];
  if(action==MENU_BACK){menu_close_or_back();return;}
+ if(action>=PERSONAL_1&&action<=PERSONAL_4){preset_slot=action-PERSONAL_1;menu_parent_row[MENU_PERSONAL]=row;menu_level=MENU_PERSONAL;menu_row=0;quick_edit=0;return;}
  if(action>=OPEN_PRESETS){int next=action-OPEN_PRESETS+MENU_PRESETS;menu_parent_row[next]=row;menu_level=next;menu_row=0;quick_edit=0;return;}
  row=action;
  if(row<2){if(row==0&&brightness<0){message="BRIGHTNESS UNAVAILABLE";return;}quick_edit=!quick_edit;return;}
@@ -677,7 +726,7 @@ static void menu_action(int row){
  case 1:wall_mode=(wall_mode+1)%4;if(wall_mode==3)choose_wall_id(scene*2);save_wall();break;
  case 2:preset_slot=(preset_slot+1)%4;break;
  case 3:message=preset_io(1)?"PRESET SAVED":"SAVE FAILED";break;
- case 4:message=preset_io(0)?"PRESET LOADED":"NO VALID PRESET";break;
+ case 4:if(preset_io(0)){message="PRESET LOADED";menu=0;}else message="NO VALID PRESET";break;
  case 5:if(values[TIMBRE]*13/101){values[TIMBRE]=0;sample_on=sample_available;}else if(sample_available)sample_on=!sample_on;else message="ADD WAV TO SAMPLES";ambient_source(sample_on);break;
  case 6:values[TIMBRE]=0;next_sample();break;
  case 7:if(!playing||!audio_ok)message="START PLAYBACK";else message=ambient_record_start()?"SAVING LAST AUDIO":"RECORD BUSY";break;
@@ -691,7 +740,7 @@ static void menu_action(int row){
  case 15:randomize_sound();if(!is_locked(KEY))values[KEY]=rand()%101;if(!is_locked(SCALE))values[SCALE]=rand()%101;scene=(scene+1+rand()%2)%3;menu=0;break;
  case 16:quality=(quality+1)%3;message=quality==active_quality?"QUALITY ACTIVE":"RESTART APP TO APPLY";break;
  case 17:menu=0;break;
- case 18:factory_row=0;factory_open=1;break;
+ case 18:factory_row=0;factory_prepare_thumbs();factory_open=1;break;
  case 19:environment=(environment+1)%ENV_COUNT;save_wall();break;
  case 20:help_page=0;help_open=1;break;
  case 21:message=share_io(1)?"SOUND EXPORTED":"EXPORT FAILED";break;
@@ -826,7 +875,7 @@ int main(int argc,char **argv){
  else if(factory_open){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=factory_row;factory_row=wheel_clamp(factory_row,n,FACTORY_COUNT-1);if(previous!=factory_row)plat_wheel_click();}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)apply_factory();else if(e.a==170)factory_open=0;else if(e.a==222)factory_row=wheel_clamp(factory_row,-1,FACTORY_COUNT-1);else if(e.a==223)factory_row=wheel_clamp(factory_row,1,FACTORY_COUNT-1);}
- else if(e.kind=='t'&&e.what=='d'&&e.a>=34&&e.a<W-34&&e.b>=48&&e.b<48+52*FACTORY_COUNT){factory_row=(e.b-48)/52;apply_factory();}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=24&&e.a<W-24&&e.b>=42&&e.b<42+57*FACTORY_COUNT&&(e.b-42)%57<52){factory_row=(e.b-42)/57;apply_factory();}
  }else if(help_open){
   if(e.kind=='w'){int previous=help_page;help_page=wheel_clamp(help_page,wheel_steps(&wheel,e.a,now),HELP_PAGES-1);if(previous!=help_page)plat_wheel_click();}
   else if(e.kind=='k'&&e.what=='d'){if(e.a==170)help_open=0;else if(e.a==218){if(help_page==HELP_PAGES-1)help_open=0;else help_page++;}else if(e.a==222)help_page=wheel_clamp(help_page,-1,HELP_PAGES-1);else if(e.a==223)help_page=wheel_clamp(help_page,1,HELP_PAGES-1);}

@@ -3,15 +3,20 @@ import io
 import sys
 import zipfile
 from PIL import Image
-from package_wallpapers import discover_assets
+from package_wallpapers import BUILTINS, builtin_index, discover_assets, generated_assets, png_rgb565
 with zipfile.ZipFile(sys.argv[1]) as z:
     names=set(z.namelist())
     required={".ambient/"+n for n in ("q2-ambient","q2app","LICENSE.txt","CREDITS.md","icon.png","icon-40.png","pane.png")}
     assets=discover_assets()
     prefix=".ambient/wallpapers/"
-    required |= {prefix+n for n in assets}
+    generated=generated_assets(assets)
+    expected=set(assets) | set(generated) | {BUILTINS}
+    required |= {prefix+n for n in expected}
     assert required <= names, required-names
-    assert {n for n in names if n.startswith(prefix) and not n.endswith("/")} == {prefix+n for n in assets}
+    assert {n for n in names if n.startswith(prefix) and not n.endswith("/")} == {prefix+n for n in expected}
+    assert z.read(prefix+BUILTINS).decode("utf-8")==builtin_index(assets, generated)
+    for name,source in generated.items():
+        assert z.read(prefix+name)==png_rgb565(source), f"Incorrect generated RGB565: {name}"
     for name,source in assets.items():
         data=z.read(prefix+name)
         assert data==source.read_bytes(), f"Asset modified in package: {name}"

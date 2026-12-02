@@ -63,7 +63,12 @@ Twelve built-ins: Dusk Lake, Moon Cove, Aurora Ice, Sunlit Meadow, Mist Forest, 
 
 Menu → Animate offers Off (default), Auto, Snow, Rain, Petals, Stars, Water and Day Night. Auto matches built-in scenery; Mist Forest uses rain, Sakura Japan petals, Vietnam Beach water, Cozy Snowy Cabin snow. Off saves redraw work. The picker displays unanimated artwork.
 
-Legacy slots 0–5 and optional `wallpapers/custom.rgb565` use 320 × 375 little-endian RGB565. World IDs 37–42 and user pack slots use 375 × 320 RGB565. All files are 240,000 bytes. Only one image is loaded at a time. Removed blurry IDs 7–36 are no longer selectable. Preserve existing user files when updating.
+Legacy slots 0–5 and optional `wallpapers/custom.rgb565` use 320 × 375 little-endian RGB565. World IDs 37–42 and user pack slots use 375 × 320 RGB565. All files are 240,000 bytes. Only one image is loaded at a time. Only valid files actually present on the SD card are selectable; removed IDs do not appear unless their files are reinstalled. Preserve existing user files when updating.
+
+
+### Drop-in wallpapers
+
+Copy any PNG or landscape RGB565 file to `.ambient/wallpapers/` on the SD card. Ambient scans the folder at startup and whenever you open the wallpaper picker. PNGs are decoded locally and center-cropped to fit 375 × 320 with nearest-neighbor sampling; a matching `.rgb565` cache is written next to each PNG. The original PNG stays intact and existing RGB565 files are never overwritten. Delete an old RGB565 cache before replacing its PNG. Delete both files to remove an imported wallpaper. PNG limits: 8 MiB compressed, 2 million pixels, at most 4096 pixels per dimension. Invalid files are skipped. The legacy numeric filenames 0–6 and custom.rgb565 retain portrait orientation; use other names for new landscape artwork. Up to 128 valid wallpapers are listed, sorted by numeric ID and then filename; existing legacy wallpaper packs remain supported. Rotate/Random use all discovered wallpapers, and Match Mood selects its preferred legacy ID only if present. The selected filename persists across catalog changes. No firmware change or Python installation on the player is needed.
 
 ### Custom wallpaper packs
 
@@ -80,7 +85,7 @@ Install up to 16 additional landscape wallpapers using fixed numeric directories
       name.txt
 ```
 
-Each `wallpaper.rgb565` must be 375 × 320, row-major little-endian RGB565, exactly 240,000 bytes. Optional `name.txt` contains one name of up to 31 ASCII letters, digits, spaces, hyphens, underscores or ampersands. Missing/invalid names fall back to the slot number. Restart and browse in Menu → Wall. Slots persist by stable ID, and missing slots fall back to Dusk Lake at startup. Packs are manual selections, excluded from Rotate/Random; manually choose an animation (Auto has no custom mapping). No built-in files are replaced. Share only appropriately licensed artwork.
+Each `wallpaper.rgb565` must be 375 × 320, row-major little-endian RGB565, exactly 240,000 bytes. Optional `name.txt` contains one name of up to 31 ASCII letters, digits, spaces, hyphens, underscores or ampersands. Missing/invalid names fall back to the slot number. Restart and browse in Menu → Wall. Slots persist by filename and stable ID; missing slots fall back to the first available wallpaper. Packs participate in Rotate/Random; manually choose an animation (Auto has no custom mapping). No built-in files are replaced. Share only appropriately licensed artwork.
 
 For legacy custom artwork, use `python3 tools/wallpaper.py photo.png /path/to/sd/.ambient/wallpapers/custom.rgb565`. For landscape packs, use Pillow to resize/crop to 375 × 320 and encode little-endian RGB565 without transposing; the normal build generates the built-in landscape images from original PNGs.
 

@@ -59,7 +59,7 @@ Menu → Save Last 20 Sec exports recent stereo output to `.ambient/recordings/`
 
 ## Simplified controls
 
-The main menu has eight entries: Brightness, Volume, Wallpapers, Sound Presets, Sleep Timer, Advanced, Quick Start and Back. Advanced groups the original sound design, performance, recording and settings controls; Return goes up one level. Tap the left or right arrow on the main artwork or swipe horizontally to browse wallpapers directly. This selects Manual wallpaper mode. The fifth bottom dial controls animation on every normal sound page: tap it or navigate to it with the wheel, then turn the wheel to choose an effect. Centre exits edit mode. Tape View retains its original four-column layout. Snow, rain, petals and water have larger, brighter animated particles.
+The main menu has eight entries: Factory Presets, Volume, Wallpapers, Personal Presets, Sleep Timer, Advanced, Guide and Back. Advanced groups the original sound design, performance, recording and settings controls (including brightness); Return goes up one level. Tap the left or right arrow on the main artwork or swipe horizontally to browse wallpapers directly. This selects Manual wallpaper mode. The fifth bottom dial controls animation on every normal sound page: tap it or navigate to it with the wheel, then turn the wheel to choose an effect. Centre exits edit mode. Tape View retains its original four-column layout. Snow, rain, petals and water have larger, brighter animated particles.
 
 ## Saved settings
 

@@ -145,3 +145,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (d/"state.txt").read_text()==state
     assert Image.open(d/"frames/reopened.ppm").convert("RGB").getpixel((187,160))==(0,255,0)
 print("Session preferences and wallpaper filename persist across relaunch")
+
+# The first menu row opens factory presets directly, not brightness.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp)
+    shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    w=d/"wallpapers"
+    w.mkdir()
+    (w/"Sakura Japan.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
+    (w/"Aurora Ice.rgb565").write_bytes(struct.pack("<H",0x07e0)*120000)
+    script=d/"factory.txt"
+    script.write_text("0 t d 290 30\n100 t d 180 55\n200 t d 180 70\n300 shot applied\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/Sakura Japan.rgb565"
+print("Factory presets accessible directly from first menu row")

@@ -15,7 +15,8 @@ with tempfile.TemporaryDirectory() as tmp:
     custom=d/"wallpapers/custom.rgb565"
     if custom.exists(): custom.unlink()
     script=d/"walk.txt"
-    lines=["0 t d 260 30","100 t d 180 42"]
+    # V7: Menu button at x=262..324; Wallpaper is row 2 after Quick Controls.
+    lines=["0 t d 290 30","100 t d 180 108"]
     for j,i in enumerate(IDS):
         t=200+j*200
         if j: lines.append(f"{t} k d 223")

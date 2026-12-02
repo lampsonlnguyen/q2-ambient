@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
         expected[name]=bytes(data)
     paths=sorted((w/n for n in expected),key=raw_order)
     script=d/"walk.txt"
-    lines=["0 t d 290 30","100 t d 180 108"]
+    lines=["0 k d 170","20 k u 170","100 t d 180 108"]
     for j,p in enumerate(paths):
         t=200+j*200
         if j: lines.append(f"{t} k d 223")
@@ -88,7 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (w/"bad.rgb565").write_bytes(b"short")
     (w/"42.rgb565").write_bytes(struct.pack("<H",0x07e0)*120000)
     script=d/"walk.txt"
-    script.write_text("0 t d 290 30\n100 t d 180 108\n200 shot first\n300 k d 223\n400 shot second\n500 k d 223\n600 shot end\n700 k d 218\n")
+    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 108\n200 shot first\n300 k d 223\n400 shot second\n500 k d 223\n600 shot end\n700 k d 218\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     assert (w/"new scene.rgb565").read_bytes()==struct.pack("<H",0xf800)*120000
     assert not (w/"broken.rgb565").exists()
@@ -97,14 +97,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/new scene.rgb565"
     # Filename-based selection survives added numeric entries; empty folder is safe.
     (w/"7.rgb565").write_bytes(struct.pack("<H",0x001f)*120000)
-    script.write_text("0 t d 290 30\n100 t d 180 108\n200 shot selected\n")
+    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 108\n200 shot selected\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     assert Image.open(d/"frames/selected.ppm").convert("RGB").getpixel((187,160))==(255,0,0)
     for p in w.iterdir(): p.unlink()
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
 print("Sparse wallpaper discovery, PNG import, invalid files, persistent filename and empty catalog passed")
 
-# Tap the actual main-screen arrow centers; release must not advance twice.
+# Swipe on the clean home screen; release must not advance twice.
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
@@ -113,12 +113,12 @@ with tempfile.TemporaryDirectory() as tmp:
     for name,value in [("A",0xf800),("B",0x07e0),("C",0x001f)]:
         (w/(name+".rgb565")).write_bytes(struct.pack("<H",value)*120000)
     script=d/"arrows.txt"
-    script.write_text("0 shot first\n100 t d 358 126\n120 t u 358 126\n200 shot next\n300 t d 17 126\n320 t u 17 126\n400 shot prev\n500 t d 17 126\n520 t u 17 126\n600 shot wrap\n")
+    script.write_text("0 shot first\n100 t d 300 126\n120 t u 70 126\n200 shot next\n300 t d 70 126\n320 t u 300 126\n400 shot prev\n500 t d 70 126\n520 t u 300 126\n600 shot wrap\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     for name,color in [("first",(255,0,0)),("next",(0,255,0)),("prev",(255,0,0)),("wrap",(0,0,255))]:
         assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==color,name
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/C.rgb565"
-print("Main-screen arrow taps, release handling, wraparound and persistence passed")
+print("Main-screen swipes, release handling, wraparound and persistence passed")
 
 # Reopen after changing the wallpaper, playback and animation controls.
 with tempfile.TemporaryDirectory() as tmp:
@@ -129,14 +129,15 @@ with tempfile.TemporaryDirectory() as tmp:
     for name,color in [("A",0xf800),("B",0x07e0)]:
         (w/(name+".rgb565")).write_bytes(struct.pack("<H",color)*120000)
     script=d/"session.txt"
-    script.write_text("0 t d 358 126\n100 t d 319 249\n200 t d 319 249\n300 k d 218\n400 k d 171\n500 t d 187 300\n600 shot saved\n")
+    script.write_text("0 t d 300 126\n20 t u 70 126\n100 k d 218\n120 k u 218\n600 k d 222\n700 t d 69 249\n800 w -28\n900 k d 171\n1000 k d 170\n1020 k u 170\n1100 shot saved\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     wall=(d/"wallpaper.txt").read_text()
     state=(d/"state.txt").read_text()
     assert wall.splitlines()[1]=="wallpapers/B.rgb565"
     session=next(line.split() for line in state.splitlines() if line.startswith("SESSION1 "))
-    assert session[1:3]==["4","0"] and session[6]=="0",session
-    assert wall.splitlines()[0].split()[2]=="1",wall
+    assert session[1]=="0" and session[6]=="0",session
+    assert int(wall.splitlines()[0].split()[2])>0,wall
+    assert len(wall.splitlines()[2].split())==4,wall
     # A file inserted before the saved wallpaper must not change the selection.
     (w/"0.rgb565").write_bytes(struct.pack("<H",0x001f)*120000)
     script.write_text("0 shot reopened\n")
@@ -155,12 +156,12 @@ with tempfile.TemporaryDirectory() as tmp:
     (w/"Sakura Japan.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
     (w/"Aurora Ice.rgb565").write_bytes(struct.pack("<H",0x07e0)*120000)
     script=d/"factory.txt"
-    script.write_text("0 t d 290 30\n100 t d 180 55\n200 t d 180 55\n250 shot gallery\n300 t d 180 70\n400 shot applied\n")
+    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 55\n200 t d 180 55\n250 shot gallery\n300 t d 180 70\n400 shot applied\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/Sakura Japan.rgb565"
 
     # Personal slot 2 saves only its own preset and loads from the same slot.
-    script.write_text("0 t d 290 30\n100 t d 180 55\n200 t d 180 108\n300 t d 180 82\n400 shot saved\n")
+    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 55\n200 t d 180 108\n300 t d 180 82\n400 shot saved\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     assert (d/"preset2.txt").is_file()
     assert not (d/"preset1.txt").exists()

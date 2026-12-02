@@ -1,4 +1,4 @@
-name: Q2 build and alpha release
+name: Q2 build and release
 on:
   push:
     branches: [main]
@@ -39,7 +39,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.7.0-alpha')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.7.0')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -49,14 +49,16 @@ jobs:
         with:
           name: q2-ambient-card-app
           path: dist
-      - name: Publish prerelease
+      - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.7.0-alpha' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.7.0' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "V7 alpha: improved clickwheel navigation and edit mode, Return routing, translucent menu, brightness and volume quick controls, 80 included wallpapers, dynamic filename-based picker, automatic PNG-to-RGB565 import, and automatic asset packaging. All artwork is included; no wallpaper downloader or Wi-Fi requirement. Automated build and package checks are required before publishing. Physical-device validation remains outstanding."
+          flags=()
+          case "$RELEASE_TAG" in *-*) flags+=(--prerelease);; esac
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "V7: simplified eight-option menu with advanced submenus, main-screen wallpaper arrows and swipe browsing, dedicated animation dial, more visible snow, rain, petals and ocean waves, improved clickwheel editing, brightness and volume controls, and 80 included wallpapers with automatic PNG import. No Wi-Fi requirement. Automated host tests, cross-compilation and package verification are required before publication. Physical Q2 validation remains outstanding."

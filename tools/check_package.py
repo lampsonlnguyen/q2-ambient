@@ -7,6 +7,7 @@ from package_wallpapers import BUILTINS, builtin_index, discover_assets, generat
 with zipfile.ZipFile(sys.argv[1]) as z:
     names=set(z.namelist())
     required={".ambient/"+n for n in ("q2-ambient","q2app","LICENSE.txt","CREDITS.md","icon.png","icon-40.png","pane.png")}
+    required |= {'.ambient/lang/'+p.name for p in __import__('pathlib').Path('lang').glob('*.tsv') if p.name!='translations.tsv'}
     assets=discover_assets()
     prefix=".ambient/wallpapers/"
     generated=generated_assets(assets)

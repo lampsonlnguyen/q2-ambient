@@ -20,15 +20,26 @@
 #include <strings.h>
 static pix canvas[W*H];
 static char ui_lang[12];
-static const char *ui_tr(const char *s){
- if(!ui_lang[0]||!s)return s;
- for(unsigned i=0;i<sizeof ui_table/sizeof ui_table[0];i++)if(!strcmp(ui_lang,ui_table[i].code)&&!strcmp(s,ui_table[i].en))return ui_table[i].tr;
- return s;
-}
+static ui_catalog ui_labels;
+static const char *ui_tr(const char *s);
 static unsigned ui_next(const char **s){const unsigned char *p=(const unsigned char *)*s;unsigned c=*p++;if(c>=0xc2&&c<=0xdf&&(*p&0xc0)==0x80)c=((c&31)<<6)|(*p++&63);else if(c>=0xe0&&c<=0xef&&p[0]&&p[1]&&(p[0]&0xc0)==0x80&&(p[1]&0xc0)==0x80){c=((c&15)<<12)|((p[0]&63)<<6)|(p[1]&63);p+=2;}*s=(const char *)p;return c;}
 static int ui_glyph_index(unsigned cp){int lo=0,hi=(int)(sizeof ui_glyphs/sizeof ui_glyphs[0])-1;while(lo<=hi){int mid=(lo+hi)/2;if(ui_glyphs[mid].cp==cp)return mid;if(ui_glyphs[mid].cp<cp)lo=mid+1;else hi=mid-1;}return -1;}
 static int ui_width(const char *s,int z){int width=0;while(*s){unsigned cp=ui_next(&s);int i=cp>=128?ui_glyph_index(cp):-1;width+=(i>=0?ui_glyphs[i].width:6)*z;}return width;}
-static void ui_init(void){const char *path=getenv("AMBIENT_SYSTEM_CONFIG");if(!path||!*path)path="/mnt/data/config.ini";ui_system_language(path,ui_lang);}
+static const char *ui_tr(const char *s){
+ if(!ui_lang[0]||!s)return s;
+ const char *t=ui_lookup(&ui_labels,s),*p=t;
+ while(*p){unsigned cp=ui_next(&p);if(cp>=128&&ui_glyph_index(cp)<0)return s;}
+ return t;
+}
+static void ui_init(void){
+ const char *config=getenv("AMBIENT_SYSTEM_CONFIG");if(!config||!*config)config="/mnt/data/config.ini";
+ if(!ui_system_language(config,ui_lang))return;
+ char path[512];int n=snprintf(path,sizeof path,"%s/lang/%s.tsv",plat_dir(),ui_lang);
+ if(n>0&&(size_t)n<sizeof path)ui_load(&ui_labels,path,0);
+ char *region=strchr(ui_lang,'_');if(region){n=snprintf(path,sizeof path,"%s/lang/%.*s.tsv",plat_dir(),(int)(region-ui_lang),ui_lang);if(n>0&&(size_t)n<sizeof path)ui_load(&ui_labels,path,0);}
+ const char *slash=strrchr(config,'/');n=slash?snprintf(path,sizeof path,"%.*s/q2-lang-%s.tsv",(int)(slash-config),config,ui_lang):snprintf(path,sizeof path,"q2-lang-%s.tsv",ui_lang);
+ if(n>0&&(size_t)n<sizeof path)ui_load(&ui_labels,path,1);
+}
 static int values[PARAMS]=AMBIENT_DEFAULTS;
 static int page=0;
 static int quality=2, active_quality=2;
@@ -428,7 +439,7 @@ static void text_raw(int x,int y,const char *s,int z,pix c){while(*s){unsigned c
  {int x=at;
  if(ch=='#'){rect(x+z,y+z,z,5*z,c);rect(x+3*z,y+z,z,5*z,c);rect(x,y+2*z,5*z,z,c);rect(x,y+4*z,5*z,z,c);continue;}
  if(ch=='.'){rect(x+2*z,y+6*z,z,z,c);continue;}if(ch=='-'){rect(x,y+3*z,5*z,z,c);continue;}if(ch=='/'){for(int j=0;j<5;j++)rect(x+(4-j)*z,y+(j+1)*z,z,z,c);continue;}
- int n=ch>='A'&&ch<='Z'?ch-'A':ch>='0'&&ch<='9'?26+ch-'0':-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}}
+ int n=ch>='A'&&ch<='Z'?(int)(ch-'A'):ch>='0'&&ch<='9'?(int)(26+ch-'0'):-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}}
 static void text(int x,int y,const char*s,int z,pix c){const char *t=ui_tr(s);if(ui_width(t,z)>W-x-12&&t!=s)t=s;text_raw(x,y,t,z,c);}
 static void center(int x,int y,const char*s,int z,pix c){const char *t=ui_tr(s);if(ui_width(t,z)>2*(x<W-x?x:W-x)-4)t=s;text_raw(x-ui_width(t,z)/2,y,t,z,c);}
 static void apply(void){for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);ambient_recycle_enable(dj_recycle&&auto_dj);}

@@ -141,3 +141,6 @@ Outstanding validation and refinement:
 ## Credits and license
 
 Q2 platform, SDL host adapter, ALSA backend and startup adapted from DiamondBond/q2-groovebox; original notices retained. See CREDITS.md and LICENSE. Original DSP and artwork are independently implemented; no proprietary Startide material is included.
+
+### System language
+Ambient reads `[Q2POD] LANG` in `/mnt/data/config.ini` at launch, and requires the corresponding `/mnt/data/q2-lang-<code>.tsv` firmware pack, matching Books' language detection. It has no separate language preference. Vietnamese includes translated Guide and core controls; German, Spanish, French, Italian, Polish, Russian, Ukrainian, Japanese, Korean and both Chinese variants have initial core labels. Missing labels remain English. Thai and Hindi currently fall back to English (complex-script shaping is not implemented). Compact bitmap glyphs are generated at build time with Pillow, `fonts-dejavu-core` and `fonts-noto-cjk`; no on-device font installation is needed. `AMBIENT_SYSTEM_CONFIG` can point to a test configuration. Translation source is `lang/translations.tsv`.

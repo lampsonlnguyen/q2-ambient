@@ -6,6 +6,8 @@
 #include "wheel.h"
 #include "wav.h"
 #include "wall_png.h"
+#include "ui_language.h"
+#include "ui_glyphs.h"
 #include <sys/stat.h>
 #include <unistd.h>
 #include <stdio.h>
@@ -17,6 +19,16 @@
 #include <dirent.h>
 #include <strings.h>
 static pix canvas[W*H];
+static char ui_lang[12];
+static const char *ui_tr(const char *s){
+ if(!ui_lang[0]||!s)return s;
+ for(unsigned i=0;i<sizeof ui_table/sizeof ui_table[0];i++)if(!strcmp(ui_lang,ui_table[i].code)&&!strcmp(s,ui_table[i].en))return ui_table[i].tr;
+ return s;
+}
+static unsigned ui_next(const char **s){const unsigned char *p=(const unsigned char *)*s;unsigned c=*p++;if(c>=0xc2&&c<=0xdf&&(*p&0xc0)==0x80)c=((c&31)<<6)|(*p++&63);else if(c>=0xe0&&c<=0xef&&p[0]&&p[1]&&(p[0]&0xc0)==0x80&&(p[1]&0xc0)==0x80){c=((c&15)<<12)|((p[0]&63)<<6)|(p[1]&63);p+=2;}*s=(const char *)p;return c;}
+static int ui_glyph_index(unsigned cp){int lo=0,hi=(int)(sizeof ui_glyphs/sizeof ui_glyphs[0])-1;while(lo<=hi){int mid=(lo+hi)/2;if(ui_glyphs[mid].cp==cp)return mid;if(ui_glyphs[mid].cp<cp)lo=mid+1;else hi=mid-1;}return -1;}
+static int ui_width(const char *s,int z){int width=0;while(*s){unsigned cp=ui_next(&s);int i=cp>=128?ui_glyph_index(cp):-1;width+=(i>=0?ui_glyphs[i].width:6)*z;}return width;}
+static void ui_init(void){const char *path=getenv("AMBIENT_SYSTEM_CONFIG");if(!path||!*path)path="/mnt/data/config.ini";ui_system_language(path,ui_lang);}
 static int values[PARAMS]=AMBIENT_DEFAULTS;
 static int page=0;
 static int quality=2, active_quality=2;
@@ -412,11 +424,13 @@ static const unsigned char glyph[36][7]={
 {14,17,17,31,17,17,17},{30,17,17,30,17,17,30},{14,17,16,16,16,17,14},{30,17,17,17,17,17,30},{31,16,16,30,16,16,31},{31,16,16,30,16,16,16},{14,17,16,23,17,17,15},{17,17,17,31,17,17,17},{14,4,4,4,4,4,14},{7,2,2,2,18,18,12},{17,18,20,24,20,18,17},{16,16,16,16,16,16,31},{17,27,21,21,17,17,17},{17,25,21,19,17,17,17},{14,17,17,17,17,17,14},{30,17,17,30,16,16,16},{14,17,17,17,21,18,13},{30,17,17,30,20,18,17},{15,16,16,14,1,1,30},{31,4,4,4,4,4,4},{17,17,17,17,17,17,14},{17,17,17,17,17,10,4},{17,17,17,21,21,21,10},{17,17,10,4,10,17,17},{17,17,10,4,4,4,4},{31,1,2,4,8,16,31},
 {14,17,19,21,25,17,14},{4,12,4,4,4,4,14},{14,17,1,2,4,8,31},{30,1,1,14,1,1,30},{2,6,10,18,31,2,2},{31,16,16,30,1,1,30},{14,16,16,30,17,17,14},{31,1,2,4,8,8,8},{14,17,17,14,17,17,14},{14,17,17,15,1,1,14}};
 static void rect(int x,int y,int w,int h,pix c){for(int j=y;j<y+h;j++)if(j>=0&&j<H)for(int i=x;i<x+w;i++)if(i>=0&&i<W)canvas[j*W+i]=c;}
-static void text(int x,int y,const char *s,int z,pix c){for(;*s;s++,x+=6*z){unsigned char ch=(unsigned char)*s;if(ch>='a'&&ch<='z')ch-=32;
+static void text_raw(int x,int y,const char *s,int z,pix c){while(*s){unsigned ch=ui_next(&s);int gi=ch>=128?ui_glyph_index(ch):-1;if(gi>=0){for(int j=0;j<12;j++)for(int i=0;i<ui_glyphs[gi].width;i++)if(ui_glyphs[gi].bits[j]&(1u<<i))rect(x+i*z,y+(j-2)*z,z,z,c);x+=ui_glyphs[gi].width*z;continue;}int at=x;x+=6*z;if(ch>='a'&&ch<='z')ch-=32;
+ {int x=at;
  if(ch=='#'){rect(x+z,y+z,z,5*z,c);rect(x+3*z,y+z,z,5*z,c);rect(x,y+2*z,5*z,z,c);rect(x,y+4*z,5*z,z,c);continue;}
  if(ch=='.'){rect(x+2*z,y+6*z,z,z,c);continue;}if(ch=='-'){rect(x,y+3*z,5*z,z,c);continue;}if(ch=='/'){for(int j=0;j<5;j++)rect(x+(4-j)*z,y+(j+1)*z,z,z,c);continue;}
- int n=ch>='A'&&ch<='Z'?ch-'A':ch>='0'&&ch<='9'?26+ch-'0':-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}
-static void center(int x,int y,const char*s,int z,pix c){text(x-(int)strlen(s)*3*z,y,s,z,c);}
+ int n=ch>='A'&&ch<='Z'?ch-'A':ch>='0'&&ch<='9'?26+ch-'0':-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}}
+static void text(int x,int y,const char*s,int z,pix c){const char *t=ui_tr(s);if(ui_width(t,z)>W-x-12&&t!=s)t=s;text_raw(x,y,t,z,c);}
+static void center(int x,int y,const char*s,int z,pix c){const char *t=ui_tr(s);if(ui_width(t,z)>2*(x<W-x?x:W-x)-4)t=s;text_raw(x-ui_width(t,z)/2,y,t,z,c);}
 static void apply(void){for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);ambient_recycle_enable(dj_recycle&&auto_dj);}
 static pix blend(pix a,pix b,int t){
  unsigned rr=(((a>>16)&255)*(256-t)+((b>>16)&255)*t)>>8;
@@ -502,7 +516,7 @@ static void outlined(int x,int y,const char *s,pix c){
  text(x,y-1,s,1,0xff0c1020);text(x,y+1,s,1,0xff0c1020);
  text(x,y,s,1,c);
 }
-static void outlined_center(int x,int y,const char *s,pix c){outlined(x-(int)strlen(s)*3,y,s,c);}
+static void outlined_center(int x,int y,const char *s,pix c){const char *t=ui_tr(s);if(ui_width(t,1)>2*(x<W-x?x:W-x)-4)t=s;outlined(x-ui_width(t,1)/2,y,t,c);}
 static void menu_button(pix c){rect(262,12,63,34,0xff101622);rect(262,12,63,1,c);rect(262,45,63,1,c);rect(262,12,1,34,c);rect(324,12,1,34,c);for(int i=0;i<3;i++)rect(269,22+i*4,10,2,c);outlined(285,26,"MENU",c);}
 static void edit_marker(int x,int y,pix c){rect(x-25,y-25,51,2,c);rect(x-25,y+24,51,2,c);rect(x-25,y-25,2,51,c);rect(x+24,y-25,2,51,c);}
 static void tint(int y0,int y1,pix color,int alpha){
@@ -643,8 +657,8 @@ static void draw(long long ms){
  if(sample_count)snprintf(sample_label,sizeof sample_label,"SAMPLE %d/%d",sample_index+1,sample_count);else snprintf(sample_label,sizeof sample_label,"NO WAV FILES");
  char wall[60],mode[32];static const char *modes[]={"MANUAL","ROTATE","RANDOM","MATCH MOOD"};snprintf(wall,sizeof wall,"WALLPAPERS");snprintf(mode,sizeof mode,"MODE %s",modes[wall_mode]);
  char timer[24];if(sleep_end){long long remain=(sleep_end-ms+59999)/60000;if(remain<0)remain=0;snprintf(timer,sizeof timer,"SLEEP %d MIN",(int)remain);}else snprintf(timer,sizeof timer,"SLEEP OFF");
- char env_label[32];snprintf(env_label,sizeof env_label,"ANIMATE %s",env_names[environment]);
- char bright_label[32],volume_label[32];if(brightness<0)snprintf(bright_label,sizeof bright_label,"BRIGHTNESS UNAVAILABLE");else snprintf(bright_label,sizeof bright_label,"BRIGHTNESS %d%%",brightness);snprintf(volume_label,sizeof volume_label,"VOLUME %d%%",values[VOLUME]);
+ char env_label[96];snprintf(env_label,sizeof env_label,"%s %s",ui_tr("ANIMATE"),ui_tr(env_names[environment]));
+ char bright_label[96],volume_label[96];if(brightness<0)snprintf(bright_label,sizeof bright_label,"BRIGHTNESS UNAVAILABLE");else snprintf(bright_label,sizeof bright_label,"%s %d%%",ui_tr("BRIGHTNESS"),brightness);snprintf(volume_label,sizeof volume_label,"%s %d%%",ui_tr("VOLUME"),values[VOLUME]);
  char personal_labels[4][32];for(int i=0;i<4;i++)snprintf(personal_labels[i],sizeof personal_labels[i],"PERSONAL %d - %s",i+1,personal_exists(i)?"SAVED":"EMPTY");
  const char *all_items[]={bright_label,volume_label,wall,mode,slot,"SAVE PRESET","LOAD PRESET",values[TIMBRE]*13/101?ambient_timbre_name(values[TIMBRE]):sample_on?(pack_index>=0?"SOURCE PACK":"SOURCE WAV"):"SOURCE LIVE",sample_label,ambient_record_status()?"RECORD BUSY":"SAVE LAST 20 SEC",timer,auto_dj?"AUTO DJ ON":"AUTO DJ OFF",live_mode?"LIVE MODE ON":"LIVE MODE OFF",tape_view?"TAPE VIEW ON":"TAPE VIEW OFF",dj_recycle?"DJ RECYCLE ON":"DJ RECYCLE OFF",!animation_page&&selected<4&&is_locked(banks[page][selected])?"UNLOCK SELECTED":"LOCK SELECTED","RANDOMIZE SOUND","NEW PIECE",quality_names[quality],"BACK","FACTORY PRESETS",env_label,"GUIDE","EXPORT SOUND","IMPORT SOUND","INSTRUMENT PACKS","PRESETS","ADVANCED","SOUND DESIGN","PERFORMANCE","SETTINGS","BACK",personal_labels[0],personal_labels[1],personal_labels[2],personal_labels[3]};
  int count;const int *entries=menu_entries(&count);
@@ -912,7 +926,7 @@ static void load(void){
 }
 int main(int argc,char **argv){
  if(!plat_open(argc,argv)){plat_close();return 1;}
- srand((unsigned)time(NULL));
+ srand((unsigned)time(NULL));ui_init();
  gain=plat_start_gain();probe_brightness();load();scan_wallpapers();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
  scan_samples();scan_packs();restore_source();apply();audio_ok=plat_audio_start(ambient_render);hidden=!live_mode&&!tape_view;wall_changed=env_clock_at=plat_ms();
  int home_presented=0,home_wall=-1;long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;

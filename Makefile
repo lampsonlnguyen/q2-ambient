@@ -1,12 +1,14 @@
 SYSROOT ?= $(HOME)/.cache/q2/sysroot
 CC_Q2 = clang -D_GNU_SOURCE --target=mipsel-linux-gnu --sysroot=$(SYSROOT) -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008
-CFLAGS = -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-parameter -fno-strict-aliasing
+CFLAGS = -Ibuild/generated -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-parameter -fno-strict-aliasing
 LDFLAGS_Q2 = -m elf32ltsmip -e __start --dynamic-linker /lib/ld-linux-mipsn8.so.1 --image-base=0x400000 -z noexecstack --hash-style=sysv --build-id=none -s
 SRC = src/main.c src/engine.c src/wav.c src/wall_png.c
 Q2_SRC = $(SRC) src/platform_q2.c src/audio.c src/crt-q2.c
 DIST = dist/.ambient
 all: dist/ambient.zip
-build/q2/%.o: src/%.c src/*.h src/vendor/stb_image.h
+build/generated/ui_glyphs.h: tools/build_ui_language.py lang/translations.tsv
+	python3 tools/build_ui_language.py $@
+build/q2/%.o: src/%.c src/*.h src/vendor/stb_image.h build/generated/ui_glyphs.h
 	@mkdir -p build/q2
 	$(CC_Q2) $(CFLAGS) -c $< -o $@
 $(DIST)/q2-ambient: $(Q2_SRC:src/%.c=build/q2/%.o)
@@ -30,7 +32,7 @@ wallpapers:
 dist/ambient.zip: Makefile wallpapers $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
 	cd dist && rm -f ambient.zip && zip -qr ambient.zip .ambient
 	python3 tools/check_package.py $@
-host:
+host: build/generated/ui_glyphs.h
 	python3 tools/package_wallpapers.py build/host/wallpapers
 	cc $(CFLAGS) -DHOST $$(pkg-config --cflags sdl2) $(SRC) src/platform_sdl.c -o build/host/q2-ambient $$(pkg-config --libs sdl2) -lm -lpthread
 check:

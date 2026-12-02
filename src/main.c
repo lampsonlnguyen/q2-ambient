@@ -784,7 +784,7 @@ int main(int argc,char **argv){
  else if(live_mode&&e.b>=222&&e.b<282&&e.a>=34&&e.a<342){selected=(e.a-34)/79;if(touch_note>=0)ambient_note_off(touch_note);touch_note=selected;ambient_note_on(selected);}
  else if(!live_mode&&e.b>=222&&e.b<295&&e.a>=22&&e.a<352){selected=(e.a-22)/66;if(selected<4)tap_knob(banks[page][selected],now);else if(editing&&tap_param==-2){environment=(environment+1)%ENV_COUNT;save_wall();}if(selected==4)tap_param=-2;editing=1;}
  else if(e.b>=295&&e.b<315&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
- else if(!tape_view&&!live_mode&&e.b>=48&&e.b<203){if(e.a<30)browse_wall(-1);else if(e.a>=W-30)browse_wall(1);else{swipe_x=e.a;swipe_y=e.b;hidden=1;}}
+ else if(!tape_view&&e.b>=48&&e.b<203){if(e.a<44){browse_wall(-1);editing=0;}else if(e.a>=W-44){browse_wall(1);editing=0;}else if(!live_mode){swipe_x=e.a;swipe_y=e.b;hidden=1;}}
  }else if(e.kind=='k'){
  if(e.what=='d'){switch(e.a){case 218:if(live_mode){key_note=selected;ambient_note_on(selected);}else editing=!editing;break;case 171:playing=!playing;break;case 222:if(live_mode)values[STYLE]=((values[STYLE]*6/101+5)%6)*17;else {editing=0;page=step_page(page,-1,tape_view);}break;case 223:if(live_mode)values[STYLE]=((values[STYLE]*6/101+1)%6)*17;else {editing=0;page=step_page(page,1,tape_view);}break;case 170:break;}}
  }

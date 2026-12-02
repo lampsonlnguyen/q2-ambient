@@ -103,3 +103,19 @@ with tempfile.TemporaryDirectory() as tmp:
     for p in w.iterdir(): p.unlink()
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
 print("Sparse wallpaper discovery, PNG import, invalid files, persistent filename and empty catalog passed")
+
+# Tap the actual main-screen arrow centers; release must not advance twice.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp)
+    shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    w=d/"wallpapers"
+    w.mkdir()
+    for name,value in [("A",0xf800),("B",0x07e0),("C",0x001f)]:
+        (w/(name+".rgb565")).write_bytes(struct.pack("<H",value)*120000)
+    script=d/"arrows.txt"
+    script.write_text("0 shot first\n100 t d 358 126\n120 t u 358 126\n200 shot next\n300 t d 17 126\n320 t u 17 126\n400 shot prev\n500 t d 17 126\n520 t u 17 126\n600 shot wrap\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    for name,color in [("first",(255,0,0)),("next",(0,255,0)),("prev",(255,0,0)),("wrap",(0,0,255))]:
+        assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==color,name
+    assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/C.rgb565"
+print("Main-screen arrow taps, release handling, wraparound and persistence passed")

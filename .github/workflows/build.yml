@@ -39,7 +39,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.8.0')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Repair v1.0.0 release')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -53,12 +53,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.8.1' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.0' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
-            echo "Release already exists; refusing to overwrite."
-            exit 1
+            if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq ambient.zip; then
+              echo "Release already has ambient.zip; leaving it unchanged."
+              exit 0
+            fi
+            # Repair an existing asset-less release only if it points at the
+            # source we built, or the explicitly approved workflow-only repair.
+            target="$(gh api "repos/$GH_REPO/git/ref/tags/$RELEASE_TAG" --jq '.object.sha')"
+            if [ "$target" != "$GITHUB_SHA" ]; then
+              if [ "$RELEASE_TAG" != v1.0.0 ] || [ "$target" != 57e881bc2e351d0397e20dc7ab5f447a0b707eb9 ]; then
+                echo "Existing tag differs from build; refusing to upload."
+                exit 1
+              fi
+              changes="$(gh api "repos/$GH_REPO/compare/$target...$GITHUB_SHA" --jq '.files[].filename')"
+              if [ "$changes" != ".github/workflows/build.yml" ]; then
+                echo "Repair contains source changes; refusing to upload."
+                exit 1
+              fi
+            fi
+            gh release upload "$RELEASE_TAG" dist/ambient.zip
+            exit 0
           fi
           flags=()
           case "$RELEASE_TAG" in *-*) flags+=(--prerelease);; esac
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "V0.8.0: wallpaper-first home, four-knob sound controls, dedicated animation settings, timed and random wallpaper rotation, two-second crossfades, double-Centre screen-off with continuous audio, redesigned six-page Guide, expanded factory music presets, lower idle rendering overhead, and Books-style external language packs with shared Q2 Pod translations. Automated host tests, MIPS cross-compilation and package verification are required before publication. Physical Q2 validation remains outstanding."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "Ambient: wallpaper-first home, four-knob sound controls, dedicated animation settings, timed and random wallpaper rotation, two-second crossfades, double-Centre screen-off with continuous audio, redesigned six-page Guide, expanded factory music presets, lower idle rendering overhead, and Books-style external language packs with shared Q2 Pod translations. Automated host tests, MIPS cross-compilation and package verification are required before publication. Physical Q2 validation remains outstanding."

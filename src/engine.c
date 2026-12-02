@@ -335,7 +335,7 @@ static void render_dsp(short *out,int frames){
  if((key!=tune_key||scale!=tune_scale||octave!=tune_octave)&&transition>=TRANSITION){tune_key=key;tune_scale=scale;tune_octave=octave;change_chord(current_scene,chord);}
  unsigned held=atomic_load(&held_notes),pressed=atomic_exchange(&pressed_notes,0),style=(unsigned)atomic_load(&params[STYLE])*6u/101u;
  for(int i=0;i<4;i++)if(on&&(pressed&(1u<<i))){if(style!=2)bell(i);if(style==0||style==5)grain(i);perf_wait=0;}
- uint32_t perf_pitch[4];for(int i=0;i<4;i++)perf_pitch[i]=chord_step(current_scene,chord,i,1);
+ uint32_t perf_pitch[4]={0};for(int i=0;i<4;i++)if((held&(1u<<i))||held_env[i]>.000001f)perf_pitch[i]=chord_step(current_scene,chord,i,1);
  /* RT60 mapping, recalculated once per callback rather than per sample. */
  float rt=1.5f+58.5f*smooth[DECAY]*smooth[DECAY];
  float decay[8];for(int j=0;j<reverb_lines;j++)decay[j]=powf(.001f,revlen[j]/(FS*rt));
@@ -353,12 +353,12 @@ static void render_dsp(short *out,int frames){
   float a=0,b=0;
   float mix=(float)transition/TRANSITION;
   if(transition<TRANSITION)transition++;
+  float harmonic=.08f+.16f*mood[0]+.08f*mood[1];
   for(int i=0;i<4;i++){
    drift[i]+=drift_step[i];
    float lfo=osc(drift[i]), amp=.75f+.25f*lfo;
    uint32_t delta=(uint32_t)((float)inc[i]*(1.f+.004f*smooth[DRIFT]*lfo));
    phase[i]+=delta;
-   float harmonic=.08f+.16f*mood[0]+.08f*mood[1];
    float x=voice(phase[i],delta)+harmonic*harmonic_voice(phase[i],delta,2);
    if(mix<1){old_phase[i]+=old_inc[i];float old=voice(old_phase[i],old_inc[i])+harmonic*harmonic_voice(old_phase[i],old_inc[i],2);x=old*(1-mix)+x*mix;}
    x*=amp*smooth[PAD_GAIN]*(i<2?1.f:smooth[LAYERS]);

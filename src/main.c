@@ -297,7 +297,7 @@ static int read_wall(void){
 }
 static void browse_wall(int step){if(WALL_COUNT<2)return;choose_wall(wallpaper+step);}
 static int wall_step(int w,int step){if(!WALL_COUNT)return 0;int n=w+step;return n<0?0:n>=WALL_COUNT?WALL_COUNT-1:n;}
-static pix wall_color(unsigned v){unsigned r=(v>>11)&31,g=(v>>5)&63,b=v&31;return 0xff000000u|((r*255/31)<<16)|((g*255/63)<<8)|(b*255/31);}
+static pix wall_color(unsigned v){static const unsigned char c5[32]={0,8,16,24,32,41,49,57,65,74,82,90,98,106,115,123,131,139,148,156,164,172,180,189,197,205,213,222,230,238,246,255},c6[64]={0,4,8,12,16,20,24,28,32,36,40,44,48,52,56,60,64,68,72,76,80,85,89,93,97,101,105,109,113,117,121,125,129,133,137,141,145,149,153,157,161,165,170,174,178,182,186,190,194,198,202,206,210,214,218,222,226,230,234,238,242,246,250,255};return 0xff000000u|((pix)c5[(v>>11)&31]<<16)|((pix)c6[(v>>5)&63]<<8)|c5[v&31];}
 static int menu, menu_row, preset_slot, sample_available, sample_on;
 static void menu_close_or_back(void){
  if(quick_edit){quick_edit=0;return;}
@@ -417,11 +417,13 @@ static void landscape(long long ms,int top,int h){
  if(environment==ENV_OFF||wall_picker)ms=0;
  if(read_wall()){ /* Cover-fit legacy portrait artwork without stretching. */
   int crop=ART_W*h/W, offset=(ART_H-crop)/2;
+  const int portrait=wall_portrait[wallpaper];
   for(int y=0;y<h;y++) {
-   for(int x=0;x<W;x++) {
-    pix to=wall_color(wall_pixels[!wall_portrait[wallpaper]?(y*H/h)*W+x:(offset+y*crop/h)*ART_W+x*ART_W/W]);
-    canvas[(top+y)*W+x]=fade==256?to:env_mix(wall_fade_from[(y*H/h)*W+x],to,fade);
-   }
+   const unsigned short *src=wall_pixels+(portrait?(offset+y*crop/h)*ART_W:(y*H/h)*W);
+   pix *dst=canvas+(top+y)*W;const pix *from=wall_fade_from+(y*H/h)*W;
+   if(!portrait){if(fade==256){for(int x=0;x<W;x++)dst[x]=wall_color(src[x]);}else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],wall_color(src[x]),fade);}}
+   else if(fade==256){for(int x=0;x<W;x++)dst[x]=wall_color(src[x*ART_W/W]);}
+   else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],wall_color(src[x*ART_W/W]),fade);}
   }
   /* Picker always displays unmodified source art. Animation is opt-in. */
   if(!wall_picker)env_draw_density(canvas,environment,wall_effect_id(wall_ids[wallpaper],wall_names[wallpaper]),env_clock,top,h,ambient_meter(),env_density);
@@ -887,7 +889,7 @@ int main(int argc,char **argv){
  srand((unsigned)time(NULL));
  gain=plat_start_gain();probe_brightness();load();scan_wallpapers();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
  scan_samples();scan_packs();restore_source();apply();audio_ok=plat_audio_start(ambient_render);hidden=!live_mode&&!tape_view;wall_changed=env_clock_at=plat_ms();
- long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
+ int home_presented=0,home_wall=-1;long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
  wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0,swipe_x=-1,swipe_y=0;long long settings_save=0,centre_pending=-1;int centre_released=0;
  while(!done){
  event_t e;long long now=plat_ms();
@@ -898,11 +900,11 @@ int main(int argc,char **argv){
  if(e.kind=='t'&&e.what=='d')swipe_x=-1;
  if(e.kind=='q')done=1;
  else if(screen_off){
-  if(e.kind=='w'||(e.kind=='k'&&e.what=='d')||(e.kind=='t'&&e.what=='d')){if(screen_wake()){hidden=1;last_input=now;next=0;wheel_reset(&wheel);centre_pending=-1;centre_released=0;}}
+  if(e.kind=='w'||(e.kind=='k'&&e.what=='d')||(e.kind=='t'&&e.what=='d')){if(screen_wake()){home_presented=0;hidden=1;last_input=now;next=0;wheel_reset(&wheel);centre_pending=-1;centre_released=0;}}
  }
- else if(e.kind=='s'){draw(now);}
+ else if(e.kind=='s'){draw(now);home_presented=0;}
  else {
- 
+ home_presented=0;next=0;
  /* Defer a single Centre action only on the ordinary playback view. Menu
   * confirmation and live note attacks remain immediate. */
  if(!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&!live_mode&&e.kind=='k'&&e.a==218){
@@ -1000,7 +1002,11 @@ int main(int argc,char **argv){
  else if(now>=next_save){next_save=now+15000;save();}
  if(now>env_clock_at){if(!screen_off)env_clock+=(uint32_t)((now-env_clock_at)*(25+env_speed*3/2)/100);env_clock_at=now;}
  if(!wall_picker&&wall_mode&&wall_seconds[wall_interval]&&now-wall_changed>=1000LL*wall_seconds[wall_interval]){wall_changed=now;if(wall_mode==3)choose_wall_id(scene*2);else if(WALL_COUNT>1)choose_wall((wallpaper+1+(wall_random?rand()%(WALL_COUNT-1):0))%WALL_COUNT);}
- if(screen_off){next=now+250;}else if(now>=next){draw(now);next=now+(wall_fade_start>=0?80:hidden?(environment==ENV_OFF?500:80):(environment==ENV_OFF?100:80));}
+ if(screen_off){home_presented=0;next=now+250;}else if(now>=next){
+  int still=hidden&&!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&environment==ENV_OFF&&wall_fade_start<0&&read_wall();
+  if(!still||!home_presented||home_wall!=wallpaper){draw(now);home_presented=still;home_wall=wallpaper;}
+  next=now+(wall_fade_start>=0?80:still?500:hidden?(environment==ENV_OFF?500:80):(environment==ENV_OFF?100:80));
+ }
  }
  (void)screen_wake();ambient_play(0);plat_audio_stop();if(ambient_record_status()==3)export_record();save();if(wall_picker){wallpaper=wall_previous;wall_mode=wall_previous_mode;}save_wall();plat_close();return 0;
 }

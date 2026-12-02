@@ -39,7 +39,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.6.0-alpha')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v0.7.0-alpha')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -53,10 +53,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.6.0-alpha' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v0.7.0-alpha' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             echo "Release already exists; refusing to overwrite."
             exit 1
           fi
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "V6 alpha: portable sound recipe import/export, up to 16 single-WAV instrument packs, up to 16 custom wallpaper packs, and scrolling menus. Retains 12 built-in wallpapers, six optional animation effects, four factory sounds and personal preset slots. No firmware modifications. USB/Bluetooth/network MIDI and native Quick Settings integration are deferred. Automated build and package checks passed; physical-device validation remains outstanding."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" --prerelease --title "$RELEASE_TAG" --notes "V7 alpha: improved clickwheel navigation and edit mode, Return routing, translucent menu, brightness and volume quick controls, 80 included wallpapers, dynamic filename-based picker, automatic PNG-to-RGB565 import, and automatic asset packaging. All artwork is included; no wallpaper downloader or Wi-Fi requirement. Automated build and package checks are required before publishing. Physical-device validation remains outstanding."

@@ -119,3 +119,29 @@ with tempfile.TemporaryDirectory() as tmp:
         assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==color,name
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/C.rgb565"
 print("Main-screen arrow taps, release handling, wraparound and persistence passed")
+
+# Reopen after changing the wallpaper, playback and animation controls.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp)
+    shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    w=d/"wallpapers"
+    w.mkdir()
+    for name,color in [("A",0xf800),("B",0x07e0)]:
+        (w/(name+".rgb565")).write_bytes(struct.pack("<H",color)*120000)
+    script=d/"session.txt"
+    script.write_text("0 t d 358 126\n100 t d 319 249\n200 t d 319 249\n300 k d 218\n400 k d 171\n500 t d 187 300\n600 shot saved\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    wall=(d/"wallpaper.txt").read_text()
+    state=(d/"state.txt").read_text()
+    assert wall.splitlines()[1]=="wallpapers/B.rgb565"
+    session=next(line.split() for line in state.splitlines() if line.startswith("SESSION1 "))
+    assert session[1:3]==["4","0"] and session[6]=="0",session
+    assert wall.splitlines()[0].split()[2]=="1",wall
+    # A file inserted before the saved wallpaper must not change the selection.
+    (w/"0.rgb565").write_bytes(struct.pack("<H",0x001f)*120000)
+    script.write_text("0 shot reopened\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    assert (d/"wallpaper.txt").read_text()==wall
+    assert (d/"state.txt").read_text()==state
+    assert Image.open(d/"frames/reopened.ppm").convert("RGB").getpixel((187,160))==(0,255,0)
+print("Session preferences and wallpaper filename persist across relaunch")

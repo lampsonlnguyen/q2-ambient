@@ -61,6 +61,10 @@ Menu → Save Last 20 Sec exports recent stereo output to `.ambient/recordings/`
 
 The main menu has eight entries: Brightness, Volume, Wallpapers, Sound Presets, Sleep Timer, Advanced, Quick Start and Back. Advanced groups the original sound design, performance, recording and settings controls; Return goes up one level. Tap the left or right arrow on the main artwork or swipe horizontally to browse wallpapers directly. This selects Manual wallpaper mode. The fifth bottom dial controls animation on every normal sound page: tap it or navigate to it with the wheel, then turn the wheel to choose an effect. Centre exits edit mode. Tape View retains its original four-column layout. Snow, rain, petals and water have larger, brighter animated particles.
 
+## Saved settings
+
+Ambient remembers the last selected wallpaper by filename, animation, wallpaper rotation mode, sound parameters, volume, quality, selected control, sound page, personal preset slot, playback and freeze state, Auto and Auto DJ settings, Live/Tape view, locked controls, and selected sample/instrument by name. Settings are saved after changes settle, periodically, and on normal exit. Missing instruments fall back safely. Sleep timers, active notes, open menus and in-progress recordings are not resumed. Brightness remains controlled by the device's system backlight rather than overriding the current system setting on every launch.
+
 ## Wallpapers
 
 Ambient discovers installed artwork automatically. There is no fixed list of included wallpapers. The picker displays the filename stem (without the extension). Menu → Wall opens a preview; scroll, press Centre to confirm, Return to cancel. Mode offers Manual, Rotate, Random and Match Mood.

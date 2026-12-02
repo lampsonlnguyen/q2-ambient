@@ -306,7 +306,7 @@ static void scan_packs(void){
   char tmp[32];memcpy(tmp,pack_names[j-1],sizeof tmp);memcpy(pack_names[j-1],pack_names[j],sizeof tmp);memcpy(pack_names[j],tmp,sizeof tmp);
  }
 }
-static int load_pack(int index){
+static int load_pack(int index,int restart){
  if(index<0||index>=pack_count)return 0;
  char path[512];int n=snprintf(path,sizeof path,"%s/instruments/%s/instrument.wav",plat_dir(),pack_names[index]);
  if(n<0||(size_t)n>=sizeof path)return 0;
@@ -316,11 +316,11 @@ static int load_pack(int index){
  if(!stage)return 0;
  unsigned frames=wav_load_mono(path,stage,AMBIENT_SAMPLE_MAX);
  if(frames<2){free(stage);return 0;}
- plat_audio_stop();audio_ok=0;ambient_source(0);
+ if(restart){plat_audio_stop();audio_ok=0;}ambient_source(0);
  memcpy(ambient_sample_buffer(),stage,(size_t)frames*sizeof *stage);
  free(stage);
  ambient_sample_loaded(frames);sample_available=sample_on=1;values[TIMBRE]=0;pack_index=index;
- ambient_source(1);ambient_param(TIMBRE,0);audio_ok=plat_audio_start(ambient_render);
+ ambient_source(1);ambient_param(TIMBRE,0);if(restart)audio_ok=plat_audio_start(ambient_render);
  return 1;
 }
 static int load_sample(int restart){
@@ -713,15 +713,76 @@ static void export_record(void){
  }
  message=ok?"RECORDING SAVED":"EXPORT FAILED";ambient_record_done();
 }
-static void save(void){char p[512],tmp[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir());snprintf(tmp,sizeof tmp,"%s/state.tmp",plat_dir());FILE*f=fopen(tmp,"w");if(!f)return;int ok=fprintf(f,"%d %d %d %d %d\n",scene,values[0],values[1],values[2],values[3])>0;if(ok)ok=write_extra(f);if(fclose(f)==0&&ok)rename(tmp,p);else remove(tmp);}
-static void load(void){char p[512];snprintf(p,sizeof p,"%s/state.txt",plat_dir());FILE*f=fopen(p,"r");if(!f)return;int s,v[4];if(fscanf(f,"%d%d%d%d%d",&s,&v[0],&v[1],&v[2],&v[3])==5&&s>=0&&s<3){int ok=1;for(int i=0;i<4;i++)if(v[i]<0||v[i]>100)ok=0;if(ok){scene=s;memcpy(values,v,sizeof v);read_extra(f);}}fclose(f);}
+/* Session-only extension. Keep the V8 sound recipe format compatible with
+ * personal presets and earlier releases. Never persist active timers/notes. */
+static int restored_source=-1;
+static char restored_sample[512],restored_pack[32];
+static const char *sample_key(int i){
+ if(i<0||i>=sample_count)return "";
+ const char *p=strrchr(sample_paths[i],'/');return p?p+1:sample_paths[i];
+}
+static int write_session(FILE *f){
+ const char *sample=sample_key(sample_index);
+ const char *pack=pack_index>=0&&pack_index<pack_count?pack_names[pack_index]:"";
+ if(strpbrk(sample,"\r\n"))sample="";
+ return fprintf(f,"SESSION1 %d %d %d %d %d %d %d %d %d\n%s\n%s\n",
+  selected,auto_mode,live_mode,tape_view,preset_slot,playing,frozen,sample_on,dj_chapter,sample,pack)>0;
+}
+static void read_session(FILE *f){
+ char line[1024],sample[512],pack[32];int sel,aut,live,tape,slot,play,freeze,source,chapter;
+ if(!fgets(line,sizeof line,f))return;
+ if(!fgets(line,sizeof line,f))return;
+ if(sscanf(line,"SESSION1 %d%d%d%d%d%d%d%d%d",&sel,&aut,&live,&tape,&slot,&play,&freeze,&source,&chapter)!=9)return;
+ if(sel<0||sel>4||aut<0||aut>1||live<0||live>1||tape<0||tape>1||slot<0||slot>3||
+    play<0||play>1||freeze<0||freeze>1||source<0||source>1||chapter<0||chapter>5)return;
+ if(!fgets(sample,sizeof sample,f)||!strchr(sample,'\n')||!fgets(line,sizeof line,f)||!strchr(line,'\n'))return;
+ sample[strcspn(sample,"\r\n")]=0;line[strcspn(line,"\r\n")]=0;
+ if(strlen(line)>=sizeof pack)return;
+ strcpy(pack,line);
+ selected=sel;auto_mode=aut;live_mode=live;tape_view=tape&&!live;preset_slot=slot;
+ if((live_mode||tape_view)&&selected>3)selected=0;
+ playing=play;frozen=freeze;dj_chapter=chapter;restored_source=source;
+ strcpy(restored_sample,sample);strcpy(restored_pack,pack);
+}
+static void restore_source(void){
+ if(restored_sample[0])for(int i=0;i<sample_count;i++)if(!strcmp(sample_key(i),restored_sample)){sample_index=i;break;}
+ int loaded=0;
+ if(restored_pack[0])for(int i=0;i<pack_count;i++)if(!strcmp(pack_names[i],restored_pack)){
+  int timbre=values[TIMBRE];loaded=load_pack(i,0);values[TIMBRE]=timbre;break;
+ }
+ if(!loaded)load_sample(0);
+ if(restored_source>=0){
+  /* A removed file must not silently enable a different instrument. */
+  int matched=restored_pack[0]?loaded:!restored_sample[0]||!strcmp(sample_key(sample_index),restored_sample);
+  sample_on=restored_source&&sample_available&&matched;ambient_source(sample_on);
+ }
+}
+static void save(void){
+ char p[512],tmp[512];
+ if(!wall_full_path(p,sizeof p,"state.txt")||!wall_full_path(tmp,sizeof tmp,"state.tmp"))return;
+ FILE *f=fopen(tmp,"w");if(!f)return;
+ int ok=fprintf(f,"%d %d %d %d %d\n",scene,values[0],values[1],values[2],values[3])>0;
+ if(ok)ok=write_extra(f);
+ if(ok)ok=write_session(f);
+ if(fclose(f))ok=0;
+ if(ok){if(rename(tmp,p))unlink(tmp);}else unlink(tmp);
+}
+static void load(void){
+ char p[512];if(!wall_full_path(p,sizeof p,"state.txt"))return;
+ FILE *f=fopen(p,"r");if(!f)return;int s,v[4];
+ if(fscanf(f,"%d%d%d%d%d",&s,&v[0],&v[1],&v[2],&v[3])==5&&s>=0&&s<3){
+  int ok=1;for(int i=0;i<4;i++)if(v[i]<0||v[i]>100)ok=0;
+  if(ok){scene=s;memcpy(values,v,sizeof v);read_extra(f);read_session(f);}
+ }
+ fclose(f);
+}
 int main(int argc,char **argv){
  if(!plat_open(argc,argv)){plat_close();return 1;}
  srand((unsigned)time(NULL));
  gain=plat_start_gain();probe_brightness();load();scan_wallpapers();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
- scan_samples();scan_packs();load_sample(0);apply();audio_ok=plat_audio_start(ambient_render);
+ scan_samples();scan_packs();restore_source();apply();audio_ok=plat_audio_start(ambient_render);
  long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_wall=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
- wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0,swipe_x=-1,swipe_y=0;
+ wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0,swipe_x=-1,swipe_y=0;long long settings_save=0;
  while(!done){
  event_t e;long long now=plat_ms();
  if(plat_wait(next>now?(int)(next-now):0,&e)){
@@ -733,7 +794,7 @@ int main(int argc,char **argv){
  else if(e.kind=='s'){draw(now);}
  else {
  int was_hidden=hidden;
- if(e.kind=='w'||(e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')){hidden=0;last_input=now;}
+ if(e.kind=='w'||(e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')){hidden=0;last_input=now;settings_save=now+1500;}
  if(e.kind!='w'&&((e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')))wheel_reset(&wheel);
  if(e.kind=='k'&&e.a==170){
    if(e.what=='d'){if(back<0)back=now;}
@@ -759,7 +820,7 @@ int main(int argc,char **argv){
   if(e.kind=='w'&&pack_count){int prev=pack_row;pack_row=wheel_clamp(pack_row,wheel_steps(&wheel,e.a,now),pack_count-1);if(prev!=pack_row)plat_wheel_click();}
   else if(e.kind=='k'&&e.what=='d'){if(e.a==170)pack_open=0;else if(e.a==218)accept=1;else if(pack_count&&e.a==222)pack_row=wheel_clamp(pack_row,-1,pack_count-1);else if(pack_count&&e.a==223)pack_row=wheel_clamp(pack_row,1,pack_count-1);}
   else if(e.kind=='t'&&e.what=='d'&&e.a>=34&&e.a<W-34&&e.b>=48&&e.b<264){int row=(pack_row>=8?pack_row-7:0)+(e.b-48)/27;if(row<pack_count){pack_row=row;accept=1;}}
-  if(accept&&pack_count){if(load_pack(pack_row)){message=audio_ok?"INSTRUMENT LOADED":"AUDIO START FAILED";pack_open=0;}else message="INVALID INSTRUMENT WAV";}
+  if(accept&&pack_count){if(load_pack(pack_row,1)){message=audio_ok?"INSTRUMENT LOADED":"AUDIO START FAILED";pack_open=0;}else message="INVALID INSTRUMENT WAV";}
  }
  else if(factory_open){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=factory_row;factory_row=wheel_clamp(factory_row,n,FACTORY_COUNT-1);if(previous!=factory_row)plat_wheel_click();}
@@ -810,8 +871,9 @@ int main(int argc,char **argv){
 
   next_evolve=now+25000+(rand()%20001);apply();
  }
- if(now>=next_save){next_save=now+15000;save();}
- if(wall_mode==3&&!wall_picker)choose_wall_id(scene*2);
+ if(settings_save&&now>=settings_save){settings_save=0;save();next_save=now+15000;}
+ else if(now>=next_save){next_save=now+15000;save();}
+ if(wall_mode==3&&!wall_picker&&now>=next_wall)choose_wall_id(scene*2);
  if(now>=next_wall){next_wall=now+180000;if(!wall_picker&&WALL_COUNT>1&&(wall_mode==1||wall_mode==2)){int w=(wallpaper+1+(wall_mode==2?rand()%(WALL_COUNT-1):0))%WALL_COUNT;choose_wall(w);}}
  if(now>=next){draw(now);next=now+(hidden?(environment==ENV_OFF?500:80):(environment==ENV_OFF?100:80));}
  }

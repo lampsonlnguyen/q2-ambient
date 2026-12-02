@@ -59,11 +59,11 @@ Menu → Save Last 20 Sec exports recent stereo output to `.ambient/recordings/`
 
 ## Wallpapers
 
-Twelve built-ins: Dusk Lake, Moon Cove, Aurora Ice, Sunlit Meadow, Mist Forest, Desert Dawn, Sigiriya Sri Lanka, New York USA, Cozy Snowy Cabin, Huangshan China, Vietnam Beach and Sakura Japan. Menu → Wall opens a preview; scroll, press Centre to confirm, Return to cancel. Mode offers Manual, Rotate, Random and Match Mood.
+Ambient discovers installed artwork automatically. There is no fixed list of included wallpapers. The picker displays the filename stem (without the extension). Menu → Wall opens a preview; scroll, press Centre to confirm, Return to cancel. Mode offers Manual, Rotate, Random and Match Mood.
 
 Menu → Animate offers Off (default), Auto, Snow, Rain, Petals, Stars, Water and Day Night. Auto matches built-in scenery; Mist Forest uses rain, Sakura Japan petals, Vietnam Beach water, Cozy Snowy Cabin snow. Off saves redraw work. The picker displays unanimated artwork.
 
-Legacy slots 0–5 and optional `wallpapers/custom.rgb565` use 320 × 375 little-endian RGB565. World IDs 37–42 and user pack slots use 375 × 320 RGB565. All files are 240,000 bytes. Only one image is loaded at a time. Only valid files actually present on the SD card are selectable; removed IDs do not appear unless their files are reinstalled. Preserve existing user files when updating.
+Legacy slots 0–5 and optional `wallpapers/custom.rgb565` use 320 × 375 little-endian RGB565. Other files and user pack slots use 375 × 320 RGB565. All files are 240,000 bytes. Only one image is loaded at a time. Only valid files actually present on the SD card are selectable; removed IDs do not appear unless their files are reinstalled. Preserve existing user files when updating.
 
 
 ### Drop-in wallpapers
@@ -87,7 +87,11 @@ Install up to 16 additional landscape wallpapers using fixed numeric directories
 
 Each `wallpaper.rgb565` must be 375 × 320, row-major little-endian RGB565, exactly 240,000 bytes. Optional `name.txt` contains one name of up to 31 ASCII letters, digits, spaces, hyphens, underscores or ampersands. Missing/invalid names fall back to the slot number. Restart and browse in Menu → Wall. Slots persist by filename and stable ID; missing slots fall back to the first available wallpaper. Packs participate in Rotate/Random; manually choose an animation (Auto has no custom mapping). No built-in files are replaced. Share only appropriately licensed artwork.
 
-For legacy custom artwork, use `python3 tools/wallpaper.py photo.png /path/to/sd/.ambient/wallpapers/custom.rgb565`. For landscape packs, use Pillow to resize/crop to 375 × 320 and encode little-endian RGB565 without transposing; the normal build generates the built-in landscape images from original PNGs.
+For legacy custom artwork, use `python3 tools/wallpaper.py photo.png /path/to/sd/.ambient/wallpapers/custom.rgb565`. For landscape packs, use Pillow to resize/crop to 375 × 320 and encode little-endian RGB565 without transposing.
+
+### Adding wallpaper artwork to releases
+
+Place a PNG or RGB565 image anywhere under the repository's `assets/` tree (prefer `assets/world-wallpapers/` for new PNGs). Use a descriptive filename such as `Hoi An.png`. The build discovers files recursively and packages them unchanged in `.ambient/wallpapers/`; it does not generate RGB565 files on the build machine. The app creates missing RGB565 caches at launch and on opening the picker. Existing RGB565 files take precedence. Filenames must be unique across asset folders (case-insensitive); the build rejects duplicate filenames rather than silently overwriting artwork. Old numeric names remain valid and retain their legacy animation/rotation behavior. No source catalog, name manifest or build list needs updating.
 
 ## Build
 

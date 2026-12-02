@@ -26,12 +26,12 @@ static inline void env_dot(pix *c,int x,int y,int top,int h,pix color,unsigned a
  if(x>=0&&x<W&&y>=top&&y<top+h)c[y*W+x]=env_mix(c[y*W+x],color,alpha);
 }
 /* No random-state mutation, heap allocation, I/O or floating point. A full
- * scene effect is bounded to 48 tiny sprites (except slow color tint). */
+ * scene effect is bounded to 72 small sprites (except slow color tint). */
 static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter){
  if(top<0||h<16||top>=H||h>H-top)return;
  mode=env_effect(mode,id);
  if(mode<=ENV_AUTO||mode>=ENV_COUNT)return;
- uint32_t t=ms/100u;
+ uint32_t t=ms/60u;
  if(mode==ENV_DAY_NIGHT){
   unsigned cycle=(ms%1200000u)/4688u;
   unsigned a=cycle<128?cycle:256-cycle;
@@ -39,18 +39,18 @@ static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int
   for(int y=top;y<top+h;y++)for(int x=0;x<W;x++)c[y*W+x]=env_mix(c[y*W+x],0xff182442u,a);
   return;
  }
- int count=mode==ENV_SNOW?40:mode==ENV_RAIN?48:mode==ENV_PETALS?24:mode==ENV_WATER?18:24;
+ int count=mode==ENV_SNOW?64:mode==ENV_RAIN?72:mode==ENV_PETALS?44:mode==ENV_WATER?32:24;
  for(int i=0;i<count;i++){
   uint32_t u=env_hash((uint32_t)(i+1)*0x9e3779b9u+(uint32_t)id);
   int x=(int)(u%W),y=(int)((u>>12)%(unsigned)h);
   if(mode==ENV_SNOW||mode==ENV_RAIN||mode==ENV_PETALS){
-   unsigned speed=mode==ENV_RAIN?9u:mode==ENV_SNOW?1u+(u&1u):1u;
+   unsigned speed=mode==ENV_RAIN?12u+(u&7u):mode==ENV_SNOW?1u+(u&1u):2u;
    y=(int)(((unsigned)y+t*speed)%(unsigned)h);
    unsigned drift=(t+(u>>20))%48u;
    x=(x+(int)(drift<24?drift:48-drift))%W;
-   if(mode==ENV_RAIN){for(int k=0;k<5;k++)env_dot(c,x-k/2,top+y+k,top,h,0xffb9d6eeu,48u+(unsigned)k*6u);}
-   else if(mode==ENV_SNOW){env_dot(c,x,top+y,top,h,0xfff2f6ffu,112u);if((u&3u)==0)env_dot(c,x+1,top+y,top,h,0xffe4efffu,72u);}
-   else {env_dot(c,x,top+y,top,h,0xfff5b3b9u,132u);env_dot(c,x+1,top+y+1,top,h,0xffed9aaeu,92u);}
+   if(mode==ENV_RAIN){int len=10+(int)(u&7u);for(int k=0;k<len;k++){unsigned a=105u+(unsigned)k*7u;env_dot(c,x-k/4,top+y+k,top,h,0xffc3e5ffu,a);if((u&3u)==0)env_dot(c,x-k/4+1,top+y+k,top,h,0xffa6c8e9u,a/2);}}
+   else if(mode==ENV_SNOW){int r=1+(int)(u%3u);for(int dy=-r;dy<=r;dy++)for(int dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)env_dot(c,x+dx,top+y+dy,top,h,0xfff5f8ffu,dx==0&&dy==0?245u:180u);}
+   else {int tilt=(int)((t+u)%5u)-2;for(int dy=-2;dy<=2;dy++)for(int dx=-3;dx<=3;dx++)if(dx*dx+2*dy*dy<=10)env_dot(c,x+dx+tilt*dy/2,top+y+dy,top,h,dy<0?0xffffd3dfu:0xffed89b1u,dy==0?230u:185u);}
   }else if(mode==ENV_STARS){
    y=top+y/3;unsigned a=(t+(u>>18))%24u;a=a<12?a:24-a;
    unsigned react=(unsigned)(meter>0?meter:0)/512u;if(react>48)react=48;
@@ -58,9 +58,15 @@ static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int
    if((u&15u)==0&&a>7)env_dot(c,x+1,y,top,h,0xffffedc9u,60u);
   }else{
    y=top+h*2/3+y/3;
-   unsigned a=(t+(u>>17))%32u;a=a<16?a:32-a;
+   unsigned a=(t+(u>>17))%48u;a=a<24?a:48-a;
    x=(x+(int)(t%W))%W;
-   for(int k=0;k<3+(int)(u&7u);k++)env_dot(c,x+k,y,top,h,0xffc9e5e9u,a*4u);
+   int length=16+(int)(u%25u);
+   for(int k=0;k<length;k++){
+    int wave=(k+(int)(t%24u))%24;wave=wave<12?wave:24-wave;
+    int yy=y+wave/3;unsigned opacity=(65u+a*6u)*(unsigned)(length-k)/(unsigned)length;
+    env_dot(c,(x+k)%W,yy,top,h,0xffd5f5f7u,opacity);
+    env_dot(c,(x+k)%W,yy+1,top,h,0xff73c8d4u,opacity/2);
+   }
   }
  }
 }

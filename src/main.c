@@ -27,7 +27,7 @@ static int tap_param=-1;
 static const int defaults[PARAMS]=AMBIENT_DEFAULTS;
 static int is_locked(int p){return (locked>>p)&1u;}
 static void tap_knob(int p,long long now){if(tap_param==p&&now-last_tap<=350){values[p]=defaults[p];tap_param=-1;}else{tap_param=p;last_tap=now;}}
-static void randomize_sound(void){for(int p=0;p<PARAMS;p++){if(p==VOLUME||p==WARMTH||p==DJ_DEPTH||p==KEY||p==SCALE||is_locked(p))continue;int v=defaults[p]+rand()%41-20;values[p]=v<0?0:v>100?100:v;}}
+static void randomize_sound(void){for(int p=0;p<PARAMS;p++){if(p==VOLUME||p==WARMTH||p==DJ_DEPTH||p==COMPOSITION||p==KEY||p==SCALE||is_locked(p))continue;int v=defaults[p]+rand()%41-20;values[p]=v<0?0:v>100?100:v;}}
 enum { BANKS=9 };
 static const int banks[BANKS][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHIMMER,TONE},{RATE,SPREAD,LAYERS,DRIFT},{WOW,FLUTTER,HISS,DRIVE},{PAD_GAIN,GRAIN_GAIN,BELL_GAIN,VOLUME},{KEY,SCALE,WAVEFORM,TEMPO},{PITCH,REVERSE,ROAM,WINDOW},{WIND,ENSEMBLE,LOWCUT,DIFFUSE},{TIMBRE,OCTAVE,STYLE,DJ_DEPTH}};
 static int editing;
@@ -536,8 +536,9 @@ static void draw(long long ms){
  }
  if(factory_open){
  rect(0,0,W,H,0xff101622);center(W/2,18,"FACTORY PRESETS",2,white);
- for(int i=0;i<FACTORY_COUNT;i++){
-  int y=42+i*57,active=i==factory_row;
+ int first=factory_row>=4?factory_row-3:0;
+ for(int i=first;i<FACTORY_COUNT&&i<first+4;i++){
+  int y=42+(i-first)*57,active=i==factory_row;
   rect(24,y,W-48,52,active?0xff38435c:0xff202b3e);
   if(active)rect(24,y,3,52,c);
   if(factory_thumb_ready[i]){
@@ -545,7 +546,7 @@ static void draw(long long ms){
     canvas[(y+3+yy)*W+30+xx]=factory_thumbs[i][yy*FACTORY_THUMB_W+xx];
   }else{
    static const pix colors[]={0xff94728b,0xff434c83,0xff506777,0xff387d83};
-   for(int yy=0;yy<FACTORY_THUMB_H;yy++)rect(30,y+3+yy,FACTORY_THUMB_W,1,blend(colors[i],0xff101622,yy*3));
+   for(int yy=0;yy<FACTORY_THUMB_H;yy++)rect(30,y+3+yy,FACTORY_THUMB_W,1,blend(colors[i%4],0xff101622,yy*3));
    for(int k=0;k<9;k++)rect(36+k*9,y+23+(k%3)*4,5,3,white);
   }
   text(132,y+9,factory_presets[i].name,2,active?c:white);
@@ -630,19 +631,19 @@ static void draw(long long ms){
  plat_show(canvas);
 }
 static int write_extra(FILE *fp){
- if(fprintf(fp,"V8 %d %d %d %llu",page,auto_dj,dj_recycle,(unsigned long long)locked)<0)return 0;
+ if(fprintf(fp,"V9 %d %d %d %llu",page,auto_dj,dj_recycle,(unsigned long long)locked)<0)return 0;
  for(int i=4;i<PARAMS;i++)if(fprintf(fp," %d",values[i])<0)return 0;
  return fprintf(fp," %d\n",quality)>0;
 }
 static void read_extra(FILE *fp){
  int p,v[PARAMS-4],dj=1,recycle=0;unsigned long long locks=0;char mark[8];
- if(fscanf(fp,"%7s%d",mark,&p)!=2||(strcmp(mark,"V2")&&strcmp(mark,"V3")&&strcmp(mark,"V4")&&strcmp(mark,"V5")&&strcmp(mark,"V6")&&strcmp(mark,"V7")&&strcmp(mark,"V8"))||p<0||p>=BANKS)return;
- int count=PARAMS-4;
+ if(fscanf(fp,"%7s%d",mark,&p)!=2||(strcmp(mark,"V2")&&strcmp(mark,"V3")&&strcmp(mark,"V4")&&strcmp(mark,"V5")&&strcmp(mark,"V6")&&strcmp(mark,"V7")&&strcmp(mark,"V8")&&strcmp(mark,"V9"))||p<0||p>=BANKS)return;
+ int count=PARAMS-4-(strcmp(mark,"V9")!=0);
  if(!strcmp(mark,"V2"))count=17;
- else {if(fscanf(fp,"%d",&dj)!=1)return;if(!strcmp(mark,"V3"))count=21;else if(!strcmp(mark,"V4"))count=29;else if(!strcmp(mark,"V6")||!strcmp(mark,"V7")||!strcmp(mark,"V8")){if(fscanf(fp,"%d",&recycle)!=1)return;if((!strcmp(mark,"V7")||!strcmp(mark,"V8"))&&fscanf(fp,"%llu",&locks)!=1)return;}}
+ else {if(fscanf(fp,"%d",&dj)!=1)return;if(!strcmp(mark,"V3"))count=21;else if(!strcmp(mark,"V4"))count=29;else if(!strcmp(mark,"V6")||!strcmp(mark,"V7")||!strcmp(mark,"V8")||!strcmp(mark,"V9")){if(fscanf(fp,"%d",&recycle)!=1)return;if((!strcmp(mark,"V7")||!strcmp(mark,"V8")||!strcmp(mark,"V9"))&&fscanf(fp,"%llu",&locks)!=1)return;}}
  for(int i=0;i<count;i++)if(fscanf(fp,"%d",&v[i])!=1||v[i]<0||v[i]>100)return;
- int q=2;if(!strcmp(mark,"V8")&&(fscanf(fp,"%d",&q)!=1||q<0||q>2))return;quality=q;
- memcpy(values+4,v,(size_t)count*sizeof v[0]);page=p;auto_dj=!!dj;dj_recycle=!!recycle;locked=(uint64_t)locks;
+ int q=2;if((!strcmp(mark,"V8")||!strcmp(mark,"V9"))&&(fscanf(fp,"%d",&q)!=1||q<0||q>2))return;quality=q;
+ values[COMPOSITION]=0;memcpy(values+4,v,(size_t)count*sizeof v[0]);page=p;auto_dj=!!dj;dj_recycle=!!recycle;locked=(uint64_t)locks;
 }
 static int preset_io(int write){
  char path[512],tmp[512];snprintf(path,sizeof path,"%s/preset%d.txt",plat_dir(),preset_slot+1);
@@ -673,7 +674,7 @@ static int share_io(int write){
    if(n<0||(size_t)n>=sizeof path)return 0;
    if(access(path,F_OK)==0)continue;
    FILE *fp=fopen(path,"wx");if(!fp)return 0;
-   int ok=fprintf(fp,"Q2AMBIENT1 %d",scene)>0;
+   int ok=fprintf(fp,"Q2AMBIENT2 %d",scene)>0;
    for(int p=0;p<PARAMS&&ok;p++)ok=fprintf(fp," %d",p==VOLUME?0:values[p])>0;
    if(ok)ok=fputc('\n',fp)!=EOF;
    if(fclose(fp)!=0)ok=0;
@@ -690,10 +691,11 @@ static int share_io(int write){
  if(!ok||memchr(buf,0,len))return 0;
  buf[len]=0;
  const char *cur=buf;
- if(strncmp(cur,"Q2AMBIENT1 ",11)!=0)return 0;
+ int legacy=!strncmp(cur,"Q2AMBIENT1 ",11);
+ if(!legacy&&strncmp(cur,"Q2AMBIENT2 ",11)!=0)return 0;
  cur+=11;
  int v[PARAMS]={0},sc=0;
- for(int p=-1;p<PARAMS;p++){
+ for(int p=-1;p<PARAMS-legacy;p++){
   while(*cur==' '||*cur=='\t'||*cur=='\r'||*cur=='\n')cur++;
   if(*cur<'0'||*cur>'9')return 0;
   int x=0;while(*cur>='0'&&*cur<='9'){x=x*10+*cur++-'0';if(x>100)return 0;}
@@ -875,7 +877,7 @@ int main(int argc,char **argv){
  else if(factory_open){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=factory_row;factory_row=wheel_clamp(factory_row,n,FACTORY_COUNT-1);if(previous!=factory_row)plat_wheel_click();}
  else if(e.kind=='k'&&e.what=='d'){if(e.a==218)apply_factory();else if(e.a==170)factory_open=0;else if(e.a==222)factory_row=wheel_clamp(factory_row,-1,FACTORY_COUNT-1);else if(e.a==223)factory_row=wheel_clamp(factory_row,1,FACTORY_COUNT-1);}
- else if(e.kind=='t'&&e.what=='d'&&e.a>=24&&e.a<W-24&&e.b>=42&&e.b<42+57*FACTORY_COUNT&&(e.b-42)%57<52){factory_row=(e.b-42)/57;apply_factory();}
+ else if(e.kind=='t'&&e.what=='d'&&e.a>=24&&e.a<W-24&&e.b>=42&&e.b<42+57*4&&(e.b-42)%57<52){int row=(factory_row>=4?factory_row-3:0)+(e.b-42)/57;if(row<FACTORY_COUNT){factory_row=row;apply_factory();}}
  }else if(help_open){
   if(e.kind=='w'){int previous=help_page;help_page=wheel_clamp(help_page,wheel_steps(&wheel,e.a,now),HELP_PAGES-1);if(previous!=help_page)plat_wheel_click();}
   else if(e.kind=='k'&&e.what=='d'){if(e.a==170)help_open=0;else if(e.a==218){if(help_page==HELP_PAGES-1)help_open=0;else help_page++;}else if(e.a==222)help_page=wheel_clamp(help_page,-1,HELP_PAGES-1);else if(e.a==223)help_page=wheel_clamp(help_page,1,HELP_PAGES-1);}

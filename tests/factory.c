@@ -4,6 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 int main(void){
+ assert(FACTORY_COUNT>=9);
  for(unsigned i=0;i<FACTORY_COUNT;i++){
   int v[PARAMS],w[PARAMS];for(int j=0;j<PARAMS;j++)v[j]=w[j]=77;
   factory_apply(i,v,UINT64_C(1)<<KEY);factory_apply(i,w,UINT64_C(1)<<KEY);

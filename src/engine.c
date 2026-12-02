@@ -57,7 +57,11 @@ static unsigned revpos;
 static const unsigned revlen[8]={11003,14503,19163,25471,12203,16607,21317,29201};
 static int reverb_lines=8;
 static int voicing[4];
-static unsigned motif_pos,motif_variant;
+static unsigned motif_pos,motif_variant,composition,composition_request,piece_chords;
+static const unsigned char roots[8][8]={{48,53,57,55,48,50,53,55},{48,48,57,53,48,55,53,48},{48,55,57,55,53,48,50,55},{48,48,48,55,48,48,53,48},{48,55,57,52,53,48,50,55},{48,53,48,57,53,48,55,48},{48,50,55,48,48,53,50,48},{48,48,48,48,53,48,48,48}};
+static const unsigned char phrases[8][8]={{0,2,1,2,3,1,2,0},{0,2,0,1,2,1,0,0},{0,1,2,3,2,1,0,2},{0,0,2,0,0,1,0,0},{0,1,2,1,3,2,1,0},{2,1,0,2,3,2,0,1},{0,3,2,1,0,2,3,1},{0,0,1,0,0,2,0,0}};
+static const unsigned char chord_seconds[8]={10,14,5,22,7,13,16,25};
+static const unsigned char note_tenths[8]={18,45,8,70,10,32,40,85};
 static const unsigned char motifs[4][8]={{0,1,2,1,3,2,1,0},{0,2,1,3,2,1,0,1},{1,0,2,3,1,2,0,2},{0,1,3,2,1,0,2,1}};
 static uint32_t pitch_table[128], drift[4], drift_step[4];
 static unsigned chord_length, bell_wait;
@@ -90,7 +94,7 @@ static float harmonic_voice(uint32_t p,uint32_t step,unsigned h){if(step>2147483
 static int chord_note(unsigned s,unsigned c,int voice,int extra_octaves){
  static const unsigned char sc[7][7]={{0,2,4,5,7,9,11},{0,2,3,5,7,8,10},{0,2,4,7,9,0,0},{0,3,5,7,10,0,0},{0,2,3,5,7,9,10},{0,2,4,5,7,9,10},{0,2,4,6,7,9,11}};
  int key=atomic_load(&params[KEY])*12/101,scale=atomic_load(&params[SCALE])*7/101,oct=atomic_load(&params[OCTAVE])*3/101-1;
- int root=notes[s][c][0],len=(scale==2||scale==3)?5:7,pc=root%12,best=0,dist=99;
+ int root=composition?roots[composition-1][c%8]:notes[s][c%4][0],len=(scale==2||scale==3)?5:7,pc=root%12,best=0,dist=99;
  for(int i=0;i<len;i++){int d=pc-sc[scale][i];if(d<0)d=-d;if(d<dist){dist=d;best=i;}}
  int degree=best+2*voice;
  int n=(root/12+oct+extra_octaves+degree/len)*12+key+sc[scale][degree%len];
@@ -174,7 +178,7 @@ int bt_gain(int v){v=clamp(v,0,100);return 65536*(v<50?2*v:18*v-800)/1000;}
 unsigned ambient_quality_rate(int mode){return mode==0?22050u:mode==1?32000u:44100u;}
 void ambient_init(unsigned seed){ambient_init_quality(seed,2);}
 void ambient_init_quality(unsigned seed,int quality){
- reverb_lines=quality==0?4:8;motif_pos=motif_variant=0;
+ reverb_lines=quality==0?4:8;motif_pos=motif_variant=0;composition=composition_request=piece_chords=0;
  dsp_rate=ambient_quality_rate(quality);rate_scale=(float)dsp_rate/FS;time_scale=(float)FS/dsp_rate;
  resample_phase=0;resample_ready=0;memset(resample_a,0,sizeof resample_a);memset(resample_b,0,sizeof resample_b);
  for(int i=0;i<4;i++)diff_taps[i]=(unsigned)(diff_len[i]*rate_scale);
@@ -302,12 +306,14 @@ static void change_chord(unsigned next_scene,unsigned next_chord){
  for(int i=0;i<4;i++){old_phase[i]=phase[i];old_inc[i]=inc[i];inc[i]=pitch_table[voicing[i]];}
  current_scene=next_scene;chord=next_chord;tick=0;
  chord_length=(unsigned)(dsp_rate*(4.f+20.f*(1.f-smooth[TEMPO])))*(85u+rnd()%31u)/100u;
+ if(composition)chord_length=(unsigned)(dsp_rate*chord_seconds[composition-1]*(1.25f-.5f*smooth[TEMPO]))*(90u+rnd()%21u)/100u;
  transition=0;
 }
 static void bell(int n){
  for(int i=0;i<6;i++)if(bells[i].age>=bells[i].len){
  bells[i].phase=0; bells[i].step=chord_step(current_scene,chord,n,1+((rnd()%100)<(unsigned)(smooth[SPREAD]*60)?1:0));
  bells[i].age=0;bells[i].len=dsp_rate*(3u+rnd()%5u);
+ if(composition){bells[i].len=dsp_rate*(composition==3?2u:composition==5?3u:composition==8?8u:5u);}
  bells[i].env=.045f+(rnd()%30)*.001f;bells[i].pan=.5f+((rnd()%1000)/1000.f-.5f)*smooth[SPREAD];break;
  }
 }
@@ -322,6 +328,8 @@ static void render_dsp(short *out,int frames){
  float p[PARAMS];for(int j=0;j<PARAMS;j++)p[j]=atomic_load(&params[j])/100.f;
  float sleep_target=atomic_load(&sleep_gain)/1000.f;
  int on=atomic_load(&playing),hold=atomic_load(&freeze),s=atomic_load(&scene),note=atomic_exchange(&pending,0);
+ unsigned requested_style=(unsigned)atomic_load(&params[COMPOSITION])*10u/101u;
+ if(requested_style!=composition_request&&transition>=TRANSITION){composition_request=requested_style;composition=requested_style==9?1+rnd()%8:requested_style;piece_chords=motif_pos=0;bell_wait=1;change_chord((unsigned)s,0);}
  if((unsigned)s!=current_scene&&transition>=TRANSITION)change_chord((unsigned)s,0);
  unsigned key=(unsigned)atomic_load(&params[KEY]),scale=(unsigned)atomic_load(&params[SCALE]),octave=(unsigned)atomic_load(&params[OCTAVE]);
  if((key!=tune_key||scale!=tune_scale||octave!=tune_octave)&&transition>=TRANSITION){tune_key=key;tune_scale=scale;tune_octave=octave;change_chord(current_scene,chord);}
@@ -338,8 +346,8 @@ static void render_dsp(short *out,int frames){
   if((f&7)==0)for(int j=0;j<PARAMS;j++)smooth[j]+=(p[j]-smooth[j])*(.003993f*time_scale);
   wave_select=smooth[WAVEFORM]*3.f;
   level+=((float)on-level)*(.0001f*time_scale);
-  if(on&&!hold&&++tick>=chord_length&&transition>=TRANSITION)change_chord(current_scene,(chord+1)%4);
-  if(on&&!hold&&bell_wait>0&&--bell_wait==0){if(smooth[RATE]>.001f)bell(next_motif());bell_wait=(unsigned)(dsp_rate*(.6f+8.f*(1-smooth[RATE]))*(.7f+(rnd()%601)/1000.f));}
+  if(on&&!hold&&++tick>=chord_length&&transition>=TRANSITION){if(composition_request==9&&++piece_chords>=16){composition=1+(composition+rnd()%7)%8;piece_chords=motif_pos=0;}change_chord(current_scene,(chord+1)%(composition?8:4));}
+  if(on&&!hold&&bell_wait>0&&--bell_wait==0){if(composition){unsigned step=motif_pos++%8;unsigned k=composition-1;if(smooth[RATE]>.001f&&((composition!=4&&composition!=8)||step%3==0))bell(phrases[k][step]);bell_wait=(unsigned)(dsp_rate*(note_tenths[k]*.1f)*(1.5f-smooth[RATE])*(.85f+(rnd()%301)/1000.f));}else{if(smooth[RATE]>.001f)bell(next_motif());bell_wait=(unsigned)(dsp_rate*(.6f+8.f*(1-smooth[RATE]))*(.7f+(rnd()%601)/1000.f));}}
   for(int j=0;j<3;j++)mood[j]+=(((unsigned)j==current_scene?1.f:0.f)-mood[j])*(.00002f*time_scale);
   if(on&&!hold&&smooth[DENSITY]>.001f&&grainwait++>=(unsigned)(dsp_rate*(.04f+1.76f*(1-smooth[DENSITY])*(1-smooth[DENSITY])))){grainwait=0;grain((int)(rnd()%4));}
   float a=0,b=0;

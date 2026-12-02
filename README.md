@@ -1,6 +1,6 @@
 # Q2 Ambient
 
-An independent GPL-3.0-only ambient instrument for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). Inspired by autonomous ambient instruments; no Startide source, binaries or assets are used.
+An independent ambient instrument for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). Based on music engine from Groovebox. 
 
 ## Installation
 

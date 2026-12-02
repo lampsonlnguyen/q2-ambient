@@ -74,7 +74,7 @@ static int wallpaper,wall_mode,wall_cached=-1,wall_picker,wall_previous,wall_pre
 static int wall_count,wall_valid;
 #define WALL_COUNT wall_count
 static unsigned short wall_pixels[ART_W*ART_H];
-static int wall_ids[WALL_CAPACITY],wall_portrait[WALL_CAPACITY];
+static int wall_ids[WALL_CAPACITY],wall_portrait[WALL_CAPACITY],wall_built_in[WALL_CAPACITY];
 static char wall_names[WALL_CAPACITY][53],wall_paths[WALL_CAPACITY][WALL_PATH_LEN];
 static int wall_id(const char *stem){
  if(!strcasecmp(stem,"custom"))return 6;
@@ -107,13 +107,14 @@ static int wall_find_id(int id){
 static void wall_add(const char *relative,int id,int portrait,const char *name){
  if(WALL_COUNT>=WALL_CAPACITY||strlen(relative)>=WALL_PATH_LEN||wall_find_path(relative)>=0)return;
  int i=wall_count++;
- strcpy(wall_paths[i],relative);wall_ids[i]=id;wall_portrait[i]=portrait;
+ strcpy(wall_paths[i],relative);wall_ids[i]=id;wall_portrait[i]=portrait;wall_built_in[i]=0;
  size_t k=0;for(;name[k]&&k<sizeof wall_names[i]-1;k++){
   unsigned char c=(unsigned char)name[k];wall_names[i][k]=(c>=32&&c<127)?(char)c:' ';
  }
  wall_names[i][k]=0;
 }
 static int wall_order(int a,int b){
+ if(wall_built_in[a]!=wall_built_in[b])return wall_built_in[a]>wall_built_in[b];
  int ia=wall_ids[a]<0?100000:wall_ids[a],ib=wall_ids[b]<0?100000:wall_ids[b];
  if(ia!=ib)return ia<ib;
  return strcmp(wall_paths[a],wall_paths[b])<0;
@@ -122,6 +123,7 @@ static void wall_sort(void){
  for(int i=1;i<WALL_COUNT;i++)for(int j=i;j>0&&wall_order(j,j-1);j--){
   int t=wall_ids[j];wall_ids[j]=wall_ids[j-1];wall_ids[j-1]=t;
   t=wall_portrait[j];wall_portrait[j]=wall_portrait[j-1];wall_portrait[j-1]=t;
+  t=wall_built_in[j];wall_built_in[j]=wall_built_in[j-1];wall_built_in[j-1]=t;
   char p[WALL_PATH_LEN],n[53];memcpy(p,wall_paths[j],sizeof p);memcpy(wall_paths[j],wall_paths[j-1],sizeof p);memcpy(wall_paths[j-1],p,sizeof p);
   memcpy(n,wall_names[j],sizeof n);memcpy(wall_names[j],wall_names[j-1],sizeof n);memcpy(wall_names[j-1],n,sizeof n);
  }
@@ -171,6 +173,22 @@ static void scan_wallpapers(void){
    }
   }
   wall_add(relative,id,0,label);
+ }
+ if(wall_full_path(path,sizeof path,"wallpapers/built-in-wallpapers.txt")){
+  FILE *list=fopen(path,"r");
+  if(list){
+   char name[184];
+   while(fgets(name,sizeof name,list)){
+    size_t end=strcspn(name,"\r\n");
+    if(!name[end])break;
+    name[end]=0;
+    if(!wall_filename_ok(name))continue;
+    snprintf(relative,sizeof relative,"wallpapers/%.180s",name);
+    int i=wall_find_path(relative);
+    if(i>=0)wall_built_in[i]=1;
+   }
+   fclose(list);
+  }
  }
  wall_sort();int prev=wall_find_path(previous);if(prev>=0)wallpaper=prev;
 }

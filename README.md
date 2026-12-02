@@ -9,9 +9,10 @@ Install Ambient through Q2 Pod's App Store when available, or extract the entire
 ## Features and controls
 
 - Nine banks of 36 sound controls, evolving harmony, granular synthesis, original instrument models, reverb, shimmer, analog tape effects, Auto DJ, live pads and retrospective recording.
-- Tap a knob and turn the clickwheel to adjust it; double-tap to reset it. Menu → Lock Selected protects a parameter from automated changes.
-- Previous/Next changes banks; Centre plays a chord note. Short Return selects the next knob; hold Return to save and exit.
-- Tap Menu in the upper-right corner for presets, samples, recording, sleep timer, quality, wallpapers and Quick Start.
+- Scroll the clickwheel to navigate all knobs across banks. Press Centre to enter adjustment, scroll to change the value, and press Centre again to finish. Tap a knob to adjust it; double-tap to reset it. Menu → Lock Selected protects a parameter from automated changes.
+- Short Return opens the menu from the main screen, backs out of menus or leaves adjustment; hold Return to save and exit. Centre still plays a chord note in Live Mode.
+- Tap Menu in the upper-right corner to open the wallpaper-backed overlay for quick controls, presets, samples, recording, sleep timer, quality, wallpapers and Quick Start.
+- The first two menu rows are Brightness and Volume. Select with the wheel, press Centre to edit, scroll to adjust, then press Centre or Return to leave adjustment. Touching a slider also sets its value. Volume adjusts Ambient's own master sound parameter, subject to the startup system gain. Brightness uses a writable Linux backlight sysfs device when available, with a 5% adjustment floor; unsupported devices report unavailable. The firmware may restore its own brightness setting on exit. Physical Q2 compatibility is not yet verified.
 - Tap artwork to hide controls; tap again to restore. Controls also hide after 20 seconds of listening.
 - FREEZE holds progression, AUTO controls automatic scene changes, PLAY/PAUSE controls transport. Live Mode offers four note pads; Tape View displays twelve dials per category.
 - Sleep timer: Off, 15, 30, 60 or 120 minutes; fades during the final minute, then pauses playback.
@@ -104,7 +105,7 @@ Only unfinished work is listed below. Implemented features are described in the 
 | Milestone | Remaining work |
 |---|---|
 
-| V6.6 | Community release, compatibility checks, documentation and automated validation |
+| V7 | Menu/control refinements, quick-control hardware validation, relaxation and playback improvements |
 
 ### Future milestones
 

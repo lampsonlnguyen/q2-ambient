@@ -307,9 +307,22 @@ static void menu_close_or_back(void){
 static void menu_reset(void){menu=1;menu_level=MENU_ROOT;menu_row=0;quick_edit=0;}
 static int factory_open,factory_row;
 static int help_open,help_page;
-#define HELP_PAGES 4
-static const char *help_titles[]={"GUIDE","CONTROLS","YOUR SOUND","RELAX AND LISTEN"};
-static const char *help_lines[HELP_PAGES][4]={{"MENU - PRESETS - FACTORY PRESETS","PICK A SOUND WITH THE WHEEL","PRESS CENTRE TO APPLY","YOUR PERSONAL PRESETS STAY SAFE"},{"WHEEL BROWSES KNOBS AND BANKS","CENTRE TO EDIT, CENTRE TO FINISH","RETURN OPENS OR CLOSES MENU","HOLD RETURN TO EXIT AMBIENT"},{"AUTO DJ EVOLVES YOUR SOUND","LOCK SELECTED PROTECTS A KNOB","TAP A KNOB TWICE TO RESET","SAVE PRESET TO KEEP YOUR SOUND"},{"ANIMATE DIAL AUTO MATCHES ART","ANIMATE OFF SAVES VISUAL WORK","TAP ART TO HIDE THE CONTROLS","MENU SLEEP SETS A FADE TIMER"}};
+#define HELP_PAGES 6
+static const char *help_titles[HELP_PAGES]={"HOME","SOUND CONTROLS","MUSIC PRESETS","ANIMATION","WALLPAPERS","RELAX & LISTEN"};
+static const char *help_labels[HELP_PAGES][4]={
+ {"RETURN","CLICKWHEEL","CENTRE","SWIPE LEFT / RIGHT"},
+ {"WHEEL","CENTRE","PREV / NEXT","RETURN"},
+ {"FACTORY PRESETS","AUTO MIX","AUTO DJ","PERSONAL PRESETS"},
+ {"TYPE","DENSITY","SPEED","AUTO / RANDOM"},
+ {"INTERVAL","AUTO OFF","SWIPE","CROSSFADE"},
+ {"DOUBLE CENTRE","WAKE SCREEN","SLEEP TIMER","HOLD RETURN"}};
+static const char *help_lines[HELP_PAGES][4]={
+ {"Open or close the menu","Adjust listening volume","Show the four sound knobs","Browse wallpapers"},
+ {"Select a knob or change its value","Edit a knob / finish editing","Switch sound sections","Leave editing or hide controls"},
+ {"Menu > Presets > Factory Presets","Evolving musical compositions","Gradually evolves your sound","Save and reload your own settings"},
+ {"Choose a visual effect","Adjust how heavy the effect is","Adjust the animation rate","Enable rotation / shuffle order"},
+ {"Set 5 seconds to 30 min or Never","Keep the current wallpaper","Manually browse the collection","Smooth two-second transitions"},
+ {"Turn off display; keep music playing","Press a button, wheel or tap","Set a fade timer from the menu","Save and exit Ambient"}};
 static char sample_paths[SAMPLE_SLOTS][512];
 static int sample_count, sample_index;
 #define PACK_SLOTS 16
@@ -606,10 +619,23 @@ static void draw(long long ms){
  plat_show(canvas);return;
  }
  if(help_open){
-  rect(0,0,W,H,0xff101622);center(W/2,28,help_titles[help_page],2,white);
-  for(int i=0;i<4;i++)center(W/2,86+i*32,help_lines[help_page][i],1,white);
-  char progress[24];snprintf(progress,sizeof progress,"PAGE %d OF %d",help_page+1,HELP_PAGES);center(W/2,242,progress,1,c);
-  center(W/2,270,"WHEEL BROWSE  CENTRE NEXT",1,muted);center(W/2,290,"RETURN CLOSE",1,muted);plat_show(canvas);return;
+  landscape(ms,0,H);tint(0,H,0xff101622,155);
+  center(W/2,15,"GUIDE",2,white);
+  rect(294,12,42,24,0xff202b3e);center(315,21,"CLOSE",1,c);
+  center(W/2,43,help_titles[help_page],1,c);
+  for(int i=0;i<4;i++){
+   int y=57+i*43;
+   for(int yy=y;yy<y+39;yy++)for(int xx=38;xx<W-38;xx++)canvas[yy*W+xx]=blend(canvas[yy*W+xx],0xff202b3e,210);
+   rect(38,y,3,39,c);
+   text(51,y+7,help_labels[help_page][i],1,c);
+   text(51,y+23,help_lines[help_page][i],1,white);
+  }
+  char progress[24];snprintf(progress,sizeof progress,"%d / %d",help_page+1,HELP_PAGES);center(W/2,235,progress,1,muted);
+  for(int i=0;i<HELP_PAGES;i++)rect(W/2-HELP_PAGES*7+i*14,249,10,3,i==help_page?c:0xff566078);
+  rect(46,263,112,27,0xff202b3e);rect(W-158,263,112,27,0xff38435c);
+  center(102,273,"PREVIOUS",1,help_page?white:muted);
+  center(W-102,273,help_page==HELP_PAGES-1?"DONE":"NEXT",1,c);
+  center(W/2,301,"WHEEL BROWSE  CENTRE NEXT",1,muted);plat_show(canvas);return;
  }
  if(menu){
  landscape(ms,0,H);tint(0,H,0xff101622,155);static const char *titles[]={"AMBIENT MENU","PRESETS","ADVANCED","SOUND DESIGN","PERFORMANCE","SETTINGS","PERSONAL PRESET"};center(W/2,18,titles[menu_level],2,white);rect(294,12,42,24,0xff202b3e);center(315,21,"CLOSE",1,c);
@@ -954,7 +980,7 @@ int main(int argc,char **argv){
  }else if(help_open){
   if(e.kind=='w'){int previous=help_page;help_page=wheel_clamp(help_page,wheel_steps(&wheel,e.a,now),HELP_PAGES-1);if(previous!=help_page)plat_wheel_click();}
   else if(e.kind=='k'&&e.what=='d'){if(e.a==170)help_open=0;else if(e.a==218){if(help_page==HELP_PAGES-1)help_open=0;else help_page++;}else if(e.a==222)help_page=wheel_clamp(help_page,-1,HELP_PAGES-1);else if(e.a==223)help_page=wheel_clamp(help_page,1,HELP_PAGES-1);}
-  else if(e.kind=='t'&&e.what=='d'&&e.b>=250){if(e.b>=285||help_page==HELP_PAGES-1)help_open=0;else help_page++;}
+  else if(e.kind=='t'&&e.what=='d'){if(e.a>=294&&e.a<336&&e.b>=12&&e.b<36)help_open=0;else if(e.b>=263&&e.b<290){if(e.a>=46&&e.a<158)help_page=wheel_clamp(help_page,-1,HELP_PAGES-1);else if(e.a>=W-158&&e.a<W-46){if(help_page==HELP_PAGES-1)help_open=0;else help_page++;}}}
   }else if(menu){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=menu_row;if(quick_edit){if(n)quick_adjust((menu_item(menu_row)==0?brightness:values[VOLUME])+n);}else{menu_row=wheel_clamp(menu_row,n,menu_count()-1);if(previous!=menu_row)plat_wheel_click();}}
  else if(e.kind=='t'&&e.what=='d'){if(e.a>=294&&e.a<336&&e.b>=12&&e.b<36){quick_edit=0;menu=0;}else if(e.a>=MENU_LEFT&&e.a<W-MENU_LEFT&&e.b>=MENU_TOP&&e.b<MENU_TOP+MENU_STEP*MENU_VISIBLE){int first=menu_row>=MENU_VISIBLE?menu_row-MENU_VISIBLE+1:0;int row=first+(e.b-MENU_TOP)/MENU_STEP;if(row<menu_count()){if(menu_item(row)==0||menu_item(row)==1){if(row!=menu_row)quick_edit=0;menu_row=row;if(menu_item(row)==0&&brightness<0){message="BRIGHTNESS UNAVAILABLE";}else{quick_edit=1;quick_adjust((e.a-MENU_LEFT)*100/(W-2*MENU_LEFT));}}else{quick_edit=0;menu_row=row;menu_action(menu_row);}}}}

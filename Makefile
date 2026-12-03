@@ -46,6 +46,8 @@ check:
 	./build/host/wheel
 	cc $(CFLAGS) -Isrc tests/keytone.c -o build/host/keytone
 	./build/host/keytone
+	cc $(CFLAGS) -fsanitize=address,undefined -Isrc tests/look.c -o build/host/look
+	./build/host/look
 	cc $(CFLAGS) -Isrc tests/factory.c -o build/host/factory
 	./build/host/factory
 	cc $(CFLAGS) -fsanitize=address,undefined -Isrc tests/environment.c -o build/host/environment

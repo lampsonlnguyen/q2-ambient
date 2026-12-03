@@ -10,11 +10,7 @@
         "#F6E9C7"
       ],
       "wallpapers": [
-        "Forest Cabin.png",
-        "Golden Lake.png",
-        "Iceland Waterfall.png",
-        "Mist Forest.png",
-        "Misty Lake.png"
+        "Mist Forest.png"
       ]
     },
     "Gentle Yoga": {
@@ -27,11 +23,7 @@
         "#FFDFA6"
       ],
       "wallpapers": [
-        "Alpenglow.png",
-        "Alpine Dawn.png",
-        "Golden Peaks.png",
-        "Lavender Fields.png",
-        "Sunlit Meadow.png"
+        "Lavender Fields.png"
       ]
     },
     "Deep Meditation": {
@@ -44,11 +36,7 @@
         "#D8D8ED"
       ],
       "wallpapers": [
-        "Aurora Lake.png",
-        "Glacier.png",
-        "Huangshan.png",
-        "Moonlit Lake.png",
-        "Moonlit Shore.png"
+        "Moonlit Lake.png"
       ]
     },
     "Deep Sleep": {
@@ -61,12 +49,7 @@
         "#B1C8DA"
       ],
       "wallpapers": [
-        "Aurora Cabin.png",
-        "Aurora Ice.png",
-        "Frozen Lake.png",
-        "Moon Cove.png",
-        "Moonlit Cabin.png",
-        "Twilight Cabin.png"
+        "Aurora Ice.png"
       ]
     },
     "Summer": {
@@ -79,12 +62,7 @@
         "#FFF0B0"
       ],
       "wallpapers": [
-        "Desert Camp.png",
-        "Desert Dawn.png",
-        "Dusk Lake.png",
-        "Giza.png",
-        "Sahara.png",
-        "Stargazer.png"
+        "Dusk Lake.png"
       ]
     },
     "Zen Garden": {
@@ -97,12 +75,6 @@
         "#F7D9BA"
       ],
       "wallpapers": [
-        "Alpine Village.png",
-        "Fuji.png",
-        "Rice Terraces.png",
-        "Sakura Lake.png",
-        "Sigiriya.png",
-        "Yosemite.png",
         "Zen Garden.png"
       ]
     },
@@ -116,8 +88,6 @@
         "#E5B8FB"
       ],
       "wallpapers": [
-        "Astronaut.png",
-        "Purple Galaxy.png",
         "Saturn.png"
       ]
     },
@@ -131,10 +101,6 @@
         "#F9C787"
       ],
       "wallpapers": [
-        "Autumn Cabin.png",
-        "Autumn Road.png",
-        "Hoi An.png",
-        "Rainy Cabin.png",
         "Rainy Cafe.png"
       ]
     },
@@ -148,9 +114,6 @@
         "#F7E3B5"
       ],
       "wallpapers": [
-        "Bungalows.png",
-        "Coral Reef.png",
-        "Tropical Sunset.png",
         "Vietnam Beach.png"
       ]
     }

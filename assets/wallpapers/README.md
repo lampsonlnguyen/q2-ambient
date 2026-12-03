@@ -1,12 +1,12 @@
 # Q2 Ambient wallpaper assets
 
-Keep all source wallpapers directly in this folder. Use unique, descriptive names like `Hoi An.png`. The picker shows the filename without its extension.
+Ambient bundles one wallpaper per factory preset. Keep those nine source PNGs directly in this folder. Additional artwork belongs in the separate [Q2 Wallpapers library](https://github.com/lampsonlnguyen/q2-wallpapers) so users can download it separately. Use unique, descriptive names like `Hoi An.png`. The picker shows the filename without its extension.
 
 ## Factory preset themes
 
 [wallpaper-themes.json](wallpaper-themes.json) records each theme's factory preset, default wallpaper, four-color palette in hex, and member filenames. For example, **Summer** is the artwork theme for the **Auto Mix** audio preset, which uses `Dusk Lake.png` by default.
 
-The build validates theme membership and packages preset defaults as `preset-wallpapers.tsv`. Change `default_wallpaper` in the JSON to another image in the same group, then rebuild and install the package. The app uses that default for the preset preview and when applying the preset. If the packaged setting or artwork is missing, the app falls back to [the built-in defaults](../../src/factory.h). The palette values describe the artwork, and the picker shows one combined list.
+The build validates theme membership and packages preset defaults as `preset-wallpapers.tsv`. To replace a preset wallpaper, update both `default_wallpaper` and its single entry in `wallpapers`, then rebuild and install the package. The app uses that default for the preset preview and when applying the preset. If the packaged setting or artwork is missing, the app falls back to [the built-in defaults](../../src/factory.h). The palette values describe the artwork, and the picker shows one combined list.
 
 ## Building and importing
 

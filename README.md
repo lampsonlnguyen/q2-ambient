@@ -144,3 +144,7 @@ Q2 platform, SDL host adapter, ALSA backend and startup adapted from DiamondBond
 
 ### System language
 Ambient reads the active shared `/mnt/data/q2-lang-<code>.tsv` language pack from q2-langs. Missing labels and unsupported glyphs fall back to English. No app-local translation tables are shipped.
+
+### Shared wallpaper packs
+
+Install the standalone [Q2 Wallpapers](https://github.com/lampsonlnguyen/q2-wallpapers) card app to download collections. Ambient discovers completed packs under `/mnt/mmc/lockscreenimage/packs/` on launch and when the wallpaper picker opens. Native lock-screen images at the root of `lockscreenimage` are ignored. Shared packs remain on the card when either app is updated; Ambient never writes into them. Existing bundled and private wallpapers continue to work. Up to 512 wallpapers are selectable.

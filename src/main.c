@@ -140,8 +140,8 @@ static void animation_adjust(int n);
 static void centre_action(void);
 #define SAMPLE_SLOTS 8
 /* Dynamic catalog: only existing, correctly sized regular files are selectable. */
-#define WALL_CAPACITY 128
-#define WALL_PATH_LEN 240
+#define WALL_CAPACITY 512
+#define WALL_PATH_LEN 384
 #define ART_W 320
 #define ART_H 375
 static int wallpaper,wall_mode,wall_cached=-1,wall_picker,wall_previous,wall_previous_mode;
@@ -170,7 +170,10 @@ static int wall_filename_ok(const char *s){
  return 1;
 }
 static int wall_full_path(char *out,size_t n,const char *relative){
- int k=snprintf(out,n,"%s/%s",plat_dir(),relative);return k>=0&&(size_t)k<n;
+ const char *prefix="shared/";int k;
+ if(!strncmp(relative,prefix,strlen(prefix)))k=snprintf(out,n,"%s/lockscreenimage/packs/%s",plat_media(),relative+strlen(prefix));
+ else k=snprintf(out,n,"%s/%s",plat_dir(),relative);
+ return k>=0&&(size_t)k<n;
 }
 static int wall_regular(const char *path,off_t size){
  struct stat st;return !lstat(path,&st)&&S_ISREG(st.st_mode)&&st.st_size==size;
@@ -216,6 +219,39 @@ static void wall_sort(void){
   char p[WALL_PATH_LEN],n[53];memcpy(p,wall_paths[j],sizeof p);memcpy(wall_paths[j],wall_paths[j-1],sizeof p);memcpy(wall_paths[j-1],p,sizeof p);
   memcpy(n,wall_names[j],sizeof n);memcpy(wall_names[j],wall_names[j-1],sizeof n);memcpy(wall_names[j-1],n,sizeof n);
  }
+}
+/* Only store-managed pack directories are scanned. Native lock-screen images
+ * at the root of lockscreenimage are never imported or modified. */
+static int shared_token(const char *s,size_t max){
+ size_t n=strlen(s);if(!n||n>max||strstr(s,".."))return 0;
+ if(!((*s>='a'&&*s<='z')||(*s>='A'&&*s<='Z')||(*s>='0'&&*s<='9')))return 0;
+ for(;*s;s++)if(!((*s>='a'&&*s<='z')||(*s>='A'&&*s<='Z')||(*s>='0'&&*s<='9')||*s=='-'||*s=='_'||*s=='.'))return 0;
+ return 1;
+}
+static int wall_directory(const char *path){struct stat st;return !lstat(path,&st)&&S_ISDIR(st.st_mode);}
+static void scan_shared_wallpapers(void){
+ char root[512],dir[512],relative[WALL_PATH_LEN],path[512],marker[512];
+ int k=snprintf(root,sizeof root,"%s/lockscreenimage",plat_media());
+ if(k<0||(size_t)k>=sizeof root||!wall_directory(root))return;
+ if(!wall_full_path(root,sizeof root,"shared/")||!wall_directory(root))return;
+ DIR *packs=opendir(root);if(!packs)return;struct dirent *p;
+ while(WALL_COUNT<WALL_CAPACITY&&(p=readdir(packs))){
+  if(!shared_token(p->d_name,129))continue;
+  k=snprintf(relative,sizeof relative,"shared/%.129s",p->d_name);
+  if(k<0||(size_t)k>=sizeof relative||!wall_full_path(dir,sizeof dir,relative)||!wall_directory(dir))continue;
+  k=snprintf(marker,sizeof marker,"%s/.pack",dir);
+  if(k<0||(size_t)k>=sizeof marker)continue;
+  struct stat st;if(lstat(marker,&st)||!S_ISREG(st.st_mode)||st.st_size<65||st.st_size>1024)continue;
+  DIR *images=opendir(dir);if(!images)continue;struct dirent *e;
+  while(WALL_COUNT<WALL_CAPACITY&&(e=readdir(images))){
+   const char *name=e->d_name;if(!wall_filename_ok(name)||!shared_token(name,136))continue;
+   const char *ext=strrchr(name,'.');if(!ext||strcmp(ext,".rgb565")||ext==name)continue;
+   k=snprintf(relative,sizeof relative,"shared/%.129s/%.136s",p->d_name,name);
+   if(k<0||(size_t)k>=sizeof relative||!wall_full_path(path,sizeof path,relative)||!wall_regular(path,sizeof wall_pixels))continue;
+   char stem[181];size_t n=(size_t)(ext-name);memcpy(stem,name,n);stem[n]=0;
+   wall_add(relative,-1,0,stem);
+  }closedir(images);
+ }closedir(packs);
 }
 static void scan_wallpapers(void){
  char previous[WALL_PATH_LEN]="";
@@ -279,6 +315,7 @@ static void scan_wallpapers(void){
    fclose(list);
   }
  }
+ scan_shared_wallpapers();
  wall_sort();int prev=wall_find_path(previous);if(prev>=0)wallpaper=prev;
 }
 static void save_wall(void){

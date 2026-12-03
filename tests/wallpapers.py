@@ -169,3 +169,32 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not (d/"preset1.txt").exists()
 
 print("Factory gallery and personal slot navigation passed")
+
+# Standalone Wallpapers app installs data-only collections under lockscreenimage/packs.
+# Native lock-screen images, unmarked folders and incomplete staging are not imported.
+with tempfile.TemporaryDirectory() as tmp:
+    import os
+    d=Path(tmp)
+    shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    (d/"wallpapers").mkdir()
+    (d/"wallpapers"/"Local.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
+    shared=d/"lockscreenimage"
+    pack=shared/"packs"/"space-1"
+    pack.mkdir(parents=True)
+    (pack/".pack").write_text("a"*64+"\n")
+    (pack/"space-moon.rgb565").write_bytes(struct.pack("<H",0x07e0)*120000)
+    (shared/"native.rgb565").write_bytes(struct.pack("<H",0x001f)*120000)
+    Image.new("RGB",(375,320),"blue").save(shared/"native.png")
+    pending=shared/"packs"/".stage-unfinished"
+    pending.mkdir()
+    (pending/".pack").write_text("a"*64+"\n")
+    (pending/"other.rgb565").write_bytes(struct.pack("<H",0x001f)*120000)
+    script=d/"shared.txt"
+    script.write_text("0 shot first\n100 t d 300 126\n120 t u 70 126\n2200 shot downloaded\n2300 t d 300 126\n2320 t u 70 126\n4400 shot wrap\n")
+    env=dict(os.environ,AMBIENT_MEDIA=str(d))
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True,env=env)
+    for name,rgb in [("first",(0,255,0)),("downloaded",(255,0,0)),("wrap",(0,255,0))]:
+        assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==rgb,name
+    assert (d/"wallpaper.txt").read_text().splitlines()[1]=="shared/space-1/space-moon.rgb565"
+    assert (shared/"native.png").exists()
+print("Shared packs discovered; native lock-screen images and staging ignored")

@@ -66,11 +66,11 @@ static int hidden=1, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 /* Visible menus map to the existing action IDs, preserving all sound features. */
 enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL };
-enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, OPEN_PIXEL };
+enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, OPEN_PIXEL, EXIT_APP };
 static int menu_level,menu_parent_row[8];
-static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,OPEN_PIXEL};
+static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,OPEN_PIXEL,EXIT_APP};
 static int pixel_enabled,pixel_size=4,pixel_colors=32,pixel_dither=1;
-static int wallpaper_jump_pending, wallpaper_jump_exit;
+static int wallpaper_jump_pending, wallpaper_jump_exit, exit_pending;
 static int wallpaper_jump_supported(void){
  const char *path=getenv("AMBIENT_ADDON_CAPS");if(!path||!*path)path="/tmp/q2-addon.caps";
  FILE *f=fopen(path,"r");if(!f)return 0;char line[2048];int ok=0;
@@ -855,6 +855,7 @@ static page_row_t menu_line(int action,long long ms){
  case OPEN_PERFORMANCE:r.label="Performance";r.opens=1;break;
  case OPEN_SETTINGS:r.label="Settings";r.opens=1;break;
  case OPEN_PIXEL:r.label="Wallpaper Controls";r.value=on_off(pixel_enabled);r.opens=1;break;
+ case EXIT_APP:r.label="Exit";break;
  default:r.label="Download More Wallpapers";r.opens=1;break;
  }
  r.label=ui_tr(r.label);return r;
@@ -908,7 +909,7 @@ static void draw(long long ms){
  if(menu){
   static const char *titles[]={"Ambient","Presets","Advanced","Sound Design","Performance","Settings","Personal"};
   char slot[24];snprintf(slot,sizeof slot,"Personal %d",preset_slot+1);
-  int count;const int *entries=menu_entries(&count);page_row_t rows[8];
+  int count;const int *entries=menu_entries(&count);page_row_t rows[sizeof menu_root/sizeof *menu_root];
   for(int i=0;i<count;i++)rows[i]=menu_line(entries[i],ms);
   page_list(canvas,&look,menu_level==MENU_PERSONAL?slot:ui_tr(titles[menu_level]),0,rows,count,menu_row);
   if(ask){const char *items[]={ui_tr("Cancel"),ui_tr("Replace")};char title[32];snprintf(title,sizeof title,"Replace Personal %d?",preset_slot+1);page_popup(canvas,&look,title,items,2,ask_row);}
@@ -1069,6 +1070,7 @@ static void menu_action(int row){
  message="";
  int count;const int *entries=menu_entries(&count);if(row<0||row>=count)return;
  int action=entries[row];
+ if(action==EXIT_APP){exit_pending=1;return;}
  if(action==OPEN_PIXEL){ambient_notes_off();touch_note=key_note=-1;live_mode=tape_view=0;animation_page=2;selected=0;editing=0;hidden=0;menu=0;quick_edit=0;return;}
  if(action==DOWNLOAD_WALLPAPERS){if(wallpaper_jump_supported()){wallpaper_jump_pending=1;say("Opening Wallpapers");}else say(wallpapers_installed()?"Open Wallpapers from Apps":"Find it in the App Store");return;}
  if(action>=PERSONAL_1&&action<=PERSONAL_4){preset_slot=action-PERSONAL_1;menu_parent_row[MENU_PERSONAL]=row;menu_level=MENU_PERSONAL;menu_row=0;quick_edit=0;return;}
@@ -1195,6 +1197,11 @@ int main(int argc,char **argv){
  if(e.kind=='k'&&e.what=='u'&&e.a==218&&key_note>=0){ambient_note_off(key_note);key_note=-1;}
  if(e.kind=='t'&&e.what=='d'){swipe_x=-1;swipe_moved=0;swipe_from_hidden=0;}
  if(e.kind=='q')done=1;
+ else if(exit_pending){
+  /* Exit on release so the firmware does not receive the remaining key or touch. */
+  if((e.kind=='k'&&e.a==218&&e.what=='u')||(e.kind=='t'&&e.what=='u'))done=1;
+  else if(e.kind=='k'&&e.a==170&&e.what=='d')exit_pending=0;
+ }
  else if(wallpaper_jump_pending){
   if((e.kind=='k'&&e.a==218&&e.what=='u')||(e.kind=='t'&&e.what=='u')){wallpaper_jump_exit=1;done=1;}
   else if(e.kind=='k'&&e.a==170&&e.what=='d'){wallpaper_jump_pending=0;message="";}

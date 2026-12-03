@@ -386,3 +386,19 @@ with tempfile.TemporaryDirectory() as tmp:
     assert Image.open(d/"frames/filtered.ppm").convert("RGB").getpixel((180,150))!=(19,73,141)
     assert p.read_bytes()==original
 print("Wallpaper dial controls, live artwork and rotation buttons passed")
+
+# Exit from the menu uses the normal saved-session shutdown path.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    (d/"wallpapers").mkdir()
+    (d/"wallpapers"/"Exit.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
+    script=d/"exit.txt"
+    lines=["0 k d 170","20 k u 170"]
+    for i in range(8):lines.append(f"{100+i*100} w -28")
+    lines += ["1000 k d 218","1020 k u 218","1200 shot should_not_exist"]
+    script.write_text("\n".join(lines)+"\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    assert not (d/"frames/should_not_exist.ppm").exists()
+    assert (d/"state.txt").exists()
+    assert "wallpapers/Exit.rgb565" in (d/"wallpaper.txt").read_text()
+print("Menu Exit saves session and returns on Centre release")

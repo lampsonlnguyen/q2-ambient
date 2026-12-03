@@ -148,3 +148,7 @@ Ambient reads the active shared `/mnt/data/q2-lang-<code>.tsv` language pack fro
 ### Shared wallpaper packs
 
 Install the standalone [Q2 Wallpapers](https://github.com/lampsonlnguyen/q2-wallpapers) card app to download collections. Ambient discovers completed packs under `/mnt/mmc/lockscreenimage/packs/` on launch and when the wallpaper picker opens. Native lock-screen images at the root of `lockscreenimage` are ignored. Shared packs remain on the card when either app is updated; Ambient never writes into them. Existing bundled and private wallpapers continue to work. Up to 512 wallpapers are selectable.
+
+### Wallpaper collections and favorites
+
+In the wallpaper picker, press Play/Pause or tap the filter label to cycle All, Favorites, Downloaded, Built-in and installed collections. Centre confirms the selected image and filter; Return cancels both. Manual browsing and Rotate/Random modes use the selected filter. Match Mood remains independent. Favorites are read from the shared `.favorites.tsv` file created by Q2 Wallpapers. Empty filters do not rotate; select All or a nonempty collection to resume. The filter is saved across launches.

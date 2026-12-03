@@ -15,11 +15,11 @@ static const factory_value factory_meditation[]={{COMPOSITION,41},{SCALE,29},{PA
 static const factory_value factory_sleep[]={{COMPOSITION,81},{PAD_GAIN,50},{BELL_GAIN,15},{GRAIN_GAIN,15},{RATE,12},{TONE,20},{SPACE,85},{DENSITY,10}};
 static const factory_value factory_mix[]={{COMPOSITION,100},{PAD_GAIN,45},{BELL_GAIN,55},{GRAIN_GAIN,30},{RATE,50}};
 static const factory_preset factory_presets[]={
- {"SPA & MASSAGE","SOFT PIANO AND GENTLE PHRASES",0,42,0,factory_spa,sizeof factory_spa/sizeof factory_spa[0]},
+ {"SPA & MASSAGE","SOFT PIANO AND GENTLE PHRASES","Mist Forest",42,0,factory_spa,sizeof factory_spa/sizeof factory_spa[0]},
  {"GENTLE YOGA","FLOWING ARPEGGIOS","Lavender Fields",39,0,factory_yoga,sizeof factory_yoga/sizeof factory_yoga[0]},
- {"DEEP MEDITATION","SPARSE BELLS AND DRONES",0,42,0,factory_meditation,sizeof factory_meditation/sizeof factory_meditation[0]},
- {"DEEP SLEEP","SLOW QUIET HARMONIES",0,2,2,factory_sleep,sizeof factory_sleep/sizeof factory_sleep[0]},
- {"AUTO MIX","EVOLVING COMPOSITION STYLES",0,41,0,factory_mix,sizeof factory_mix/sizeof factory_mix[0]},
+ {"DEEP MEDITATION","SPARSE BELLS AND DRONES","Moonlit Lake",42,0,factory_meditation,sizeof factory_meditation/sizeof factory_meditation[0]},
+ {"DEEP SLEEP","SLOW QUIET HARMONIES","Aurora Ice",2,2,factory_sleep,sizeof factory_sleep/sizeof factory_sleep[0]},
+ {"AUTO MIX","EVOLVING COMPOSITION STYLES","Dusk Lake",41,0,factory_mix,sizeof factory_mix/sizeof factory_mix[0]},
  {"ZEN GARDEN","SOFT BELLS AND GENTLE REVERB","Zen Garden",42,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
  {"DEEP SPACE","LONG DRONES AND SHIMMER","Saturn",2,2,factory_1,sizeof factory_1/sizeof factory_1[0]},
  {"RAINY EVENING","FELT PIANO AND WARM TAPE","Rainy Cafe",39,1,factory_2,sizeof factory_2/sizeof factory_2[0]},

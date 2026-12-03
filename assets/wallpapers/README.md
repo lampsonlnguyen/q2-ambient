@@ -1,7 +1,16 @@
-# Wallpaper assets
+# Q2 Ambient wallpaper assets
 
-Add any PNG or RGB565 image under the repository's assets directory. The build recursively discovers these files and copies them to the release's .ambient/wallpapers directory and generates matching RGB565 files during the build. Use unique, descriptive filenames such as Hoi An.png; the picker displays the filename without its extension.
+Keep all source wallpapers directly in this folder. Use unique, descriptive names like `Hoi An.png`. The picker shows the filename without its extension.
 
-At launch and on opening the picker Ambient imports PNG files to matching RGB565 caches if one does not already exist. New landscape artwork is 375 x 320; RGB565 is little-endian and 240,000 bytes. Existing legacy numeric filenames 0–6 and custom.rgb565 retain their 320 x 375 portrait interpretation. Do not add generated caches unless you intend to ship preconverted artwork. The original PNG is preserved.
+## Factory preset themes
 
-PNG limits: 8 MiB, 2 million pixels, 4096 pixels per dimension. The picker supports 128 distinct wallpapers. Existing numeric IDs remain compatible with saved selections and legacy Auto effects; no catalog update is required.
+[wallpaper-themes.json](wallpaper-themes.json) records each theme's factory preset, default wallpaper, four-color palette in hex, and member filenames. For example, **Summer** is the artwork theme for the **Auto Mix** audio preset, which uses `Dusk Lake.png` by default.
+
+The build validates theme membership and packages preset defaults as `preset-wallpapers.tsv`. Change `default_wallpaper` in the JSON to another image in the same group, then rebuild and install the package. The app uses that default for the preset preview and when applying the preset. If the packaged setting or artwork is missing, the app falls back to [the built-in defaults](../../src/factory.h). The palette values describe the artwork, and the picker shows one combined list.
+
+## Building and importing
+
+- Use **375 × 320 PNGs** for new Q2 artwork. `make` packages the source PNGs and generates matching little-endian RGB565 files when a preconverted file is absent. Each RGB565 file is 240,000 bytes.
+- To import a PNG on the device, copy it into `.ambient/wallpapers/` on the SD card. The app creates a matching RGB565 cache at startup or when the picker opens. It keeps the original PNG and any existing RGB565 file. Delete the old cache when replacing an imported PNG.
+- PNGs can be up to 8 MiB, 2 million pixels total, and 4096 pixels on either side. The picker supports up to 128 distinct wallpapers.
+- Legacy numeric filenames `0` through `6` and `custom.rgb565` use the original 320 × 375 portrait layout.

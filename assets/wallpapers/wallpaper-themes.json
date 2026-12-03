@@ -1,0 +1,158 @@
+{
+  "themes": {
+    "Spa and Massage": {
+      "factory_preset": "SPA & MASSAGE",
+      "default_wallpaper": "Mist Forest.png",
+      "palette": [
+        "#102B2D",
+        "#387A69",
+        "#A2C9AD",
+        "#F6E9C7"
+      ],
+      "wallpapers": [
+        "Forest Cabin.png",
+        "Golden Lake.png",
+        "Iceland Waterfall.png",
+        "Mist Forest.png",
+        "Misty Lake.png"
+      ]
+    },
+    "Gentle Yoga": {
+      "factory_preset": "GENTLE YOGA",
+      "default_wallpaper": "Lavender Fields.png",
+      "palette": [
+        "#352749",
+        "#895D9A",
+        "#D9A5CB",
+        "#FFDFA6"
+      ],
+      "wallpapers": [
+        "Alpenglow.png",
+        "Alpine Dawn.png",
+        "Golden Peaks.png",
+        "Lavender Fields.png",
+        "Sunlit Meadow.png"
+      ]
+    },
+    "Deep Meditation": {
+      "factory_preset": "DEEP MEDITATION",
+      "default_wallpaper": "Moonlit Lake.png",
+      "palette": [
+        "#151833",
+        "#474773",
+        "#878EC1",
+        "#D8D8ED"
+      ],
+      "wallpapers": [
+        "Aurora Lake.png",
+        "Glacier.png",
+        "Huangshan.png",
+        "Moonlit Lake.png",
+        "Moonlit Shore.png"
+      ]
+    },
+    "Deep Sleep": {
+      "factory_preset": "DEEP SLEEP",
+      "default_wallpaper": "Aurora Ice.png",
+      "palette": [
+        "#080F27",
+        "#263C61",
+        "#5D84A8",
+        "#B1C8DA"
+      ],
+      "wallpapers": [
+        "Aurora Cabin.png",
+        "Aurora Ice.png",
+        "Frozen Lake.png",
+        "Moon Cove.png",
+        "Moonlit Cabin.png",
+        "Twilight Cabin.png"
+      ]
+    },
+    "Summer": {
+      "factory_preset": "AUTO MIX",
+      "default_wallpaper": "Dusk Lake.png",
+      "palette": [
+        "#132943",
+        "#447489",
+        "#D9A15B",
+        "#FFF0B0"
+      ],
+      "wallpapers": [
+        "Desert Camp.png",
+        "Desert Dawn.png",
+        "Dusk Lake.png",
+        "Giza.png",
+        "Sahara.png",
+        "Stargazer.png"
+      ]
+    },
+    "Zen Garden": {
+      "factory_preset": "ZEN GARDEN",
+      "default_wallpaper": "Zen Garden.png",
+      "palette": [
+        "#243725",
+        "#648053",
+        "#D69B9C",
+        "#F7D9BA"
+      ],
+      "wallpapers": [
+        "Alpine Village.png",
+        "Fuji.png",
+        "Rice Terraces.png",
+        "Sakura Lake.png",
+        "Sigiriya.png",
+        "Yosemite.png",
+        "Zen Garden.png"
+      ]
+    },
+    "Deep Space": {
+      "factory_preset": "DEEP SPACE",
+      "default_wallpaper": "Saturn.png",
+      "palette": [
+        "#110E31",
+        "#49377E",
+        "#8E82DE",
+        "#E5B8FB"
+      ],
+      "wallpapers": [
+        "Astronaut.png",
+        "Purple Galaxy.png",
+        "Saturn.png"
+      ]
+    },
+    "Rainy Evening": {
+      "factory_preset": "RAINY EVENING",
+      "default_wallpaper": "Rainy Cafe.png",
+      "palette": [
+        "#141A20",
+        "#455861",
+        "#A58063",
+        "#F9C787"
+      ],
+      "wallpapers": [
+        "Autumn Cabin.png",
+        "Autumn Road.png",
+        "Hoi An.png",
+        "Rainy Cabin.png",
+        "Rainy Cafe.png"
+      ]
+    },
+    "Ocean Dreams": {
+      "factory_preset": "OCEAN DREAMS",
+      "default_wallpaper": "Vietnam Beach.png",
+      "palette": [
+        "#083044",
+        "#197E91",
+        "#60C9BC",
+        "#F7E3B5"
+      ],
+      "wallpapers": [
+        "Bungalows.png",
+        "Coral Reef.png",
+        "Tropical Sunset.png",
+        "Vietnam Beach.png"
+      ]
+    }
+  }
+}

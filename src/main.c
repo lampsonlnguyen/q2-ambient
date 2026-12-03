@@ -587,7 +587,28 @@ static void wall_arrows(pix c){
 #define FACTORY_THUMB_H 46
 static pix factory_thumbs[FACTORY_COUNT][FACTORY_THUMB_W*FACTORY_THUMB_H];
 static int factory_thumb_ready[FACTORY_COUNT];
+static int configured_factory_wall(const char *preset){
+ char path[512],line[WALL_PATH_LEN+64];
+ if(!wall_full_path(path,sizeof path,"wallpapers/preset-wallpapers.tsv"))return -1;
+ FILE *file=fopen(path,"r");if(!file)return -1;
+ int found=-1;
+ while(fgets(line,sizeof line,file)){
+  size_t end=strcspn(line,"\r\n");if(!line[end])break;
+  line[end]=0;
+  char *name=strchr(line,'\t');if(!name)continue;
+  *name++=0;
+  if(strcmp(line,preset)||!wall_filename_ok(name)||strchr(name,'/')||strchr(name,'\\'))continue;
+  char relative[WALL_PATH_LEN];
+  snprintf(relative,sizeof relative,"wallpapers/%.180s",name);
+  found=wall_find_path(relative);
+  break;
+ }
+ fclose(file);
+ return found;
+}
 static int factory_wall(int index){
+ int configured=configured_factory_wall(factory_presets[index].name);
+ if(configured>=0)return configured;
  const char *preferred=factory_presets[index].wallpaper;
  int i=wall_find_id(factory_presets[index].wall_id);
  if(preferred)for(int j=0;j<WALL_COUNT;j++)if(!strcasecmp(wall_names[j],preferred))return j;

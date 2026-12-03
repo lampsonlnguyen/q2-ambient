@@ -3,7 +3,7 @@ import io
 import sys
 import zipfile
 from PIL import Image
-from package_wallpapers import BUILTINS, builtin_index, discover_assets, generated_assets, png_rgb565
+from package_wallpapers import BUILTINS, PRESET_WALLPAPERS, builtin_index, discover_assets, generated_assets, png_rgb565, preset_wallpaper_index
 with zipfile.ZipFile(sys.argv[1]) as z:
     names=set(z.namelist())
     required={".ambient/"+n for n in ("q2-ambient","q2app","LICENSE.txt","CREDITS.md","icon.png","icon-40.png","pane.png")}
@@ -11,11 +11,12 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     assets=discover_assets()
     prefix=".ambient/wallpapers/"
     generated=generated_assets(assets)
-    expected=set(assets) | set(generated) | {BUILTINS}
+    expected=set(assets) | set(generated) | {BUILTINS, PRESET_WALLPAPERS}
     required |= {prefix+n for n in expected}
     assert required <= names, required-names
     assert {n for n in names if n.startswith(prefix) and not n.endswith("/")} == {prefix+n for n in expected}
     assert z.read(prefix+BUILTINS).decode("utf-8")==builtin_index(assets, generated)
+    assert z.read(prefix+PRESET_WALLPAPERS).decode("utf-8")==preset_wallpaper_index(assets, generated)
     for name,source in generated.items():
         assert z.read(prefix+name)==png_rgb565(source), f"Incorrect generated RGB565: {name}"
     for name,source in assets.items():

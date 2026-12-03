@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Stage source artwork and generate missing RGB565 wallpapers."""
+import json
 import shutil
 import struct
 import sys
@@ -8,6 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SUFFIXES = {".png", ".rgb565"}
 BUILTINS = "built-in-wallpapers.txt"
+PRESET_WALLPAPERS = "preset-wallpapers.tsv"
 
 
 def discover_assets(root=ROOT / "assets"):
@@ -84,19 +86,45 @@ def builtin_index(files, generated):
     )
 
 
+def preset_wallpaper_index(files, generated, config=ROOT / "assets/wallpapers/wallpaper-themes.json"):
+    themes = json.loads(config.read_text(encoding="utf-8"))["themes"]
+    runtime_names = {
+        Path(name).stem.casefold(): name for name in set(files) | set(generated)
+        if Path(name).suffix.lower() == ".rgb565"
+    }
+    presets = {}
+    assigned = set()
+    for theme, entry in themes.items():
+        preset = entry["factory_preset"]
+        default = entry["default_wallpaper"]
+        wallpapers = entry["wallpapers"]
+        if not preset or len(preset.encode("utf-8")) > 63 or any(ord(c) < 32 for c in preset):
+            raise ValueError(f"{theme}: invalid factory preset name")
+        if preset in presets or default not in wallpapers:
+            raise ValueError(f"{theme}: duplicate preset or default wallpaper outside the group")
+        for name in wallpapers:
+            if name not in files or name in assigned:
+                raise ValueError(f"{theme}: missing or already assigned wallpaper {name!r}")
+            assigned.add(name)
+        presets[preset] = runtime_names[Path(default).stem.casefold()]
+    return "".join(f"{preset}\t{name}\n" for preset, name in presets.items())
+
+
 def stage(dest):
     files = discover_assets()
     generated = generated_assets(files)
+    defaults = preset_wallpaper_index(files, generated)
     dest.mkdir(parents=True, exist_ok=True)
     # This directory is generated build output, never the user's SD card.
     for path in dest.iterdir():
-        if path.is_file() and (path.suffix.lower() in SUFFIXES or path.name in (BUILTINS, "world-names.txt")):
+        if path.is_file() and (path.suffix.lower() in SUFFIXES or path.name in (BUILTINS, PRESET_WALLPAPERS, "world-names.txt")):
             path.unlink()
     for name, source in files.items():
         shutil.copyfile(source, dest / name)
     for name, source in generated.items():
         (dest / name).write_bytes(png_rgb565(source))
     (dest / BUILTINS).write_text(builtin_index(files, generated), encoding="utf-8", newline="\n")
+    (dest / PRESET_WALLPAPERS).write_text(defaults, encoding="utf-8", newline="\n")
     print(f"Staged {len(files)} source assets and generated {len(generated)} RGB565 wallpapers")
 
 

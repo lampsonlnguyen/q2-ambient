@@ -138,6 +138,7 @@ with tempfile.TemporaryDirectory() as tmp:
 print("Main-screen swipes, release handling, wraparound and persistence passed")
 
 # Reopen after changing the wallpaper, playback and animation controls.
+# Previous from the first sound page now visits Wallpaper before Animation.
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
@@ -146,7 +147,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for name,color in [("A",0xf800),("B",0x07e0)]:
         (w/(name+".rgb565")).write_bytes(struct.pack("<H",color)*120000)
     script=d/"session.txt"
-    script.write_text("0 t d 300 126\n20 t u 70 126\n100 k d 218\n120 k u 218\n600 k d 222\n700 t d 69 249\n800 w -28\n900 k d 171\n1000 k d 170\n1020 k u 170\n1100 shot saved\n")
+    script.write_text("0 t d 300 126\n20 t u 70 126\n100 k d 218\n120 k u 218\n600 k d 222\n650 k d 222\n700 t d 69 249\n800 w -28\n900 k d 171\n1000 k d 170\n1020 k u 170\n1100 shot saved\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     wall=(d/"wallpaper.txt").read_text()
     state=(d/"state.txt").read_text()

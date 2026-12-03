@@ -438,7 +438,6 @@ static void browse_wall(int step){if(WALL_COUNT<2)return;choose_wall(filter_next
 static int wall_step(int w,int step){if(!WALL_COUNT)return 0;int sign=step<0?-1:1;for(int i=0;i<abs(step)&&i<WALL_COUNT;i++)w=filter_next(w,sign,0);return w;}
 static pix wall_color(unsigned v){static const unsigned char c5[32]={0,8,16,24,32,41,49,57,65,74,82,90,98,106,115,123,131,139,148,156,164,172,180,189,197,205,213,222,230,238,246,255},c6[64]={0,4,8,12,16,20,24,28,32,36,40,44,48,52,56,60,64,68,72,76,80,85,89,93,97,101,105,109,113,117,121,125,129,133,137,141,145,149,153,157,161,165,170,174,178,182,186,190,194,198,202,206,210,214,218,222,226,230,234,238,242,246,250,255};return 0xff000000u|((pix)c5[(v>>11)&31]<<16)|((pix)c6[(v>>5)&63]<<8)|c5[v&31];}
 static int ask, ask_row; /* the pop-up before a saved preset is replaced */
-static const char *const ask_items[]={"Cancel","Replace"};
 static int menu, menu_row, preset_slot, sample_available, sample_on;
 static void menu_close_or_back(void){
  if(quick_edit){quick_edit=0;return;}
@@ -888,7 +887,7 @@ static void draw(long long ms){
   int count;const int *entries=menu_entries(&count);page_row_t rows[8];
   for(int i=0;i<count;i++)rows[i]=menu_line(entries[i],ms);
   page_list(canvas,&look,menu_level==MENU_PERSONAL?slot:ui_tr(titles[menu_level]),0,rows,count,menu_row);
-  if(ask){char title[32];snprintf(title,sizeof title,"Replace Personal %d?",preset_slot+1);page_popup(canvas,&look,title,ask_items,2,ask_row);}
+  if(ask){const char *items[]={ui_tr("Cancel"),ui_tr("Replace")};char title[32];snprintf(title,sizeof title,"Replace Personal %d?",preset_slot+1);page_popup(canvas,&look,title,items,2,ask_row);}
   toast(ms);plat_show(canvas);return;
  }
  if(hidden){landscape(ms,0,H);draw_visualizer(ms,c);if(ms<wall_title_until&&WALL_COUNT)page_message(canvas,&look,24,wall_names[wallpaper]);if(ms<volume_until)page_volume(canvas,&look,values[VOLUME]);plat_show(canvas);return;}

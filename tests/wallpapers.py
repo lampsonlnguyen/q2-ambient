@@ -306,3 +306,26 @@ with tempfile.TemporaryDirectory() as tmp:
     assert Image.open(d/"frames/rgba.ppm").convert("RGB").getpixel((187,160))==(19,123,231)
     assert "FILTER favorites" in (d/"wallpaper.txt").read_text()
 print("Shared RGBA8888 exact channels and favorites passed")
+
+# The cached pixel filter affects all loaded RGBA8888 art, not the file.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    w=d/"wallpapers";w.mkdir()
+    p=w/"Gradient.rgba8888"
+    original=bytes(c for y in range(320) for x in range(375) for c in (x*255//374,y*255//319,(x+y)%256,255))
+    p.write_bytes(original)
+    state="-1 0 0\\nwallpapers/Gradient.rgba8888\\n50 50 6 0\\nVISUALIZER 0\\nFILTER all\\n".replace("\\n","\n")
+    script=d/"pixel.txt";script.write_text("0 shot sample\n")
+    def filtered(on):
+        (d/"wallpaper.txt").write_text(state+f"PIXELART {on} 4 32 1\n")
+        subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+        assert f"PIXELART {on} 4 32 1" in (d/"wallpaper.txt").read_text()
+        return Image.open(d/"frames/sample.ppm").convert("RGB")
+    plain=filtered(0);pixel=filtered(1)
+    assert plain.getpixel((187,160))==tuple(original[(160*375+187)*4:(160*375+187)*4+3])
+    assert len(set(pixel.getdata()))<=32
+    assert pixel.getpixel((184,160))==pixel.getpixel((187,163))
+    assert pixel.tobytes()!=plain.tobytes()
+    assert filtered(0).tobytes()==plain.tobytes()
+    assert p.read_bytes()==original
+print("Pixel filter persistence, exact restoration and original file preservation passed")

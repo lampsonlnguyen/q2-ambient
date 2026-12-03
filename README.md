@@ -161,3 +161,7 @@ Ambient accepts store-managed `.rgba8888` files (375 × 320, 480,000 bytes, row-
 ### Download more wallpapers
 
 The Ambient menu includes **Download More Wallpapers**. Firmware with the `wallpaperjump` capability starts Wallpapers if installed, or opens the native App Store if not. Ambient saves state, stops audio, restores the display and exits before the firmware starts the destination. Older firmware instead displays the appropriate Library navigation hint. Direct execution is intentionally avoided because Q2 Pod owns card-game input and audio routing. Firmware support is proposed on the `wallpaper-handoff` branch of lampsonlnguyen/q2-pod.
+
+### Pixel Art Filter
+
+Open Ambient's main menu → **Pixel Art Filter**. Centre or tap cycles Pixel Art (off by default), Pixel Size (2/3/4/6/8 px, default 4), Color Depth (16/32/64/128 colors, default 32), and Dithering (default on). Return backs out. The CPU filter averages blocks, applies a fixed green-weighted RGB palette with optional 4×4 ordered dithering, and expands each block in place. It runs only after decoding artwork or changing a filter setting, never on each animation frame. It uses the existing 480 KB artwork buffer and does not write modified artwork to disk. The picker and preset thumbnails preview filtered art; animation and visualizer overlays remain unfiltered. Disabling reloads the original. Settings persist in `wallpaper.txt` as `PIXELART enabled size colors dither`. This is a stylization filter, not semantic AI pixel-art redraw.

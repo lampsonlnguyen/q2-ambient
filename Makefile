@@ -54,6 +54,8 @@ check:
 	./build/host/factory
 	cc $(CFLAGS) -fsanitize=address,undefined -Isrc tests/environment.c -o build/host/environment
 	./build/host/environment
+	cc $(CFLAGS) -fsanitize=address,undefined -Isrc tests/pixel_filter.c -o build/host/pixel_filter
+	./build/host/pixel_filter
 clean:
 	rm -rf build dist
 .PHONY: all host check clean wallpapers

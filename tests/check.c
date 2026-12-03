@@ -49,7 +49,7 @@ int main(void){
  for(int k=0;k<600;k++)block();
  ambient_sample_loaded(0);for(int k=0;k<200;k++)block();
  ambient_init(123);
- for(int k=0;k<12;k++){ambient_param(TIMBRE,(k+1)*8);assert(strcmp(ambient_timbre_name((k+1)*8),"LIVE"));ambient_note(k%4);for(int j=0;j<40;j++)block();}
+ for(int k=0;k<12;k++){ambient_param(TIMBRE,(k+1)*8);assert(strcmp(ambient_timbre_name((k+1)*8),"Live"));ambient_note(k%4);for(int j=0;j<40;j++)block();}
  for(int k=0;k<6;k++){ambient_param(STYLE,k*17);ambient_note_on(k%4);for(int j=0;j<120;j++)block();ambient_note_off(k%4);}
  ambient_notes_off();ambient_init(123);
  short *tone=ambient_sample_buffer();for(unsigned i=0;i<FS;i++)tone[i]=(short)(12000*sin(6.28318530718*440*i/FS));ambient_sample_loaded(FS);assert(ambient_sample_root()==69);

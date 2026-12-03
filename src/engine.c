@@ -23,7 +23,7 @@ static atomic_int recycle_active,recycle_requested,recycle_enabled;
 #define BUILTIN_COUNT 12
 static short instruments[BUILTIN_COUNT][BUILTIN_LEN];
 static int external_root=-1;
-static const char *instrument_names[]={"LIVE","FELT PIANO","SINGING BOWL","GLASS BELL","CHOIR","STRINGS","SOFT ORGAN","MALLET","HARP","WARM DRONE","WIND CHIME","RAIN","OCEAN"};
+static const char *instrument_names[]={"Live","Felt Piano","Singing Bowl","Glass Bell","Choir","Strings","Soft Organ","Mallet","Harp","Warm Drone","Wind Chime","Rain","Ocean"};
 const char *ambient_timbre_name(int value){unsigned n=(unsigned)(value<0?0:value>100?100:value)*13u/101u;return instrument_names[n];}
 static atomic_uint held_notes, pressed_notes;
 static float held_env[4];

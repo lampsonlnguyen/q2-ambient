@@ -4,7 +4,7 @@
 #include "groovebox.h"
 #include <stdint.h>
 enum { ENV_OFF, ENV_AUTO, ENV_SNOW, ENV_RAIN, ENV_PETALS, ENV_STARS, ENV_WATER, ENV_DAY_NIGHT, ENV_COUNT };
-static const char *const env_names[]={"OFF","AUTO","SNOW","RAIN","PETALS","STARS","WATER","DAY NIGHT"};
+static const char *const env_names[]={"Off","Auto","Snow","Rain","Petals","Stars","Water","Day Night"};
 static inline int env_effect(int mode,int id){
  if(mode!=ENV_AUTO)return mode;
  switch(id){

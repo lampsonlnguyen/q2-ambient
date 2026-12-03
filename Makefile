@@ -6,7 +6,7 @@ SRC = src/main.c src/engine.c src/wav.c src/wall_png.c
 Q2_SRC = $(SRC) src/platform_q2.c src/audio.c src/crt-q2.c
 DIST = dist/.ambient
 all: dist/ambient.zip
-build/generated/ui_glyphs.h: tools/build_ui_language.py $(wildcard lang/*.tsv)
+build/generated/ui_glyphs.h: tools/build_ui_language.py
 	python3 tools/build_ui_language.py $@
 build/q2/%.o: src/%.c src/*.h src/vendor/stb_image.h build/generated/ui_glyphs.h
 	@mkdir -p build/q2
@@ -29,14 +29,11 @@ $(DIST)/CREDITS.md: CREDITS.md
 	cp $< $@
 wallpapers:
 	python3 tools/package_wallpapers.py $(DIST)/wallpapers
-languages:
-	mkdir -p $(DIST)/lang
-	cp lang/??.tsv lang/??_??.tsv $(DIST)/lang/
-	dir=build/host/lang; mkdir -p $dir; cp lang/??.tsv lang/??_??.tsv $dir/
-dist/ambient.zip: Makefile wallpapers languages $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
+dist/ambient.zip: Makefile wallpapers $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
+	rm -rf $(DIST)/lang
 	cd dist && rm -f ambient.zip && zip -qr ambient.zip .ambient
 	python3 tools/check_package.py $@
-host: build/generated/ui_glyphs.h languages
+host: build/generated/ui_glyphs.h
 	python3 tools/package_wallpapers.py build/host/wallpapers
 	cc $(CFLAGS) -DHOST $$(pkg-config --cflags sdl2) $(SRC) src/platform_sdl.c -o build/host/q2-ambient $$(pkg-config --libs sdl2) -lm -lpthread
 check:
@@ -55,4 +52,4 @@ check:
 	./build/host/environment
 clean:
 	rm -rf build dist
-.PHONY: all host check clean wallpapers languages
+.PHONY: all host check clean wallpapers

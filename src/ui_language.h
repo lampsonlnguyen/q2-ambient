@@ -15,7 +15,7 @@ static inline int ui_system_language(const char *config,char code[12]){
  char path[512];const char *slash=strrchr(config,'/');int n=slash?snprintf(path,sizeof path,"%.*s/q2-lang-%s.tsv",(int)(slash-config),config,code):snprintf(path,sizeof path,"q2-lang-%s.tsv",code);
  if(n<0||(size_t)n>=sizeof path||access(path,R_OK)){code[0]=0;return 0;}return 1;
 }
-/* Bounded, startup-only translation cache. Local app strings take precedence. */
+/* Bounded, startup-only translation cache. Shared firmware language pack only. */
 #define UI_MAX_ROWS 768
 #define UI_TEXT_MAX 256
 typedef struct {char en[UI_TEXT_MAX],tr[UI_TEXT_MAX];} ui_row;
@@ -43,7 +43,6 @@ static inline void ui_load(ui_catalog *cat,const char *path,int shared){
   if(strcmp(key,english))continue;
   /* These are display labels, never printf formats. Reject format-bearing rows. */
   if(strchr(english,'%')||strchr(translated,'%'))continue;
-  if(shared&&ui_lookup(cat,english)!=english)continue;
   if(ui_lookup(cat,english)!=english)continue;
   strcpy(cat->rows[cat->count].en,english);strcpy(cat->rows[cat->count++].tr,translated);
  }fclose(f);

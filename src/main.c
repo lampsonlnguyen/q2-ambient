@@ -34,10 +34,7 @@ static const char *ui_tr(const char *s){
 static void ui_init(void){
  const char *config=getenv("AMBIENT_SYSTEM_CONFIG");if(!config||!*config)config="/mnt/data/config.ini";
  if(!ui_system_language(config,ui_lang))return;
- char path[512];int n=snprintf(path,sizeof path,"%s/lang/%s.tsv",plat_dir(),ui_lang);
- if(n>0&&(size_t)n<sizeof path)ui_load(&ui_labels,path,0);
- char *region=strchr(ui_lang,'_');if(region){n=snprintf(path,sizeof path,"%s/lang/%.*s.tsv",plat_dir(),(int)(region-ui_lang),ui_lang);if(n>0&&(size_t)n<sizeof path)ui_load(&ui_labels,path,0);}
- const char *slash=strrchr(config,'/');n=slash?snprintf(path,sizeof path,"%.*s/q2-lang-%s.tsv",(int)(slash-config),config,ui_lang):snprintf(path,sizeof path,"q2-lang-%s.tsv",ui_lang);
+ char path[512];const char *slash=strrchr(config,'/');int n=slash?snprintf(path,sizeof path,"%.*s/q2-lang-%s.tsv",(int)(slash-config),config,ui_lang):snprintf(path,sizeof path,"q2-lang-%s.tsv",ui_lang);
  if(n>0&&(size_t)n<sizeof path)ui_load(&ui_labels,path,1);
 }
 static int values[PARAMS]=AMBIENT_DEFAULTS;

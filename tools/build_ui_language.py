@@ -5,15 +5,11 @@ from PIL import Image, ImageDraw, ImageFont
 import sys
 root=Path(__file__).resolve().parents[1]
 out=Path(sys.argv[1]);out.parent.mkdir(parents=True,exist_ok=True)
-rows=[]
-for path in sorted((root/"lang").glob("*.tsv")):
-    if path.name=="translations.tsv": continue
-    rows += [line.split("\t") for line in path.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
 latin=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",10)
 cjk=ImageFont.truetype("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",11)
-chars=set("".join(t for _,_,t in rows))
+chars=set()
 # Common Latin, Greek, Cyrillic, Vietnamese and CJK punctuation/Kana/Hangul.
-for a,b in [(0xa0,0x250),(0x370,0x530),(0x1e00,0x2000),(0x3000,0x3100),(0xac00,0xd7a4)]:
+for a,b in [(0xa0,0x250),(0x370,0x530),(0x1e00,0x2000),(0x3000,0x3100),(0x3400,0x4dc0),(0x4e00,0xa000),(0xac00,0xd7a4),(0xff00,0xffef)]:
     chars.update(chr(cp) for cp in range(a,b))
 chars=sorted(ch for ch in chars if ord(ch)>=128)
 lines=["/* generated glyphs only, no embedded translations */","static const struct {unsigned cp;unsigned char width;unsigned short bits[12];} ui_glyphs[]={"]

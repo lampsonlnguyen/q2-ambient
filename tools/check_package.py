@@ -7,7 +7,7 @@ from package_wallpapers import BUILTINS, PRESET_WALLPAPERS, builtin_index, disco
 with zipfile.ZipFile(sys.argv[1]) as z:
     names=set(z.namelist())
     required={".ambient/"+n for n in ("q2-ambient","q2app","LICENSE.txt","CREDITS.md","icon.png","icon-40.png","pane.png")}
-    required |= {'.ambient/lang/'+p.name for p in __import__('pathlib').Path('lang').glob('*.tsv') if p.name!='translations.tsv'}
+    assert not any(n.startswith(".ambient/lang/") for n in names), "App-local language files must not be shipped"
     assets=discover_assets()
     prefix=".ambient/wallpapers/"
     generated=generated_assets(assets)

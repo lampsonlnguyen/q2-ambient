@@ -7,7 +7,6 @@
 #include "page.h"
 #include "wav.h"
 #include "wall_png.h"
-#include "pixel_filter.h"
 #include "ui_language.h"
 #include "ui_glyphs.h"
 #include <sys/stat.h>
@@ -66,10 +65,9 @@ static int hidden=1, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 /* Visible menus map to the existing action IDs, preserving all sound features. */
 enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL };
-enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, OPEN_PIXEL, EXIT_APP };
+enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP };
 static int menu_level,menu_parent_row[8];
-static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,OPEN_PIXEL,EXIT_APP};
-static int pixel_enabled,pixel_size=4,pixel_colors=32,pixel_dither=1;
+static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,EXIT_APP};
 static int wallpaper_jump_pending, wallpaper_jump_exit, exit_pending;
 static int wallpaper_jump_supported(void){
  const char *path=getenv("AMBIENT_ADDON_CAPS");if(!path||!*path)path="/tmp/q2-addon.caps";
@@ -373,7 +371,7 @@ static void save_wall(void){
  char p[512],t[512];if(!wall_full_path(p,sizeof p,"wallpaper.txt")||!wall_full_path(t,sizeof t,"wallpaper.tmp"))return;
  FILE *f=fopen(t,"w");if(!f)return;
  int ok=fprintf(f,"%d %d %d\n%s\n%d %d %d %d\n",wall_ids[wallpaper],wall_mode,environment,WALL_COUNT?wall_paths[wallpaper]:"",env_density,env_speed,wall_interval,wall_random)>0;
- if(ok)ok=fprintf(f,"VISUALIZER %d\nFILTER %s\nPIXELART %d %d %d %d\n",visualizer,wall_filter,pixel_enabled,pixel_size,pixel_colors,pixel_dither)>0;
+ if(ok)ok=fprintf(f,"VISUALIZER %d\nFILTER %s\n",visualizer,wall_filter)>0;
  if(fclose(f))ok=0;
  if(ok){if(rename(t,p))unlink(t);}else unlink(t);
 }
@@ -387,7 +385,6 @@ static void load_wall(void){
   int d,v,t,r;wall_random=m==2;if(fscanf(f,"%d%d%d%d",&d,&v,&t,&r)==4&&d>=0&&d<=100&&v>=0&&v<=100&&t>=0&&t<12&&(r==0||r==1)){env_density=d;env_speed=v;wall_interval=t;wall_random=r;}
   int vm;if(fscanf(f," VISUALIZER %d",&vm)==1&&vm>=0&&vm<4)visualizer=vm;
   char filter[65];if(fscanf(f," FILTER %64s",filter)==1&&(shared_token(filter,64)||(filter[0]=='@'&&shared_token(filter+1,63))))strcpy(wall_filter,filter);
-  int pe,ps,pc,pd;if(fscanf(f," PIXELART %d%d%d%d",&pe,&ps,&pc,&pd)==4&&pixel_filter_valid(ps,pc)&&(pe==0||pe==1)&&(pd==0||pd==1)){pixel_enabled=pe;pixel_size=ps;pixel_colors=pc;pixel_dither=pd;}
   if(i<0)i=wall_find_id(id);
   if(i>=0)wallpaper=i;
  }
@@ -440,10 +437,8 @@ static int decode_wall(void){
 static int read_wall(void){
  if(wall_cached==wallpaper)return wall_valid;
  if(!decode_wall())return 0;
- if(pixel_enabled){int portrait=wall_portrait[wallpaper];pixel_filter(wall_pixels,portrait?ART_W:W,portrait?ART_H:H,pixel_size,pixel_colors,pixel_dither);}
  return 1;
 }
-static void pixel_changed(void){wall_cached=-1;wall_fade_start=-1;save_wall();}
 static void browse_wall(int step){if(WALL_COUNT<2)return;choose_wall(filter_next(wallpaper,step<0?-1:1,1));}
 static int wall_step(int w,int step){if(!WALL_COUNT)return 0;int sign=step<0?-1:1;for(int i=0;i<abs(step)&&i<WALL_COUNT;i++)w=filter_next(w,sign,0);return w;}
 static pix wall_color(unsigned v){static const unsigned char c5[32]={0,8,16,24,32,41,49,57,65,74,82,90,98,106,115,123,131,139,148,156,164,172,180,189,197,205,213,222,230,238,246,255},c6[64]={0,4,8,12,16,20,24,28,32,36,40,44,48,52,56,60,64,68,72,76,80,85,89,93,97,101,105,109,113,117,121,125,129,133,137,141,145,149,153,157,161,165,170,174,178,182,186,190,194,198,202,206,210,214,218,222,226,230,234,238,242,246,250,255};return 0xff000000u|((pix)c5[(v>>11)&31]<<16)|((pix)c6[(v>>5)&63]<<8)|c5[v&31];}
@@ -591,7 +586,7 @@ static void landscape(long long ms,int top,int h){
    else if(fade==256){for(int x=0;x<W;x++)dst[x]=src[x*ART_W/W];}
    else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],src[x*ART_W/W],fade);}
   }
-  /* The picker previews the filtered wallpaper; animation stays off in the picker. */
+  /* Animation stays off in the wallpaper picker. */
   if(!wall_picker)env_draw_density(canvas,environment,wall_effect_id(wall_ids[wallpaper],wall_names[wallpaper]),env_clock,top,h,ambient_meter(),env_density);
   int strength=environment!=ENV_OFF&&!wall_picker?ambient_meter()/1100:0;
   for(int i=0;i<strength&&i<18;i++){
@@ -694,23 +689,10 @@ static const int groups[3][3]={{0,6,4},{1,7,3},{2,5,8}};
 static int group_of(int p){for(int g=0;g<3;g++)for(int b=0;b<3;b++)if(groups[g][b]==p)return g;return 0;}
 static int bank_of(int p){int g=group_of(p);for(int b=0;b<3;b++)if(groups[g][b]==p)return b;return 0;}
 static int step_page(int p,int delta,int tape){int g=group_of(p),b=bank_of(p);int i=(g*3+b+9+delta*(tape?3:1))%9;return groups[i/3][i%3];}
-static void navigate_knobs(int n){int total=tape_view?36:46;int index=animation_page==2?40+selected:animation_page==1?36+selected:(group_of(page)*3+bank_of(page))*4+selected;index=(index+n%total+total)%total;animation_page=index>=40?2:index>=36?1:0;if(animation_page)selected=index-(animation_page==2?40:36);else{page=groups[index/12][(index/4)%3];selected=index%4;}}
-static const int pixel_sizes[]={2,3,4,6,8},pixel_depths[]={16,32,64,128,0};
-static int pixel_index(const int *items,int count,int value){for(int i=0;i<count;i++)if(items[i]==value)return i;return 0;}
-static void wallpaper_adjust(int n){
- if(!n)return;
- switch(selected){
- case 0:pixel_enabled=wheel_clamp(pixel_enabled,n,1);break;
- case 1:pixel_size=pixel_sizes[wheel_clamp(pixel_index(pixel_sizes,5,pixel_size),n,4)];break;
- case 2:pixel_colors=pixel_depths[wheel_clamp(pixel_index(pixel_depths,5,pixel_colors),n,4)];break;
- case 3:pixel_dither=wheel_clamp(pixel_dither,n,1);break;
- default:return;
- }
- pixel_changed();
-}
-static void animation_adjust(int n){if(!n)return;if(animation_page==2){wallpaper_adjust(n);return;}switch(selected){case 0:environment=wheel_clamp(environment,n,ENV_COUNT-1);break;case 1:env_density=wheel_clamp(env_density,n,100);break;case 2:env_speed=wheel_clamp(env_speed,n,100);break;case 3:wall_interval=wheel_clamp(wall_interval,n,11);break;default:return;}wall_changed=plat_ms();save_wall();}
-static void centre_action(void){if(hidden){hidden=0;editing=0;return;}if(animation_page==2&&selected>=4){if(selected==4)wall_mode=wall_mode?0:(wall_random?2:1);else{wall_random=!wall_random;if(wall_mode)wall_mode=wall_random?2:1;}wall_changed=plat_ms();save_wall();editing=0;}else editing=!editing;}
-static void change_page(int delta){if(!tape_view&&!live_mode){int i=animation_page?8+animation_page:group_of(page)*3+bank_of(page);i=(i+11+delta)%11;animation_page=i>=9?i-8:0;if(!animation_page)page=groups[i/3][i%3];}else{animation_page=0;page=step_page(page,delta,tape_view);}selected=0;editing=0;}
+static void navigate_knobs(int n){int total=tape_view?36:42;int index=animation_page?36+selected:(group_of(page)*3+bank_of(page))*4+selected;index=(index+n%total+total)%total;animation_page=index>=36;if(animation_page)selected=index-36;else{page=groups[index/12][(index/4)%3];selected=index%4;}}
+static void animation_adjust(int n){if(!n)return;switch(selected){case 0:environment=wheel_clamp(environment,n,ENV_COUNT-1);break;case 1:env_density=wheel_clamp(env_density,n,100);break;case 2:env_speed=wheel_clamp(env_speed,n,100);break;case 3:wall_interval=wheel_clamp(wall_interval,n,11);break;default:return;}wall_changed=plat_ms();save_wall();}
+static void centre_action(void){if(hidden){hidden=0;editing=0;return;}if(animation_page&&selected>=4){if(selected==4)wall_mode=wall_mode?0:(wall_random?2:1);else{wall_random=!wall_random;if(wall_mode)wall_mode=wall_random?2:1;}wall_changed=plat_ms();save_wall();editing=0;}else editing=!editing;}
+static void change_page(int delta){if(!tape_view&&!live_mode){int i=animation_page?9:group_of(page)*3+bank_of(page);i=(i+10+delta)%10;animation_page=i==9;if(!animation_page)page=groups[i/3][i%3];}else{animation_page=0;page=step_page(page,delta,tape_view);}selected=0;editing=0;}
 static void value_label(char *s,size_t n,int p,int v){
  float x=v/100.f;
  switch(p){
@@ -854,11 +836,23 @@ static page_row_t menu_line(int action,long long ms){
  case OPEN_SOUND:r.label="Sound Design";r.opens=1;break;
  case OPEN_PERFORMANCE:r.label="Performance";r.opens=1;break;
  case OPEN_SETTINGS:r.label="Settings";r.opens=1;break;
- case OPEN_PIXEL:r.label="Wallpaper Controls";r.value=on_off(pixel_enabled);r.opens=1;break;
  case EXIT_APP:r.label="Exit";break;
  default:r.label="Download More Wallpapers";r.opens=1;break;
  }
  r.label=ui_tr(r.label);return r;
+}
+static void animation_switch(int x,int on,int focus,const char *label,pix c){
+ /* Explicit label and position of the thumb communicate state without color. */
+ outlined(x,298,label,focus?c:0xffe8e9f2);
+ int left=x+94,top=292;
+ pix track=on?c:0xff535d70;
+ for(int y=0;y<20;y++)for(int xx=0;xx<38;xx++){
+  int dx=xx<10?xx-10:xx>27?xx-27:0,dy=y-10;
+  if(dx*dx+dy*dy<=100)rect(left+xx,top+y,1,1,track);
+ }
+ int cx=left+(on?27:10);
+ for(int y=-7;y<=7;y++)for(int xx=-7;xx<=7;xx++)if(xx*xx+y*y<=49)rect(cx+xx,top+10+y,1,1,0xfff4f4f4);
+ if(focus){rect(x-3,315,135,1,c);}
 }
 static void draw(long long ms){
  static const pix accent[]={0xffffbd91,0xff9edcd4,0xffbec4ff};
@@ -917,19 +911,11 @@ static void draw(long long ms){
  }
  if(hidden){landscape(ms,0,H);draw_visualizer(ms,c);if(ms<wall_title_until&&WALL_COUNT)page_message(canvas,&look,24,wall_names[wallpaper]);if(ms<volume_until)page_volume(canvas,&look,values[VOLUME]);plat_show(canvas);return;}
  if(animation_page&&!live_mode&&!tape_view){
-  landscape(ms,0,H);tint(0,48,0xff101622,115);tint(203,H,0xff101622,180);outlined(48,18,animation_page==2?"WALLPAPER":"ANIMATION",c);outlined(48,30,dj_mood_name(),white);wall_title_overlay(ms,white);menu_button(c);
-  if(animation_page==2){
-   outlined_center(W/2,211,editing?"TURN WHEEL - CENTRE TO FINISH":"PIXEL ART & WALLPAPER",c);
-   int v[]={pixel_enabled*100,pixel_index(pixel_sizes,5,pixel_size)*25,pixel_index(pixel_depths,5,pixel_colors)*25,pixel_dither*100};
-   const char *labels[]={"PIXEL ART","SIZE","COLORS","DITHER"};
-   char size[16],colors[16];snprintf(size,sizeof size,"%d PX",pixel_size);if(pixel_colors)snprintf(colors,sizeof colors,"%d",pixel_colors);else snprintf(colors,sizeof colors,"FULL");
-   const char *vals[]={pixel_enabled?"ON":"OFF",size,colors,pixel_dither?"ON":"OFF"};
-   for(int i=0;i<4;i++){int x=69+i*79;dial(x,247,v[i],selected==i,c);if(editing&&selected==i)edit_marker(x,247,c);outlined_center(x,268,vals[i],white);outlined_center(x,280,labels[i],selected==i?c:muted);}
-   rect(38,290,146,23,selected==4?0xff38435c:0xff202b3e);rect(191,290,146,23,selected==5?0xff38435c:0xff202b3e);outlined_center(111,298,wall_mode?"AUTO ON":"AUTO OFF",wall_mode?c:white);outlined_center(264,298,wall_random?"RANDOM ON":"RANDOM OFF",wall_random?c:white);plat_show(canvas);return;
-  }
+  landscape(ms,0,H);tint(0,48,0xff101622,115);tint(203,H,0xff101622,180);outlined(48,18,"ANIMATION",c);outlined(48,30,dj_mood_name(),white);wall_title_overlay(ms,white);menu_button(c);
   outlined_center(W/2,211,editing?"TURN WHEEL - CENTRE TO FINISH":"ANIMATION & WALLPAPER",c);
   int v[]={environment*100/(ENV_COUNT-1),env_density,env_speed,wall_interval*100/11};const char *labels[]={"TYPE","DENSITY","SPEED","INTERVAL"};char d[16],sp[16];snprintf(d,sizeof d,"%d%%",env_density);snprintf(sp,sizeof sp,"%d%%",env_speed);const char *vals[]={env_names[environment],d,sp,wall_intervals[wall_interval]};
   for(int i=0;i<4;i++){int x=69+i*79;dial(x,247,v[i],selected==i,c);if(editing&&selected==i)edit_marker(x,247,c);outlined_center(x,268,vals[i],white);outlined_center(x,280,labels[i],selected==i?c:muted);}
+  animation_switch(38,wall_mode!=0,selected==4,"AUTO WALL",c);animation_switch(193,wall_random,selected==5,"RANDOM",c);
   plat_show(canvas);return;
  }
  if(tape_view){
@@ -1071,7 +1057,6 @@ static void menu_action(int row){
  int count;const int *entries=menu_entries(&count);if(row<0||row>=count)return;
  int action=entries[row];
  if(action==EXIT_APP){exit_pending=1;return;}
- if(action==OPEN_PIXEL){ambient_notes_off();touch_note=key_note=-1;live_mode=tape_view=0;animation_page=2;selected=0;editing=0;hidden=0;menu=0;quick_edit=0;return;}
  if(action==DOWNLOAD_WALLPAPERS){if(wallpaper_jump_supported()){wallpaper_jump_pending=1;say("Opening Wallpapers");}else say(wallpapers_installed()?"Open Wallpapers from Apps":"Find it in the App Store");return;}
  if(action>=PERSONAL_1&&action<=PERSONAL_4){preset_slot=action-PERSONAL_1;menu_parent_row[MENU_PERSONAL]=row;menu_level=MENU_PERSONAL;menu_row=0;quick_edit=0;return;}
  if(action>=OPEN_PRESETS){int next=action-OPEN_PRESETS+MENU_PRESETS;menu_parent_row[next]=row;menu_level=next;menu_row=0;quick_edit=0;return;}
@@ -1294,7 +1279,7 @@ int main(int argc,char **argv){
  if(e.b>=12&&e.b<48&&e.a>=262&&e.a<325){editing=0;menu_reset();message="";}
  else if(tape_view&&e.b>=40&&e.b<268&&e.a>=30&&e.a<346){page=groups[group_of(page)][(e.b-40)/76];selected=(e.a-30)/79;tap_knob(banks[page][selected],now);editing=1;}
  else if(e.b>=12&&e.b<48&&e.a>=45&&e.a<200){change_page(1);}
- else if(animation_page&&!live_mode&&!tape_view&&e.b>=222){if(e.b>=290){if(animation_page==2&&e.a>=38&&e.a<337){selected=e.a<W/2?4:5;centre_action();}}else if(e.a>=30&&e.a<346){selected=(e.a-30)/79;editing=1;}}
+ else if(animation_page&&!live_mode&&!tape_view&&e.b>=222){if(e.b>=290){if(e.a>=38&&e.a<337){selected=e.a<W/2?4:5;centre_action();}}else if(e.a>=30&&e.a<346){selected=(e.a-30)/79;editing=1;}}
  else if(live_mode&&e.b>=222&&e.b<282&&e.a>=34&&e.a<342){selected=(e.a-34)/79;if(touch_note>=0)ambient_note_off(touch_note);touch_note=selected;ambient_note_on(selected);}
  else if(!live_mode&&e.b>=222&&e.b<295&&e.a>=30&&e.a<346){selected=(e.a-30)/79;tap_knob(banks[page][selected],now);editing=1;}
  else if(e.b>=295&&e.b<315&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
@@ -1328,7 +1313,7 @@ int main(int argc,char **argv){
  if(settings_save&&now>=settings_save){settings_save=0;save();next_save=now+15000;}
  else if(now>=next_save){next_save=now+15000;save();}
  if(now>env_clock_at){if(!screen_off)env_clock+=(uint32_t)((now-env_clock_at)*(25+env_speed*3/2)/100);env_clock_at=now;}
- if(!wall_picker&&!(animation_page==2&&!hidden&&!menu)&&wall_mode&&wall_seconds[wall_interval]&&now-wall_changed>=1000LL*wall_seconds[wall_interval]){wall_changed=now;if(wall_mode==3)choose_wall_id(scene*2);else if(filtered_count()>0){int next=filter_next(wallpaper,1,1);if(wall_random){int choices=filtered_count()-(wall_matches(wallpaper)?1:0);if(choices>0){int skip=rand()%choices;for(int j=0;j<skip;j++)next=filter_next(next,1,1);}}choose_wall(next);}}
+ if(!wall_picker&&wall_mode&&wall_seconds[wall_interval]&&now-wall_changed>=1000LL*wall_seconds[wall_interval]){wall_changed=now;if(wall_mode==3)choose_wall_id(scene*2);else if(filtered_count()>0){int next=filter_next(wallpaper,1,1);if(wall_random){int choices=filtered_count()-(wall_matches(wallpaper)?1:0);if(choices>0){int skip=rand()%choices;for(int j=0;j<skip;j++)next=filter_next(next,1,1);}}choose_wall(next);}}
  if(screen_off){home_presented=0;next=now+250;}else if(now>=next){
   int still=hidden&&!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&environment==ENV_OFF&&wall_fade_start<0&&now>=wall_title_until&&now>=volume_until&&(!visualizer||!playing||!audio_ok)&&read_wall();
   if(!still||!home_presented||home_wall!=wallpaper){draw(now);home_presented=still;home_wall=wallpaper;}

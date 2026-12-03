@@ -138,7 +138,6 @@ with tempfile.TemporaryDirectory() as tmp:
 print("Main-screen swipes, release handling, wraparound and persistence passed")
 
 # Reopen after changing the wallpaper, playback and animation controls.
-# Previous from the first sound page now visits Wallpaper before Animation.
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp)
     shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
@@ -147,7 +146,7 @@ with tempfile.TemporaryDirectory() as tmp:
     for name,color in [("A",0xf800),("B",0x07e0)]:
         (w/(name+".rgb565")).write_bytes(struct.pack("<H",color)*120000)
     script=d/"session.txt"
-    script.write_text("0 t d 300 126\n20 t u 70 126\n100 k d 218\n120 k u 218\n600 k d 222\n650 k d 222\n700 t d 69 249\n800 w -28\n900 k d 171\n1000 k d 170\n1020 k u 170\n1100 shot saved\n")
+    script.write_text("0 t d 300 126\n20 t u 70 126\n100 k d 218\n120 k u 218\n600 k d 222\n700 t d 69 249\n800 w -28\n900 k d 171\n1000 k d 170\n1020 k u 170\n1100 shot saved\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     wall=(d/"wallpaper.txt").read_text()
     state=(d/"state.txt").read_text()
@@ -308,28 +307,19 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "FILTER favorites" in (d/"wallpaper.txt").read_text()
 print("Shared RGBA8888 exact channels and favorites passed")
 
-# The cached pixel filter affects all loaded RGBA8888 art, not the file.
+# Old pixel-art settings must not alter original artwork after removal.
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
-    w=d/"wallpapers";w.mkdir()
-    p=w/"Gradient.rgba8888"
-    original=bytes(c for y in range(320) for x in range(375) for c in (x*255//374,y*255//319,(x+y)%256,255))
-    p.write_bytes(original)
-    state="-1 0 0\\nwallpapers/Gradient.rgba8888\\n50 50 6 0\\nVISUALIZER 0\\nFILTER all\\n".replace("\\n","\n")
-    script=d/"pixel.txt";script.write_text("0 shot sample\n")
-    def filtered(on):
-        (d/"wallpaper.txt").write_text(state+f"PIXELART {on} 4 32 1\n")
-        subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
-        assert f"PIXELART {on} 4 32 1" in (d/"wallpaper.txt").read_text()
-        return Image.open(d/"frames/sample.ppm").convert("RGB")
-    plain=filtered(0);pixel=filtered(1)
-    assert plain.getpixel((187,160))==tuple(original[(160*375+187)*4:(160*375+187)*4+3])
-    assert len(set(pixel.getdata()))<=32
-    assert pixel.getpixel((184,160))==pixel.getpixel((187,163))
-    assert pixel.tobytes()!=plain.tobytes()
-    assert filtered(0).tobytes()==plain.tobytes()
+    (d/"wallpapers").mkdir()
+    p=d/"wallpapers"/"Original.rgba8888"
+    original=bytes([19,73,141,255])*120000;p.write_bytes(original)
+    (d/"wallpaper.txt").write_text("-1 0 0\nwallpapers/Original.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER all\nPIXELART 1 4 32 1\n")
+    script=d/"original.txt";script.write_text("0 shot original\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    assert Image.open(d/"frames/original.ppm").convert("RGB").getpixel((187,160))==(19,73,141)
+    assert "PIXELART" not in (d/"wallpaper.txt").read_text()
     assert p.read_bytes()==original
-print("Pixel filter persistence, exact restoration and original file preservation passed")
+print("Legacy pixel-art settings ignored; original artwork preserved")
 
 # A tap on clean artwork opens the same control overlay as Centre.
 # A horizontal swipe or a vertical drag must not open it.
@@ -352,40 +342,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frame("tap").getpixel(point)==frame("centre").getpixel(point)
 print("Artwork tap reveals controls; drag stays hidden; Centre parity passed")
 
-# Full Color pixelation retains the averaged RGB values instead of quantizing.
+# Animation switches retain the existing rotation settings.
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
     (d/"wallpapers").mkdir()
-    p=d/"wallpapers"/"Full.rgba8888"
-    original=bytes([19,73,141,255])*120000
-    p.write_bytes(original)
-    (d/"wallpaper.txt").write_text("-1 0 0\nwallpapers/Full.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER all\nPIXELART 1 4 0 1\n")
-    script=d/"full.txt";script.write_text("0 shot full\n")
-    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
-    assert Image.open(d/"frames/full.ppm").convert("RGB").getpixel((187,160))==(19,73,141)
-    assert "PIXELART 1 4 0 1" in (d/"wallpaper.txt").read_text()
-    assert p.read_bytes()==original
-print("Full Color filter mode and persistence passed")
-
-# Wallpaper control page: previous from the first sound bank wraps here.
-# The four knobs edit the persisted filter and the two buttons set rotation.
-with tempfile.TemporaryDirectory() as tmp:
-    d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
-    (d/"wallpapers").mkdir()
-    p=d/"wallpapers"/"Control.rgba8888"
-    original=bytes([19,73,141,255])*120000;p.write_bytes(original)
-    (d/"wallpaper.txt").write_text("-1 0 0\nwallpapers/Control.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER all\nPIXELART 0 4 32 1\n")
-    script=d/"controls.txt"
-    script.write_text("0 t d 180 150\n20 t u 180 150\n100 k d 222\n200 shot before\n300 t d 69 247\n320 t u 69 247\n400 w -28\n500 shot filtered\n600 t d 148 247\n620 t u 148 247\n700 w -28\n800 t d 111 300\n820 t u 111 300\n900 t d 264 300\n920 t u 264 300\n1000 shot after\n")
+    (d/"wallpapers"/"A.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
+    script=d/"switches.txt"
+    script.write_text("0 t d 180 150\n20 t u 180 150\n100 k d 222\n200 shot off\n300 t d 150 300\n320 t u 150 300\n400 t d 300 300\n420 t u 300 300\n500 shot on\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     state=(d/"wallpaper.txt").read_text().splitlines()
     assert state[0].split()[1]=="2",state
     assert state[2].split()[3]=="1",state
-    assert "PIXELART 1 6 32 1" in state,state
-    assert Image.open(d/"frames/before.ppm").convert("RGB").getpixel((180,150))==(19,73,141)
-    assert Image.open(d/"frames/filtered.ppm").convert("RGB").getpixel((180,150))!=(19,73,141)
-    assert p.read_bytes()==original
-print("Wallpaper dial controls, live artwork and rotation buttons passed")
+    for x in (142,297):
+        assert Image.open(d/"frames/off.ppm").getpixel((x,302))!=Image.open(d/"frames/on.ppm").getpixel((x,302))
+print("Animation Auto and Random switches persist")
 
 # Exit from the menu uses the normal saved-session shutdown path.
 with tempfile.TemporaryDirectory() as tmp:
@@ -394,7 +364,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (d/"wallpapers"/"Exit.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
     script=d/"exit.txt"
     lines=["0 k d 170","20 k u 170"]
-    for i in range(8):lines.append(f"{100+i*100} w -28")
+    for i in range(7):lines.append(f"{100+i*100} w -28")
     lines += ["1000 k d 218","1020 k u 218","1200 shot should_not_exist"]
     script.write_text("\n".join(lines)+"\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)

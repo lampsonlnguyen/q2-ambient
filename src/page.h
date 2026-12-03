@@ -28,7 +28,7 @@ void page_note(pix *c,const look_t *l,const char *s); /* what an empty page says
 void page_message(pix *c,const look_t *l,int y,const char *s); /* the firmware's toast; it has it at PAGE_MESSAGE */
 void page_volume(pix *c,const look_t *l,int percent);
 void page_popup(pix *c,const look_t *l,const char *title,const char *const *items,int n,int chosen);
-int page_popup_hit(int n,int x,int y);     /* the choice there, or -1 */
+int page_popup_hit(const look_t *l,int n,int x,int y); /* the choice there, or -1 */
 /* s in the box from x to x+w, around y's line px high, shortened to fit. */
 void page_text(pix *c,const look_t *l,int x,int y,int w,const char *s,int px,int bold,int align,unsigned rgb);
 void page_chevron(pix *c,const look_t *l,int x,int y,int right,unsigned rgb);

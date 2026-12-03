@@ -27,15 +27,20 @@ static void fill(pix *c,int x,int y,int w,int h,unsigned rgb){
  for(int j=y<0?0:y;j<y+h&&j<H;j++)for(int i=x<0?0:x;i<x+w&&i<W;i++)c[j*W+i]=0xff000000u|rgb;
 }
 static float sat(float v){return v<0?0:v>1?1:v;}
-/* A box with round corners, its edges smoothed. */
+/* A box with round corners, their edges smoothed. */
 static void box(pix *c,int x,int y,int w,int h,float r,unsigned rgb,int alpha){
  if(r>w/2.f)r=w/2.f;
  if(r>h/2.f)r=h/2.f;
+ int n=(int)ceilf(r); /* a corner's columns: the rest needs no arithmetic a pixel */
  for(int j=0;j<h;j++){
-  float py=j+.5f,dy=py<r?r-py:py>h-r?py-(h-r):0;
+  float py=j+.5f,dy=py<r?r-py:py-(h-r);
   for(int i=0;i<w;i++){
-   float px=i+.5f,dx=px<r?r-px:px>w-r?px-(w-r):0;
-   dot(c,x+i,y+j,rgb,dx>0&&dy>0?(int)(alpha*sat(.5f+r-sqrtf(dx*dx+dy*dy))+.5f):alpha);
+   int a=alpha;
+   if(dy>0&&(i<n||i>=w-n)){
+    float px=i+.5f,dx=px<r?r-px:px-(w-r);
+    if(dx>0)a=(int)(alpha*sat(.5f+r-sqrtf(dx*dx+dy*dy))+.5f);
+   }
+   dot(c,x+i,y+j,rgb,a);
   }
  }
 }
@@ -43,7 +48,7 @@ static void stroke(pix *c,float x0,float y0,float x1,float y1,float thick,unsign
  float vx=x1-x0,vy=y1-y0,n=vx*vx+vy*vy;
  for(int y=(int)(fminf(y0,y1)-thick);y<=(int)(fmaxf(y0,y1)+thick);y++)for(int x=(int)(fminf(x0,x1)-thick);x<=(int)(fmaxf(x0,x1)+thick);x++){
   float px=x+.5f-x0,py=y+.5f-y0,t=sat((px*vx+py*vy)/n);
-  dot(c,x,y,rgb,(int)(255*sat(.5f+thick/2-hypotf(px-t*vx,py-t*vy))+.5f));
+  dot(c,x,y,rgb,(int)(255*sat(.5f+thick/2-sqrtf((px-t*vx)*(px-t*vx)+(py-t*vy)*(py-t*vy)))+.5f));
  }
 }
 /* The firmware's list chevron: its point at x, around row y. Classic's is short and heavy. */
@@ -83,13 +88,20 @@ static unsigned next(const char **s){
  }
  *s=(const char *)p;return c;
 }
-/* The face that has all of s: the theme's bold where asked, else the stock face, smaller than
- * Classic's as the firmware takes it (FACE_FALLBACK_PCT). */
+static int draws(int face,const char *s){
+ if(!have[face])return 0;
+ while(*s)if(!stbtt_FindGlyphIndex(&faces[face],(int)next(&s)))return 0;
+ return 1;
+}
+/* The face that has all of s: the theme's own where asked, then bold, then the stock face. In
+ * Classic's place the other two are smaller, as the firmware takes them (FACE_FALLBACK_PCT). */
 static int face_for(const look_t *l,const char *s,int bold,int *px){
- int k=look_classic(l)?CLASSIC:BOLD;
- if(!bold||!have[k])return REGULAR;
- for(const char *p=s;*p;)if(!stbtt_FindGlyphIndex(&faces[k],(int)next(&p))){if(k==CLASSIC)*px=(*px*83+50)/100;return REGULAR;}
- return k;
+ if(!bold)return REGULAR;
+ if(look_classic(l)){
+  if(draws(CLASSIC,s))return CLASSIC;
+  *px=(*px*83+50)/100;
+ }
+ return draws(BOLD,s)?BOLD:REGULAR;
 }
 typedef struct { unsigned key;short w,h,x,y;float advance;unsigned char *bits; } glyph_t;
 #define GLYPHS 512
@@ -210,33 +222,66 @@ void page_message(pix *c,const look_t *l,int y,const char *s){
  box(c,(W-w)/2,y,w,39,12,l->toast,0xee);
  page_text(c,l,(W-w)/2+8,y+8,w-16,s,22,look_classic(l),PAGE_CENTER,l->ink);
 }
+/* The firmware's speaker, 14 rows high, with its three arcs when loud. */
+static void speaker(pix *c,int x,int y,int loud,unsigned rgb){
+ static const float arc[3][3]={{9.55f,3.5f,2.5f},{9.14f,7,4.5f},{9.15f,10,6.2f}}; /* its centre, radius and half height */
+ for(int j=0;j<14;j++)for(int i=0;i<(loud?22:9);i++){
+  float px=i+.5f,py=fabsf(j+.5f-7),on=px>9?0:sat(.5f+(px<3.5f?2.5f:2.5f+(px-3.5f)*4/5.5f)-py);
+  for(int k=0;loud&&k<3;k++)if(px>arc[k][0]&&py<arc[k][2]+.5f){
+   float dx=px-arc[k][0],v=sat(1.25f-fabsf(sqrtf(dx*dx+py*py)-arc[k][1]));
+   if(v>on)on=v;
+  }
+  dot(c,x+i,y+j,rgb,(int)(255*on+.5f));
+ }
+}
+/* The firmware's panel: Minimal's with the number, else the flat one, the same in both halves
+ * (Classic's own has a gloss). */
 void page_volume(pix *c,const look_t *l,int percent){
+ if(l->theme!=LOOK_MINIMAL){
+  int on=227*percent/100;
+  box(c,28,256,W-56,48,12,0x2b2b2b,0xee);
+  box(c,68,278,227,4,2,0x6b6b6b,255);
+  if(on)box(c,68,278,on<4?4:on,4,2,0xffffff,255);
+  speaker(c,44,273,0,0xffffff);speaker(c,W-66,273,1,0xffffff);
+  return;
+ }
  char n[12];snprintf(n,sizeof n,"%d",percent);
  int on=231*percent/100;
  box(c,26,256,W-52,48,12,l->toast,0xd9);
  box(c,46,275,231,10,5,look_flip(l,0x5a5a5a),255);
  if(on)box(c,46,275,on<10?10:on,10,5,l->ink,255);
- page_text(c,l,277,270,52,n,20,look_classic(l),PAGE_CENTER,l->ink);
+ page_text(c,l,277,270,52,n,20,0,PAGE_CENTER,l->ink);
 }
-/* ---- The pop-up: the firmware's, 281 px wide with 32 px rows ---- */
+/* ---- The pop-up: the firmware's, 281 px wide with 32 px rows, each theme's shape ---- */
 #define POP_W 281
 #define POP_ROW 32
-static int pop_top(int n){return (H-(n+1)*POP_ROW-12)/2;}
+#define POP_X ((W-POP_W)/2)
+static int pop_top(const look_t *l){return POP_ROW+(l->pop==LOOK_CLASSIC?1:6);} /* the first choice, in the box */
+static int pop_h(const look_t *l,int n){return pop_top(l)+n*POP_ROW+(l->pop==LOOK_CLASSIC?0:8);}
 void page_popup(pix *c,const look_t *l,const char *title,const char *const *items,int n,int chosen){
- int classic=look_classic(l),minimal=l->pop_dot,x=(W-POP_W)/2,y=pop_top(n),h=(n+1)*POP_ROW+12,px=classic?23:18;
+ int classic=l->pop==LOOK_CLASSIC,minimal=l->pop==LOOK_MINIMAL,h=pop_h(l,n),y=(H-h)/2;
  for(int i=0;i<W*H;i++)c[i]=0xff000000u|look_mix(c[i]&0xffffff,0,1,2);
- box(c,x,y,POP_W,h,minimal?6:12,l->pop_frame,255);
- box(c,x+1,y+1,POP_W-2,h-2,minimal?5:11,l->pop_box,255);
- for(int k=0;k<=n;k++){ /* the title, then the choices; Minimal's words are spaced capitals */
-  char s[96];snprintf(s,sizeof s,"%s",k?items[k-1]:title);
+ if(classic){ /* the title on a strip as the bar's, under its line */
+  box(c,POP_X-1,y-1,POP_W+2,h+2,13,l->pop_frame,255);box(c,POP_X,y,POP_W,h,12,l->pop_box,255);
+  box(c,POP_X,y,POP_W,24,12,l->bar,255);fill(c,POP_X,y+12,POP_W,POP_ROW-12,l->bar);fill(c,POP_X,y+POP_ROW,POP_W,1,l->pop_frame);
+ }else{
+  float r=minimal?6:12;
+  box(c,POP_X,y,POP_W,h,r,l->pop_frame,255);box(c,POP_X+2,y+2,POP_W-4,h-4,r-2,l->pop_box,255);
+ }
+ for(int k=-1;k<n;k++){ /* the title, then the choices; Minimal's words are spaced capitals */
+  char s[96];snprintf(s,sizeof s,"%s",k<0?title:items[k]);
   if(minimal)for(char *p=s;*p;p++)if(*p>='a'&&*p<='z')*p-=32;
-  int ry=y+6+k*POP_ROW,on=k&&chosen==k-1;
-  if(on&&!minimal)box(c,x+10,ry+1,POP_W-20,POP_ROW-2,6,l->pop_pick,255);
-  if(on&&minimal)box(c,x+24,ry+13,6,6,3,l->pop_pick,255);
-  set_text(c,l,x+(k&&minimal?40:22),ry+(POP_ROW-px)/2,POP_W-(k&&minimal?62:44),s,px,classic,k?PAGE_LEFT:PAGE_CENTER,k?on?l->pop_pick_text:l->pop_text:l->pop_title,minimal?2:0);
+  int on=k>=0&&k==chosen,ry=k<0?y+(classic?0:4):y+pop_top(l)+k*POP_ROW;
+  int px=k<0?classic?21:20:classic?23:18,at=k<0||l->pop==LOOK_MODERN?12:classic?16:92;
+  if(on&&classic){ /* a band to the box's edges, its round corners under the last row */
+   fill(c,POP_X,ry,POP_W,k<n-1?POP_ROW:POP_ROW-12,l->pop_pick);
+   if(k==n-1)box(c,POP_X,ry+POP_ROW-24,POP_W,24,12,l->pop_pick,255);
+  }else if(on&&minimal)box(c,POP_X+76,ry+(POP_ROW-6)/2,6,6,3,l->pop_pick,255);
+  else if(on)box(c,POP_X+10,ry+1,POP_W-20,POP_ROW-2,6,l->pop_pick,255);
+  set_text(c,l,POP_X+at,ry+(POP_ROW-px)/2,POP_W-12-at,s,px,classic,at==12?PAGE_CENTER:PAGE_LEFT,k<0?l->pop_title:on?l->pop_pick_text:l->pop_text,minimal?2:0);
  }
 }
-int page_popup_hit(int n,int x,int y){
- int row=y-pop_top(n)-6-POP_ROW;
- return x<(W-POP_W)/2||x>=(W+POP_W)/2||row<0||row>=n*POP_ROW?-1:row/POP_ROW;
+int page_popup_hit(const look_t *l,int n,int x,int y){
+ int row=y-(H-pop_h(l,n))/2-pop_top(l);
+ return x<POP_X||x>=POP_X+POP_W||row<0||row>=n*POP_ROW?-1:row/POP_ROW;
 }

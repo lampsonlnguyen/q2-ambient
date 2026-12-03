@@ -1226,7 +1226,7 @@ int main(int argc,char **argv){
   int accept=0;
   if(e.kind=='w'){int previous=ask_row;ask_row=wheel_clamp(ask_row,wheel_steps(&wheel,e.a,now),1);if(previous!=ask_row)plat_wheel_click();}
   else if(e.kind=='k'&&e.what=='d'){if(e.a==218)accept=1;else if(e.a==222)ask_row=0;else if(e.a==223)ask_row=1;}
-  else if(e.kind=='t'&&e.what=='d'){int row=page_popup_hit(2,e.a,e.b);if(row>=0){ask_row=row;accept=1;}}
+  else if(e.kind=='t'&&e.what=='d'){int row=page_popup_hit(&look,2,e.a,e.b);if(row>=0){ask_row=row;accept=1;}}
   if(accept){ask=0;if(ask_row)save_preset();}
   }else if(menu){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=menu_row;if(quick_edit){if(n)quick_adjust(brightness+n);}else{menu_row=wheel_clamp(menu_row,n,menu_count()-1);if(previous!=menu_row)plat_wheel_click();}}

@@ -17,7 +17,7 @@ typedef struct {
  unsigned pick, pick_top, pick_ink, pick_dim; /* the chosen row: its fill, first line and text */
  unsigned rest, on;                           /* a slider's track and what is filled */
  unsigned toast;                              /* a message's box; its text is ink */
- int pop_dot;                                 /* a pop-up marks its choice with a dot, not a bar */
+ int pop;                                     /* a pop-up's shape: LOOK_MINIMAL, LOOK_MODERN or LOOK_CLASSIC */
  unsigned pop_box, pop_frame, pop_title, pop_text, pop_pick, pop_pick_text;
 } look_t;
 static inline int look_classic(const look_t *l){return l->theme&1;}
@@ -105,9 +105,11 @@ static inline void look_card(const char *path,unsigned *accent,int *has_accent,u
  if(has_b){*page=b;*has_page=1;}
 }
 /* Q2_POPUP: "<style> <box> <frame> <title> <text> <pick> <pick_text>", as Q2 Pod hands it to a run.
- * Classic's gradients after it aren't read, as Ambient's pop-up is flat. */
+ * Classic's gradients after it aren't read, as Ambient's pop-up is flat. Colours of the other half
+ * aren't taken: Auto has turned the pages since. */
 static inline void look_popup(look_t *l,const char *s){
  static const char *const styles[]={"minimal ","modern ","classic "};
+ static const int shapes[]={LOOK_MINIMAL,LOOK_MODERN,LOOK_CLASSIC};
  unsigned c[6];
  for(int k=0;s&&k<3;k++){
   size_t n=strlen(styles[k]);if(strncmp(s,styles[k],n))continue;
@@ -115,17 +117,19 @@ static inline void look_popup(look_t *l,const char *s){
    const char *at=s+n+7*i;
    if(strnlen(at,7)<6||!look_hex(at,&c[i])||(at[6]!=' '&&(at[6]||i<5)))return;
   }
-  l->pop_dot=!k;l->pop_box=c[0];l->pop_frame=c[1];l->pop_title=c[2];l->pop_text=c[3];l->pop_pick=c[4];l->pop_pick_text=c[5];
+  if((look_luma(c[2])<look_luma(c[0]))!=l->light)return;
+  l->pop=shapes[k];l->pop_box=c[0];l->pop_frame=c[1];l->pop_title=c[2];l->pop_text=c[3];l->pop_pick=c[4];l->pop_pick_text=c[5];
   return;
  }
 }
 /* config: config.ini; card: the card theme's copy; popup: $Q2_POPUP, or NULL. What is missing or
  * malformed is the firmware's default. */
 static inline look_t look_read(const char *config,const char *card,const char *popup,int hour){
- /* ACCENTS by stored value: the chosen row, its first line (the light tone). Ivory is Minimal's
-  * card; Classic Blue the middle of its band. */
- static const unsigned accents[11][2]={{0x424242,0x555555},{0xe8123f,0xeb2f56},{0x13838d,0x30929b},{0x8c732c,0x9a8446},
-  {0x2a6ad8,0x447cdd},{0xc45400,0xcb681e},{0x903868,0x9d4f7a},{0xeeeeec,0xeeeeec},{0x647f34,0x778e4c},{0x008ade,0x008ade},{0xffbbdd,0xffbbdd}};
+ /* ACCENTS by stored value: the chosen row, its first line (the light tone), and what is on (the red
+  * tone) where the row's colour isn't it. Ivory is Minimal's card; Classic Blue a stop of its band. */
+ static const unsigned accents[11][3]={{0x424242,0x555555,0xd8d8d8},{0xe8123f,0xeb2f56,0xff1448},{0x13838d,0x30929b,0x30929b},
+  {0x8c732c,0x9a8446,0x9a8446},{0x2a6ad8,0x447cdd,0x447cdd},{0xc45400,0xcb681e,0xcb681e},{0x903868,0x9d4f7a,0x9d4f7a},
+  {0xeeeeec,0xeeeeec,0xd8d8d8},{0x647f34,0x778e4c,0x778e4c},{0x008ade,0x008ade,0x207cde},{0xffbbdd,0xffbbdd,0xffb6de}};
  static const char *const keys[LOOK_THEMES]={"MINIMAL_ACCENT","CLASSIC_LIGHT_ACCENT","ACCENT","CLASSIC_LIGHT_ACCENT"};
  static const int preset[LOOK_THEMES]={0,9,0,9};
  static const unsigned offered[LOOK_THEMES]={0x5ff,0x77f,0x57f,0x77f}; /* bit v: accent v is in the theme's list */
@@ -139,9 +143,9 @@ static inline look_t look_read(const char *config,const char *card,const char *p
  l.round=!classic&&look_value(f,"ROUNDED",2,!modern);
  if(f)fclose(f);
 
- unsigned top=accents[l.accent][0],high=accents[l.accent][1],page=0;int own=0,paper=0;
+ unsigned top=accents[l.accent][0],high=accents[l.accent][1],red=accents[l.accent][2],page=0;int own=0,paper=0;
  if(!classic)look_card(card,&top,&own,&page,&paper);
- if(own){top=look_readable(top,0,2900);high=look_mix(top,0xffffff,12,100);}
+ if(own){top=look_readable(top,0,2900);high=look_mix(top,0xffffff,12,100);red=0xd8d8d8;}
  if(paper){l.light=look_luma(page)>=125;page=look_readable(page,l.light?0xffffff:0,l.light?5830:700);}
  l.page=paper?page:!l.light?0:classic?0xffffff:0xf4f4f4;
  l.ink=!l.light?0xffffff:classic?0:0x161616;
@@ -158,13 +162,13 @@ static inline look_t look_read(const char *config,const char *card,const char *p
  l.pick_top=!modern?l.pick:grey?look_flip(&l,high):high;
  l.pick_ink=pale?grey?look_flip(&l,0x171717):0x171717:grey?l.ink:0xffffff;
  l.pick_dim=pale?grey?look_flip(&l,0x484848):0x171717:classic?0xffffff:grey?look_flip(&l,0xaaaaaa):0xaaaaaa;
- l.on=look_neutral(top)?look_flip(&l,0xd8d8d8):classic&&l.accent==9?0x207cde:top;
+ l.on=classic||look_neutral(top)?look_flip(&l,red):top;
 
- l.pop_dot=l.theme==LOOK_MINIMAL;
+ l.pop=classic?LOOK_CLASSIC:l.theme;
  l.pop_box=modern?look_flip(&l,0x1c1c1c):l.page;
  l.pop_frame=classic?l.bar_line:look_flip(&l,modern?0x3a3a3a:0x4a4a4a);
  l.pop_title=l.ink;l.pop_text=classic?l.ink:l.dim;
- l.pop_pick=l.pop_dot?l.ink:l.pick;l.pop_pick_text=l.pop_dot?l.ink:l.pick_ink;
+ l.pop_pick=l.pop?l.pick:l.ink;l.pop_pick_text=l.pop?l.pick_ink:l.ink;
  look_popup(&l,popup);
  return l;
 }

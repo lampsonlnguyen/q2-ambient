@@ -61,10 +61,15 @@ int main(void){
  unlink(card);
  /* the pop-up it is handed, else the theme's own */
  l=look_read(config,card,"modern 010203 0a0b0c 112233 445566 778899 aabbcc",12);
- assert(!l.pop_dot&&l.pop_box==0x010203&&l.pop_frame==0x0a0b0c&&l.pop_title==0x112233&&l.pop_text==0x445566&&l.pop_pick==0x778899&&l.pop_pick_text==0xaabbcc);
- l=look_read(config,card,"classic 010203 0a0b0c 112233 445566 778899 aabbcc 111111 222222",12);assert(!l.pop_dot&&l.pop_pick_text==0xaabbcc);
+ assert(l.pop==LOOK_MODERN&&l.pop_box==0x010203&&l.pop_frame==0x0a0b0c&&l.pop_title==0x112233&&l.pop_text==0x445566&&l.pop_pick==0x778899&&l.pop_pick_text==0xaabbcc);
+ l=look_read(config,card,"classic 010203 0a0b0c 112233 445566 778899 aabbcc 111111 222222",12);assert(l.pop==LOOK_CLASSIC&&l.pop_pick_text==0xaabbcc);
  l=look("[IPOD]\nTHEME=2\n");look_t k=l;
  look_popup(&l,"modern 010203 0a0b0c");assert(!memcmp(&l,&k,sizeof l));
  look_popup(&l,"glass 010203 0a0b0c 112233 445566 778899 aabbcc");assert(!memcmp(&l,&k,sizeof l));
+ look_popup(&l,"modern eeeeee 0a0b0c 112233 445566 778899 aabbcc");assert(!memcmp(&l,&k,sizeof l)); /* the light half's */
+ assert(look("[IPOD]\nTHEME=3\n").pop==LOOK_CLASSIC&&look("[IPOD]\nTHEME=0\n").pop==LOOK_MINIMAL);
+ /* what is on: the theme's, or the red tone under Classic */
+ assert(look("[IPOD]\nTHEME=1\n").on==0x207cde&&look("[IPOD]\nTHEME=1\nCLASSIC_LIGHT_ACCENT=1\n").on==0xff1448&&look("[IPOD]\nTHEME=1\nCLASSIC_LIGHT_ACCENT=0\nLIGHT=1\n").on==0x272727);
+ assert(look("[IPOD]\nTHEME=2\nACCENT=1\n").on==0xe8123f&&look("").on==0xd8d8d8);
  unlink(config);puts("Look checks passed");return 0;
 }

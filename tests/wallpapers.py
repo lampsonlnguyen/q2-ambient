@@ -183,6 +183,38 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (d/"preset2.txt").is_file()
     assert not (d/"preset1.txt").exists()
 
+    # The wallpaper a preset is set to is found whatever the case of its name.
+    (w/"preset-wallpapers.tsv").write_text("SPA & MASSAGE\tAurora Ice.rgb565\n")
+    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 55\n200 t d 180 55\n300 t d 180 70\n400 shot applied\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/Aurora Ice.rgb565"
+
+    # Saving over a personal preset asks, Cancel first; Return goes back one level at a time.
+    def run(*taps):
+        lines,t=[],0
+        for tap in taps:
+            for line in ("k d 170","k u 170") if tap=="return" else ("k d 218","k u 218") if tap=="centre" else ("w -28",) if tap=="wheel" else (tap,):
+                t+=200 if tap!="return" else 50
+                lines.append(f"{t} {line}")
+            t+=500
+        script.write_text("\n".join(lines)+"\n")
+        subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    def same(x,y):
+        return (d/f"frames/{x}.ppm").read_bytes()==(d/f"frames/{y}.ppm").read_bytes()
+    slot=["return","centre","wheel","wheel","centre","wheel"]
+    (d/"preset2.txt").write_text("old")
+    run(*slot,"centre","shot ask","centre","shot cancelled")
+    assert not same("ask","cancelled") and (d/"preset2.txt").read_text()=="old"
+    run(*slot,"shot before","centre","return","shot after")
+    assert same("before","after") and (d/"preset2.txt").read_text()=="old"
+    run(*slot,"centre","wheel","centre","shot replaced")
+    assert (d/"preset2.txt").read_text()!="old"
+    run("shot home","return","shot menu","centre","shot presets","centre","shot factory","return","shot presets2","return","shot menu2","return","shot home2")
+    assert same("presets","presets2") and same("menu","menu2") and same("home","home2")
+    run("return",*["wheel"]*5,"centre","shot topics","centre","shot topic","return","shot topics2")
+    assert same("topics","topics2") and not same("topics","topic")
+    assert not same("menu","presets") and not same("presets","factory") and not same("home","menu")
+
 print("Factory gallery and personal slot navigation passed")
 
 # Standalone Wallpapers app installs data-only collections under lockscreenimage/packs.

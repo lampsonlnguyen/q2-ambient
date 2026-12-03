@@ -20,8 +20,16 @@ int main(void){
  char longest[400];memset(longest,'W',sizeof longest-1);longest[sizeof longest-1]=0;
  const char *two[]={"Cancel","Replace"};
  page_fonts();
+ for(unsigned cp=0x4e00;cp<0x5100;cp++){ /* more letters than are kept */
+  char one[]={(char)(0xe0|cp>>12),(char)(0x80|(cp>>6&63)),(char)(0x80|(cp&63)),0};look_t l=look(0,0,0);
+  page_text(c,&l,0,0,W,one,20,0,PAGE_LEFT,0xffffff);
+ }
  for(int theme=0;theme<LOOK_THEMES;theme++)for(int round=0;round<2;round++){
   look_t l=look(theme,0,round);
+  int classic=theme&1,first=classic?144:143; /* the firmware's sizes */
+  assert(page_top(&l)==(classic?26:30)&&page_step(&l,0)==(classic?32:48)&&page_step(&l,1)==(classic?52:64));
+  assert(page_fits(&l,0)==(classic?8:6)&&page_fits(&l,1)==(classic?5:4));
+  assert(page_popup_hit(&l,2,187,first-1)==-1&&page_popup_hit(&l,2,187,first)==0&&page_popup_hit(&l,2,187,first+32)==1&&page_popup_hit(&l,2,187,first+63)==1&&page_popup_hit(&l,2,187,first+64)==-1);
   for(int tall=0;tall<2;tall++){
    page_row_t rows[16]={0};for(int i=0;i<16;i++)rows[i].label="";
    for(int count=1;count<=16;count++)for(int row=0;row<count;row++){
@@ -61,6 +69,7 @@ int main(void){
    page_popup(c,&l,s,all,2,0);page_text(c,&l,-40,-9,W+80,s,27,1,PAGE_RIGHT,0xffffff);page_text(c,&l,W-9,H-9,3,s,20,0,PAGE_LEFT,0xffffff);
   }
   for(int v=0;v<=100;v++)page_volume(c,&l,v);
+  memset(c,0,sizeof c);page_volume(c,&l,1);assert(!at(27,280)==(theme!=LOOK_MINIMAL)&&(theme==LOOK_MINIMAL||at(70,279)==0xffffff));
   page_volume(c,&l,0);assert(at(70,280)!=0xffffff);page_volume(c,&l,100);assert(at(270,280)==0xffffff);
  }
  assert(page_meter_value(0)==-1&&page_meter_value(179)==-1&&page_meter_value(180)==0&&page_meter_value(190)==0&&page_meter_value(263)==50&&page_meter_value(336)==100&&page_meter_value(W-1)==100);

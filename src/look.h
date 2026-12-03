@@ -118,7 +118,8 @@ static inline void look_popup(look_t *l,const char *s){
    if(strnlen(at,7)<6||!look_hex(at,&c[i])||(at[6]!=' '&&(at[6]||i<5)))return;
   }
   if((look_luma(c[2])<look_luma(c[0]))!=l->light)return;
-  l->pop=shapes[k];l->pop_box=c[0];l->pop_frame=c[1];l->pop_title=c[2];l->pop_text=c[3];l->pop_pick=c[4];l->pop_pick_text=c[5];
+  l->pop=shapes[k];l->pop_box=c[0];l->pop_frame=c[1];l->pop_title=c[2];l->pop_text=c[3];l->pop_pick_text=c[5];
+  if(k<2)l->pop_pick=c[4]; /* Classic's is the middle of a band: here the rows' one colour */
   return;
  }
 }

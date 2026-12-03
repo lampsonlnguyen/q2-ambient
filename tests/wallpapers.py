@@ -365,3 +365,23 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "PIXELART 1 4 0 1" in (d/"wallpaper.txt").read_text()
     assert p.read_bytes()==original
 print("Full Color filter mode and persistence passed")
+
+# Wallpaper control page: previous from the first sound bank wraps here.
+# The four knobs edit the persisted filter and the two buttons set rotation.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    (d/"wallpapers").mkdir()
+    p=d/"wallpapers"/"Control.rgba8888"
+    original=bytes([19,73,141,255])*120000;p.write_bytes(original)
+    (d/"wallpaper.txt").write_text("-1 0 0\nwallpapers/Control.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER all\nPIXELART 0 4 32 1\n")
+    script=d/"controls.txt"
+    script.write_text("0 t d 180 150\n20 t u 180 150\n100 k d 222\n200 shot before\n300 t d 69 247\n320 t u 69 247\n400 w -28\n500 shot filtered\n600 t d 148 247\n620 t u 148 247\n700 w -28\n800 t d 111 300\n820 t u 111 300\n900 t d 264 300\n920 t u 264 300\n1000 shot after\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    state=(d/"wallpaper.txt").read_text().splitlines()
+    assert state[0].split()[1]=="2",state
+    assert state[2].split()[3]=="1",state
+    assert "PIXELART 1 6 32 1" in state,state
+    assert Image.open(d/"frames/before.ppm").convert("RGB").getpixel((180,150))==(19,73,141)
+    assert Image.open(d/"frames/filtered.ppm").convert("RGB").getpixel((180,150))!=(19,73,141)
+    assert p.read_bytes()==original
+print("Wallpaper dial controls, live artwork and rotation buttons passed")

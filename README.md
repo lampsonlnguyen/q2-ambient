@@ -171,3 +171,7 @@ To close Ambient, choose **Exit** at the bottom of the main menu. Hold Return re
 ### Water wave area
 
 On the Animation page, select Water (or Auto when it resolves to Water). Select Type and hold Centre, or tap the hint above the knobs, to open Wave Area. Drag any of the four edges, or use Previous/Next to select an edge and turn the wheel to adjust it. Centre or Save commits the rectangle; Return or Cancel discards edits. Each wallpaper remembers its own rectangle. New wallpapers default to the bottom third across the entire width. Rotation pauses while the editor is open.
+
+### Nature Sounds
+
+Menu → Advanced → Sound Design → Nature Sounds provides eight independent 0–100 volume controls. Zero disables an effect. Rainfall, Flowing Creek, Waterfall and Wind are continuous; Mild Thunder, Birdsong, Wind Chimes and Bells occur occasionally with randomized gaps. Mix multiple effects with the existing music. The procedural layer needs no downloaded audio, respects master volume, pause and sleep fade, and saves its settings separately from musical presets in the session. Existing sessions start with all nature sounds off.

@@ -83,6 +83,9 @@ static const int notes[3][4][4]={
  {{50,57,62,65},{46,53,58,62},{48,55,60,63},{45,52,57,60}}};
 static uint32_t rnd(void){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return rng;}
 static float osc(uint32_t p){return wave_table[0][p>>21];}
+static atomic_int nature_volume[NATURE_COUNT];
+#include "nature.h"
+void ambient_nature(int effect,int volume){if(effect>=0&&effect<NATURE_COUNT)atomic_store(&nature_volume[effect],volume<0?0:volume>100?100:volume);}
 /* Phase increments are cycles per 2^32 samples. Select a table whose highest
  * harmonic stays below Nyquist; interpolate adjacent samples to suppress stepping. */
 static unsigned voice_band(uint32_t step){if(step<=69273666u)return 4;if(step<=143165576u)return 3;if(step<=306783378u)return 2;if(step<=715827882u)return 1;return 0;}
@@ -180,6 +183,7 @@ void ambient_init(unsigned seed){ambient_init_quality(seed,2);}
 void ambient_init_quality(unsigned seed,int quality){
  reverb_lines=quality==0?4:8;motif_pos=motif_variant=0;composition=composition_request=piece_chords=0;
  dsp_rate=ambient_quality_rate(quality);rate_scale=(float)dsp_rate/FS;time_scale=(float)FS/dsp_rate;
+ nature_reset(seed,dsp_rate);for(int i=0;i<NATURE_COUNT;i++)atomic_store(&nature_volume[i],0);
  resample_phase=0;resample_ready=0;memset(resample_a,0,sizeof resample_a);memset(resample_b,0,sizeof resample_b);
  for(int i=0;i<4;i++)diff_taps[i]=(unsigned)(diff_len[i]*rate_scale);
  shimmer_window=(unsigned)(1024*rate_scale);shimmer_window&=~1u;
@@ -326,6 +330,7 @@ static void render_dsp(short *out,int frames){
   atomic_store(&recycle_active,requested);
  }
  float p[PARAMS];for(int j=0;j<PARAMS;j++)p[j]=atomic_load(&params[j])/100.f;
+ float nature_target[NATURE_COUNT];for(int i=0;i<NATURE_COUNT;i++)nature_target[i]=atomic_load(&nature_volume[i])/100.f;
  float sleep_target=atomic_load(&sleep_gain)/1000.f;
  int on=atomic_load(&playing),hold=atomic_load(&freeze),s=atomic_load(&scene),note=atomic_exchange(&pending,0);
  unsigned requested_style=(unsigned)atomic_load(&params[COMPOSITION])*10u/101u;
@@ -498,6 +503,8 @@ static void render_dsp(short *out,int frames){
   float drive=1.f+smooth[DRIVE]*1.8f;
   l*=drive;r*=drive;
   l=l/(1.f+.25f*l*l);r=r/(1.f+.25f*r*r);
+  float nature_pan=0,natural=nature_step(dsp_rate,nature_target,&nature_pan);
+  l+=natural+nature_pan;r+=natural-nature_pan;
   out[2*f]=pcm(l*gain);
   out[2*f+1]=pcm(r*gain);
  }

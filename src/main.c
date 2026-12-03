@@ -65,8 +65,8 @@ static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden=1, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 /* Visible menus map to the existing action IDs, preserving all sound features. */
-enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL };
-enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP };
+enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL, MENU_NATURE };
+enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50 };
 static int menu_level,menu_parent_row[8];
 static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,EXIT_APP};
 static int wallpaper_jump_pending, wallpaper_jump_exit, exit_pending;
@@ -79,11 +79,15 @@ static int wallpapers_installed(void){char path[512];int n=snprintf(path,sizeof 
 static const int menu_presets[]={20,PERSONAL_1,PERSONAL_2,PERSONAL_3,PERSONAL_4};
 static const int menu_personal[]={6,5};
 static const int menu_advanced[]={3,OPEN_SOUND,OPEN_PERFORMANCE,9,OPEN_SETTINGS};
-static const int menu_sound[]={7,8,25,15,16,17};
+static const int menu_sound[]={7,8,25,15,16,17,OPEN_NATURE};
+static const int menu_nature[]={NATURE_FIRST,NATURE_FIRST+1,NATURE_FIRST+2,NATURE_FIRST+3,NATURE_FIRST+4,NATURE_FIRST+5,NATURE_FIRST+6,NATURE_FIRST+7};
+static const char *const nature_names[]={"Mild Thunder","Rainfall","Flowing Creek","Waterfall","Birdsong","Wind","Wind Chimes","Bells"};
+static int nature_values[NATURE_COUNT];
 static const int menu_performance[]={11,12,13,14};
 static const int menu_settings[]={0,18,21,23,24};
 static const int *menu_entries(int *count){
  switch(menu_level){
+ case MENU_NATURE:*count=NATURE_COUNT;return menu_nature;
  case MENU_PERSONAL:*count=sizeof menu_personal/sizeof *menu_personal;return menu_personal;
  case MENU_PRESETS:*count=sizeof menu_presets/sizeof *menu_presets;return menu_presets;
  case MENU_ADVANCED:*count=sizeof menu_advanced/sizeof *menu_advanced;return menu_advanced;
@@ -483,7 +487,7 @@ static int menu, menu_row, preset_slot, sample_available, sample_on;
 static void menu_close_or_back(void){
  if(quick_edit){quick_edit=0;return;}
  if(menu_level==MENU_ROOT){menu=0;return;}
- int child=menu_level;menu_level=child==MENU_PERSONAL?MENU_PRESETS:child==MENU_PRESETS||child==MENU_ADVANCED?MENU_ROOT:MENU_ADVANCED;menu_row=menu_parent_row[child];
+ int child=menu_level;menu_level=child==MENU_NATURE?MENU_SOUND:child==MENU_PERSONAL?MENU_PRESETS:child==MENU_PRESETS||child==MENU_ADVANCED?MENU_ROOT:MENU_ADVANCED;menu_row=menu_parent_row[child];
 }
 static void menu_reset(void){menu=1;menu_level=MENU_ROOT;menu_row=0;quick_edit=0;read_look();}
 static int factory_open,factory_row;
@@ -584,6 +588,7 @@ static void quick_adjust(int value){
  int action=menu_item(menu_row);
  if(value<0)value=0;
  if(value>100)value=100;
+ if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){int i=action-NATURE_FIRST;nature_values[i]=value;ambient_nature(i,value);return;}
  if(action==0){if(value<5)value=5;if(!set_brightness(value))say("Brightness unavailable");}
  
 }
@@ -601,7 +606,7 @@ static void text_raw(int x,int y,const char *s,int z,pix c){while(*s){unsigned c
  if(ch=='.'){rect(x+2*z,y+6*z,z,z,c);continue;}if(ch=='-'){rect(x,y+3*z,5*z,z,c);continue;}if(ch=='/'){for(int j=0;j<5;j++)rect(x+(4-j)*z,y+(j+1)*z,z,z,c);continue;}
  int n=ch>='A'&&ch<='Z'?(int)(ch-'A'):ch>='0'&&ch<='9'?(int)(26+ch-'0'):-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}}
 static void text(int x,int y,const char*s,int z,pix c){const char *t=ui_tr(s);if(ui_width(t,z)>W-x-12&&t!=s)t=s;text_raw(x,y,t,z,c);}
-static void apply(void){for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);ambient_recycle_enable(dj_recycle&&auto_dj);}
+static void apply(void){for(int i=0;i<NATURE_COUNT;i++)ambient_nature(i,nature_values[i]);for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);ambient_recycle_enable(dj_recycle&&auto_dj);}
 static pix blend(pix a,pix b,int t){
  unsigned rr=(((a>>16)&255)*(256-t)+((b>>16)&255)*t)>>8;
  unsigned gg=(((a>>8)&255)*(256-t)+((b>>8)&255)*t)>>8;
@@ -855,7 +860,9 @@ static const char *on_off(int on){return ui_tr(on?"On":"Off");}
 static page_row_t menu_line(int action,long long ms){
  static char timer[24],sample[24],personal[4][32];page_row_t r={0};
  if(action>=PERSONAL_1&&action<=PERSONAL_4){int i=action-PERSONAL_1;snprintf(personal[i],sizeof personal[i],"Personal %d",i+1);r.label=personal[i];r.value=ui_tr(personal_exists(i)?"Saved":"Empty");r.opens=1;return r;}
+ if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){int i=action-NATURE_FIRST;r.label=ui_tr(nature_names[i]);r.meter=1+nature_values[i];r.editing=quick_edit&&menu_item(menu_row)==action;return r;}
  switch(action){
+ case OPEN_NATURE:r.label="Nature Sounds";r.opens=1;break;
  case 0:r.label="Brightness";if(brightness<0)r.value=ui_tr("Unavailable");else{r.meter=1+brightness;r.editing=quick_edit;}break;
  case 1:r.label="Visualizer";r.value=ui_tr(visualizer_names[visualizer]);break;
  case 2:r.label="Wallpapers";r.opens=1;break;
@@ -906,7 +913,8 @@ static void animation_switch(int x,int on,int focus,const char *label,pix c){
 static void draw_wave_editor(long long ms,pix c){
  landscape(ms,0,H);
  int x0=wave_draft[0]*W/100,x1=wave_draft[1]*W/100,y0=wave_draft[2]*H/100,y1=wave_draft[3]*H/100;
- if(x1>=W)x1=W-1;if(y1>=H)y1=H-1;
+ if(x1>=W)x1=W-1;
+ if(y1>=H)y1=H-1;
  for(int y=y0;y<=y1;y+=8){rect(x0,y,2,5,wave_selected==0?c:0xffe8e9f2);rect(x1-1,y,2,5,wave_selected==1?c:0xffe8e9f2);}
  for(int x=x0;x<=x1;x+=8){rect(x,y0,5,2,wave_selected==2?c:0xffe8e9f2);rect(x,y1-1,5,2,wave_selected==3?c:0xffe8e9f2);}
  tint(0,30,0xff101622,205);
@@ -966,7 +974,7 @@ static void draw(long long ms){
   plat_show(canvas);return;
  }
  if(menu){
-  static const char *titles[]={"Ambient","Presets","Advanced","Sound Design","Performance","Settings","Personal"};
+  static const char *titles[]={"Ambient","Presets","Advanced","Sound Design","Performance","Settings","Personal","Nature Sounds"};
   char slot[24];snprintf(slot,sizeof slot,"Personal %d",preset_slot+1);
   int count;const int *entries=menu_entries(&count);page_row_t rows[sizeof menu_root/sizeof *menu_root];
   for(int i=0;i<count;i++)rows[i]=menu_line(entries[i],ms);
@@ -1121,6 +1129,8 @@ static void menu_action(int row){
  message="";
  int count;const int *entries=menu_entries(&count);if(row<0||row>=count)return;
  int action=entries[row];
+ if(action==OPEN_NATURE){menu_parent_row[MENU_NATURE]=row;menu_level=MENU_NATURE;menu_row=0;quick_edit=0;return;}
+ if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){quick_edit=!quick_edit;return;}
  if(action==EXIT_APP){exit_pending=1;return;}
  if(action==DOWNLOAD_WALLPAPERS){if(wallpaper_jump_supported()){wallpaper_jump_pending=1;say("Opening Wallpapers");}else say(wallpapers_installed()?"Open Wallpapers from Apps":"Find it in the App Store");return;}
  if(action>=PERSONAL_1&&action<=PERSONAL_4){preset_slot=action-PERSONAL_1;menu_parent_row[MENU_PERSONAL]=row;menu_level=MENU_PERSONAL;menu_row=0;quick_edit=0;return;}
@@ -1220,6 +1230,7 @@ static void save(void){
  int ok=fprintf(f,"%d %d %d %d %d\n",scene,values[0],values[1],values[2],values[3])>0;
  if(ok)ok=write_extra(f);
  if(ok)ok=write_session(f);
+ if(ok){ok=fprintf(f,"NATURE1")>0;for(int i=0;i<NATURE_COUNT&&ok;i++)ok=fprintf(f," %d",nature_values[i])>0;if(ok)ok=fputc('\n',f)!=EOF;}
  if(fclose(f))ok=0;
  if(ok){if(rename(tmp,p))unlink(tmp);}else unlink(tmp);
 }
@@ -1228,7 +1239,7 @@ static void load(void){
  FILE *f=fopen(p,"r");if(!f)return;int s,v[4];
  if(fscanf(f,"%d%d%d%d%d",&s,&v[0],&v[1],&v[2],&v[3])==5&&s>=0&&s<3){
   int ok=1;for(int i=0;i<4;i++)if(v[i]<0||v[i]>100)ok=0;
-  if(ok){scene=s;memcpy(values,v,sizeof v);read_extra(f);read_session(f);}
+  if(ok){scene=s;memcpy(values,v,sizeof v);read_extra(f);read_session(f);char tag[16];int vfx[NATURE_COUNT];if(fscanf(f," %15s",tag)==1&&!strcmp(tag,"NATURE1")){int valid=1;for(int i=0;i<NATURE_COUNT;i++){if(fscanf(f,"%d",&vfx[i])!=1||vfx[i]<0||vfx[i]>100){valid=0;break;}}if(valid)memcpy(nature_values,vfx,sizeof vfx);}}
  }
  fclose(f);
 }
@@ -1347,12 +1358,12 @@ int main(int argc,char **argv){
   else if(e.kind=='t'&&e.what=='d'){int row=page_popup_hit(&look,2,e.a,e.b);if(row>=0){ask_row=row;accept=1;}}
   if(accept){ask=0;if(ask_row)save_preset();}
   }else if(menu){
- if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=menu_row;if(quick_edit){if(n)quick_adjust(brightness+n);}else{menu_row=wheel_clamp(menu_row,n,menu_count()-1);if(previous!=menu_row)plat_wheel_click();}}
+ if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=menu_row;if(quick_edit){if(n){int action=menu_item(menu_row);quick_adjust((action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT?nature_values[action-NATURE_FIRST]:brightness)+n);}}else{menu_row=wheel_clamp(menu_row,n,menu_count()-1);if(previous!=menu_row)plat_wheel_click();}}
  else if(e.kind=='t'&&e.what=='d'){
   int row=page_hit(&look,0,menu_row,menu_count(),e.b);
   if(row>=0){
    if(row!=menu_row)quick_edit=0;
-   menu_row=row;int level=menu_item(row)==0&&brightness>=0?page_meter_value(e.a):-1;
+   menu_row=row;int action=menu_item(row);int level=((action==0&&brightness>=0)||(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT))?page_meter_value(e.a):-1;
    if(level>=0){quick_edit=1;quick_adjust(level);}else menu_action(menu_row);
   }
  }

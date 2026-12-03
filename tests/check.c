@@ -38,6 +38,12 @@ int main(void){
  assert(ambient_meter()<=1);
  ambient_sleep_gain(1000);for(int k=0;k<200;k++)block();
  assert(ambient_meter()>0);
+ /* Each nature effect mixes independently, including sparse events. */
+ for(int effect=0;effect<NATURE_COUNT;effect++){
+  ambient_init(321);ambient_param(VOLUME,100);ambient_param(PAD_GAIN,0);ambient_param(GRAIN_GAIN,0);ambient_param(BELL_GAIN,0);ambient_nature(effect,100);
+  int heard=0;for(int k=0;k<800;k++){block();for(int j=0;j<512;j++)if(abs(out[j])>5)heard=1;}assert(heard);
+  ambient_play(0);for(int k=0;k<200;k++)block();for(int j=0;j<512;j++)assert(abs(out[j])<=1);
+ }
  /* Wavetable selector must produce a different signal for sine and saw. */
  static short sine_shape[512],saw_shape[512];
  ambient_init(456);ambient_param(VOLUME,100);ambient_param(DENSITY,0);ambient_param(RATE,0);ambient_param(WAVEFORM,0);ambient_render(sine_shape,256);

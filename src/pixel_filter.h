@@ -3,20 +3,20 @@
 #define AMBIENT_PIXEL_FILTER_H
 #include <stdint.h>
 
-/* Fixed-size RGB palettes with exactly 16, 32, 64 or 128 possible
+/* Full color (0), or fixed-size RGB palettes with 16, 32, 64 or 128 possible
  * colors. Work in place: average each nonoverlapping block before writing
  * it, then quantize once per block. Dither is anchored to block coordinates,
  * never to time. No extra image buffer or per-frame processing. */
 static inline int pixel_filter_valid(int size,int colors){
  return (size==2||size==3||size==4||size==6||size==8)&&
-        (colors==16||colors==32||colors==64||colors==128);
+        (colors==0||colors==16||colors==32||colors==64||colors==128);
 }
 static inline unsigned pixel_quant(unsigned value,unsigned levels,int threshold){
  /* Nearest palette entry without dither; with dither, use a centered
   * Bayer threshold in the interval between adjacent palette levels. */
  unsigned scaled=value*(levels-1);
  unsigned base=scaled/255,rem=scaled%255;
- if(base+1<levels&&rem*16u>(unsigned)threshold*255u+127u)base++;
+ if(base+1<levels&&(threshold<0?rem*2u>=255u:rem*16u>(unsigned)threshold*255u+127u))base++;
  return (base*255+(levels-1)/2)/(levels-1);
 }
 static inline void pixel_filter(uint32_t *pixels,int w,int h,int size,int colors,int dither){
@@ -29,8 +29,9 @@ static inline void pixel_filter(uint32_t *pixels,int w,int h,int size,int colors
   for(int yy=0;yy<bh;yy++)for(int xx=0;xx<bw;xx++){
    uint32_t p=pixels[(y+yy)*w+x+xx];r+=(p>>16)&255;g+=(p>>8)&255;b+=p&255;
   }
-  int t=dither?bayer[(y/size)&3][(x/size)&3]:7;
-  unsigned qr=pixel_quant((r+n/2)/n,rl,t),qg=pixel_quant((g+n/2)/n,gl,t),qb=pixel_quant((b+n/2)/n,bl,t);
+  int t=dither?bayer[(y/size)&3][(x/size)&3]:-1;
+  unsigned qr=(r+n/2)/n,qg=(g+n/2)/n,qb=(b+n/2)/n;
+  if(colors){qr=pixel_quant(qr,rl,t);qg=pixel_quant(qg,gl,t);qb=pixel_quant(qb,bl,t);}
   uint32_t out=0xff000000u|(qr<<16)|(qg<<8)|qb;
   for(int yy=0;yy<bh;yy++)for(int xx=0;xx<bw;xx++)pixels[(y+yy)*w+x+xx]=out;
  }

@@ -846,7 +846,7 @@ static page_row_t menu_line(int action,long long ms){
  case OPEN_PIXEL:r.label="Pixel Art Filter";r.value=on_off(pixel_enabled);r.opens=1;break;
  case PIXEL_TOGGLE:r.label="Pixel Art";r.value=on_off(pixel_enabled);break;
  case PIXEL_SIZE:r.label="Pixel Size";snprintf(pixel_size_label,sizeof pixel_size_label,"%d px",pixel_size);r.value=pixel_size_label;break;
- case PIXEL_COLORS:r.label="Color Depth";snprintf(pixel_colors_label,sizeof pixel_colors_label,"%d",pixel_colors);r.value=pixel_colors_label;break;
+ case PIXEL_COLORS:r.label="Color Depth";snprintf(pixel_colors_label,sizeof pixel_colors_label,"%d",pixel_colors);r.value=pixel_colors?pixel_colors_label:ui_tr("Full Color");break;
  case PIXEL_DITHER:r.label="Dithering";r.value=on_off(pixel_dither);break;
  default:r.label="Download More Wallpapers";r.opens=1;break;
  }
@@ -904,6 +904,15 @@ static void draw(long long ms){
   int count;const int *entries=menu_entries(&count);page_row_t rows[8];
   for(int i=0;i<count;i++)rows[i]=menu_line(entries[i],ms);
   page_list(canvas,&look,menu_level==MENU_PERSONAL?slot:ui_tr(titles[menu_level]),0,rows,count,menu_row);
+  if(menu_level==MENU_PIXEL){
+   /* Preview the cached effect immediately, below the four native rows.
+    * Use the same crop as the main wallpaper, without animation or UI tint. */
+   int top=page_top(&look)+4*page_step(&look,0)+4;
+   int ph=H-top-6;if(ph>120)ph=120;
+   int pw=ph*W/H,left=(W-pw)/2;
+   if(ph>0&&read_wall())for(int y=0;y<ph;y++)for(int x=0;x<pw;x++)
+    canvas[(top+y)*W+left+x]=wall_at(x*W/pw,y*H/ph);
+  }
   if(ask){const char *items[]={ui_tr("Cancel"),ui_tr("Replace")};char title[32];snprintf(title,sizeof title,"Replace Personal %d?",preset_slot+1);page_popup(canvas,&look,title,items,2,ask_row);}
   toast(ms);plat_show(canvas);return;
  }
@@ -1057,7 +1066,7 @@ static void menu_action(int row){
  if(action>=PIXEL_TOGGLE&&action<=PIXEL_DITHER){
   if(action==PIXEL_TOGGLE)pixel_enabled=!pixel_enabled;
   else if(action==PIXEL_SIZE){static const int sizes[]={2,3,4,6,8};int i=0;while(i<4&&sizes[i]!=pixel_size)i++;pixel_size=sizes[(i+1)%5];}
-  else if(action==PIXEL_COLORS)pixel_colors=pixel_colors==128?16:pixel_colors*2;
+  else if(action==PIXEL_COLORS)pixel_colors=pixel_colors==128?0:pixel_colors==0?16:pixel_colors*2;
   else pixel_dither=!pixel_dither;
   pixel_changed();return;
  }
@@ -1312,7 +1321,7 @@ int main(int argc,char **argv){
  if(settings_save&&now>=settings_save){settings_save=0;save();next_save=now+15000;}
  else if(now>=next_save){next_save=now+15000;save();}
  if(now>env_clock_at){if(!screen_off)env_clock+=(uint32_t)((now-env_clock_at)*(25+env_speed*3/2)/100);env_clock_at=now;}
- if(!wall_picker&&wall_mode&&wall_seconds[wall_interval]&&now-wall_changed>=1000LL*wall_seconds[wall_interval]){wall_changed=now;if(wall_mode==3)choose_wall_id(scene*2);else if(filtered_count()>0){int next=filter_next(wallpaper,1,1);if(wall_random){int choices=filtered_count()-(wall_matches(wallpaper)?1:0);if(choices>0){int skip=rand()%choices;for(int j=0;j<skip;j++)next=filter_next(next,1,1);}}choose_wall(next);}}
+ if(!wall_picker&&!(menu&&menu_level==MENU_PIXEL)&&wall_mode&&wall_seconds[wall_interval]&&now-wall_changed>=1000LL*wall_seconds[wall_interval]){wall_changed=now;if(wall_mode==3)choose_wall_id(scene*2);else if(filtered_count()>0){int next=filter_next(wallpaper,1,1);if(wall_random){int choices=filtered_count()-(wall_matches(wallpaper)?1:0);if(choices>0){int skip=rand()%choices;for(int j=0;j<skip;j++)next=filter_next(next,1,1);}}choose_wall(next);}}
  if(screen_off){home_presented=0;next=now+250;}else if(now>=next){
   int still=hidden&&!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&environment==ENV_OFF&&wall_fade_start<0&&now>=wall_title_until&&now>=volume_until&&(!visualizer||!playing||!audio_ok)&&read_wall();
   if(!still||!home_presented||home_wall!=wallpaper){draw(now);home_presented=still;home_wall=wallpaper;}

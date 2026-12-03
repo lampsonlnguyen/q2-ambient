@@ -350,3 +350,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frame("tap").getpixel(point)!=frame("home").getpixel(point)
     assert frame("tap").getpixel(point)==frame("centre").getpixel(point)
 print("Artwork tap reveals controls; drag stays hidden; Centre parity passed")
+
+# Full Color pixelation retains the averaged RGB values instead of quantizing.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    (d/"wallpapers").mkdir()
+    p=d/"wallpapers"/"Full.rgba8888"
+    original=bytes([19,73,141,255])*120000
+    p.write_bytes(original)
+    (d/"wallpaper.txt").write_text("-1 0 0\nwallpapers/Full.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER all\nPIXELART 1 4 0 1\n")
+    script=d/"full.txt";script.write_text("0 shot full\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    assert Image.open(d/"frames/full.ppm").convert("RGB").getpixel((187,160))==(19,73,141)
+    assert "PIXELART 1 4 0 1" in (d/"wallpaper.txt").read_text()
+    assert p.read_bytes()==original
+print("Full Color filter mode and persistence passed")

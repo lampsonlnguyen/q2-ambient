@@ -18,5 +18,9 @@ int main(void){
  uint32_t edge[]={0xff123456,0xffabcdef,0xff123456,0xffabcdef,0xff123456,0xffabcdef};
  uint32_t original[6];memcpy(original,edge,sizeof edge);pixel_filter(edge,3,2,0,32,1);assert(!memcmp(edge,original,sizeof edge));
  pixel_filter(edge,3,2,8,32,1);for(int i=1;i<6;i++)assert(edge[i]==edge[0]);
- puts("Pixel filter palette bounds, block edges, invalid settings passed");return 0;
+ uint32_t full[]={0xff123456,0xff345678,0xff56789a,0xff789abc};
+ pixel_filter(full,2,2,2,0,1);
+ for(int i=0;i<4;i++)assert(full[i]==0xff456789);
+ assert(pixel_quant(119,2,-1)==0);assert(pixel_quant(127,2,-1)==0);assert(pixel_quant(128,2,-1)==255);
+ puts("Pixel filter full-color averaging, palette bounds, block edges, invalid settings passed");return 0;
 }

@@ -15,15 +15,15 @@ static const factory_value factory_meditation[]={{COMPOSITION,41},{SCALE,29},{PA
 static const factory_value factory_sleep[]={{COMPOSITION,81},{PAD_GAIN,50},{BELL_GAIN,15},{GRAIN_GAIN,15},{RATE,12},{TONE,20},{SPACE,85},{DENSITY,10}};
 static const factory_value factory_mix[]={{COMPOSITION,100},{PAD_GAIN,45},{BELL_GAIN,55},{GRAIN_GAIN,30},{RATE,50}};
 static const factory_preset factory_presets[]={
- {"SPA & MASSAGE","SOFT PIANO AND GENTLE PHRASES","Mist Forest",42,0,factory_spa,sizeof factory_spa/sizeof factory_spa[0]},
- {"GENTLE YOGA","FLOWING ARPEGGIOS","Lavender Fields",39,0,factory_yoga,sizeof factory_yoga/sizeof factory_yoga[0]},
- {"DEEP MEDITATION","SPARSE BELLS AND DRONES","Moonlit Lake",42,0,factory_meditation,sizeof factory_meditation/sizeof factory_meditation[0]},
- {"DEEP SLEEP","SLOW QUIET HARMONIES","Aurora Ice",2,2,factory_sleep,sizeof factory_sleep/sizeof factory_sleep[0]},
- {"AUTO MIX","EVOLVING COMPOSITION STYLES","Dusk Lake",41,0,factory_mix,sizeof factory_mix/sizeof factory_mix[0]},
- {"ZEN GARDEN","SOFT BELLS AND GENTLE REVERB","Zen Garden",42,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
- {"DEEP SPACE","LONG DRONES AND SHIMMER","Saturn",2,2,factory_1,sizeof factory_1/sizeof factory_1[0]},
- {"RAINY EVENING","FELT PIANO AND WARM TAPE","Rainy Cafe",39,1,factory_2,sizeof factory_2/sizeof factory_2[0]},
- {"OCEAN DREAMS","SLOW GRANULAR TEXTURES","Vietnam Beach",41,1,factory_3,sizeof factory_3/sizeof factory_3[0]}
+ {"Spa & Massage","Soft piano and gentle phrases","Mist Forest",42,0,factory_spa,sizeof factory_spa/sizeof factory_spa[0]},
+ {"Gentle Yoga","Flowing arpeggios","Lavender Fields",39,0,factory_yoga,sizeof factory_yoga/sizeof factory_yoga[0]},
+ {"Deep Meditation","Sparse bells and drones","Moonlit Lake",42,0,factory_meditation,sizeof factory_meditation/sizeof factory_meditation[0]},
+ {"Deep Sleep","Slow quiet harmonies","Aurora Ice",2,2,factory_sleep,sizeof factory_sleep/sizeof factory_sleep[0]},
+ {"Auto Mix","Evolving composition styles","Dusk Lake",41,0,factory_mix,sizeof factory_mix/sizeof factory_mix[0]},
+ {"Zen Garden","Soft bells and gentle reverb","Zen Garden",42,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
+ {"Deep Space","Long drones and shimmer","Saturn",2,2,factory_1,sizeof factory_1/sizeof factory_1[0]},
+ {"Rainy Evening","Felt piano and warm tape","Rainy Cafe",39,1,factory_2,sizeof factory_2/sizeof factory_2[0]},
+ {"Ocean Dreams","Slow granular textures","Vietnam Beach",41,1,factory_3,sizeof factory_3/sizeof factory_3[0]}
 };
 enum { FACTORY_COUNT=sizeof factory_presets/sizeof factory_presets[0] };
 /* A factory sound starts from a reproducible baseline, but preserves master

@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory() as tmp:
         expected[name]=bytes(data)
     paths=sorted((w/n for n in expected),key=raw_order)
     script=d/"walk.txt"
-    lines=["0 k d 170","20 k u 170","100 t d 180 108"]
+    lines=["0 k d 170","20 k u 170","100 t d 180 150"]
     for j,p in enumerate(paths):
         t=200+j*200
         if j: lines.append(f"{t} k d 223")
@@ -103,7 +103,7 @@ with tempfile.TemporaryDirectory() as tmp:
     (w/"bad.rgb565").write_bytes(b"short")
     (w/"42.rgb565").write_bytes(struct.pack("<H",0x07e0)*120000)
     script=d/"walk.txt"
-    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 108\n200 shot first\n300 k d 223\n400 shot second\n500 k d 223\n600 shot end\n700 k d 218\n")
+    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 150\n200 shot first\n300 k d 223\n400 shot second\n500 k d 223\n600 shot end\n700 k d 218\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     assert (w/"new scene.rgb565").read_bytes()==struct.pack("<H",0xf800)*120000
     assert not (w/"broken.rgb565").exists()
@@ -112,7 +112,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/new scene.rgb565"
     # Filename-based selection survives added numeric entries; empty folder is safe.
     (w/"7.rgb565").write_bytes(struct.pack("<H",0x001f)*120000)
-    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 108\n200 shot selected\n")
+    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 150\n200 shot selected\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     assert Image.open(d/"frames/selected.ppm").convert("RGB").getpixel((187,160))==(255,0,0)
     for p in w.iterdir(): p.unlink()
@@ -178,7 +178,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/Sakura Japan.rgb565"
 
     # Personal slot 2 saves only its own preset and loads from the same slot.
-    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 55\n200 t d 180 108\n300 t d 180 82\n400 shot saved\n")
+    script.write_text("0 k d 170\n20 k u 170\n100 t d 180 55\n200 t d 180 150\n300 t d 180 82\n400 shot saved\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     assert (d/"preset2.txt").is_file()
     assert not (d/"preset1.txt").exists()

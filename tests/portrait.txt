@@ -1,44 +1,59 @@
-0 shot controls
-100 t d 187 125
-200 shot fullscreen
-300 t d 187 125
-400 shot restored
-20500 shot idle
-20600 t d 187 125
-20700 shot wake
-20800 k d 223
-20900 shot next_scene
-21000 t d 290 30
-21100 shot menu
-21200 t d 180 108
-21220 k d 223
-21240 k d 218
-21300 shot wallpaper
-21400 t d 315 24
-21500 shot back
-21600 t d 121 249
-21700 w -26
-21800 shot dial
-22000 t d 290 30
-22100 shot menu_live
-22200 t d 180 160
-22250 t d 180 108
-22275 t d 180 82
-22300 t d 315 24
-22350 shot live_mode
-22400 t d 220 250
-22500 shot live_pad
-22550 t u 220 250
-22600 k d 223
-22700 shot live_style
-22800 t d 290 30
-22900 t d 180 160
-22920 t d 180 108
-22950 t d 180 108
-22975 t d 315 24
-23000 shot tape
-23100 t d 148 146
-23200 w -26
-23300 shot tape_adjusted
-23400 k d 223
-23500 shot tape_next
+0 k d 218
+20 k u 218
+500 shot controls
+600 t d 187 125
+700 shot fullscreen
+800 k d 218
+820 k u 218
+1300 shot restored
+21500 shot idle
+21600 k d 218
+21620 k u 218
+22100 shot wake
+22200 k d 223
+22300 shot next_scene
+22400 t d 290 30
+22500 shot menu
+22600 t d 180 150
+22620 k d 223
+22640 k d 218
+22700 shot wallpaper
+22800 k d 170
+22820 k u 170
+22900 shot back
+23000 t d 121 249
+23100 w -28
+23200 shot dial
+23300 t d 290 30
+23400 shot menu_live
+23500 t d 180 246
+23520 t d 180 150
+23540 t d 180 102
+23600 k d 170
+23620 k u 170
+23640 k d 170
+23660 k u 170
+23680 k d 170
+23700 k u 170
+23800 shot live_mode
+23900 t d 220 250
+24000 shot live_pad
+24050 t u 220 250
+24100 k d 223
+24200 shot live_style
+24300 t d 290 30
+24400 t d 180 246
+24420 t d 180 150
+24440 t d 180 150
+24500 k d 170
+24520 k u 170
+24540 k d 170
+24560 k u 170
+24580 k d 170
+24600 k u 170
+24700 shot tape
+24800 t d 148 146
+24900 w -28
+25000 shot tape_adjusted
+25100 k d 223
+25200 shot tape_next

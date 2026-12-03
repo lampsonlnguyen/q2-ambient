@@ -2,13 +2,13 @@ SYSROOT ?= $(HOME)/.cache/q2/sysroot
 CC_Q2 = clang -D_GNU_SOURCE --target=mipsel-linux-gnu --sysroot=$(SYSROOT) -march=mips32r2 -mabi=32 -mfp64 -mnan=2008 -mabs=2008
 CFLAGS = -Ibuild/generated -std=gnu11 -O2 -Wall -Wextra -Werror -Wno-unused-parameter -fno-strict-aliasing
 LDFLAGS_Q2 = -m elf32ltsmip -e __start --dynamic-linker /lib/ld-linux-mipsn8.so.1 --image-base=0x400000 -z noexecstack --hash-style=sysv --build-id=none -s
-SRC = src/main.c src/engine.c src/wav.c src/wall_png.c
+SRC = src/main.c src/engine.c src/wav.c src/wall_png.c src/page.c
 Q2_SRC = $(SRC) src/platform_q2.c src/audio.c src/crt-q2.c
 DIST = dist/.ambient
 all: dist/ambient.zip
 build/generated/ui_glyphs.h: tools/build_ui_language.py
 	python3 tools/build_ui_language.py $@
-build/q2/%.o: src/%.c src/*.h src/vendor/stb_image.h build/generated/ui_glyphs.h
+build/q2/%.o: src/%.c src/*.h src/vendor/stb_image.h src/vendor/stb_truetype.h build/generated/ui_glyphs.h
 	@mkdir -p build/q2
 	$(CC_Q2) $(CFLAGS) -c $< -o $@
 $(DIST)/q2-ambient: $(Q2_SRC:src/%.c=build/q2/%.o)

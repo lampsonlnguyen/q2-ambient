@@ -11,8 +11,9 @@ Install Ambient through Q2 Pod's App Store when available, or extract the entire
 - Nine banks of 36 sound controls, evolving harmony, granular synthesis, original instrument models, reverb, shimmer, analog tape effects, Auto DJ, live pads and retrospective recording.
 - Scroll the clickwheel to navigate all knobs across banks. Press Centre to enter adjustment, scroll to change the value, and press Centre again to finish. Tap a knob to adjust it; double-tap to reset it. Menu → Lock Selected protects a parameter from automated changes.
 - Short Return opens the menu from the main screen, backs out of menus or leaves adjustment; hold Return to save and exit. Centre still plays a chord note in Live Mode.
-- Tap Menu in the upper-right corner to open the wallpaper-backed overlay for quick controls, presets, samples, recording, sleep timer, quality, wallpapers and Quick Start.
+- Tap Menu in the upper-right corner to open the menu for quick controls, presets, samples, recording, sleep timer, quality, wallpapers and Quick Start.
 - The first two menu rows are Brightness and Volume. Select with the wheel, press Centre to edit, scroll to adjust, then press Centre or Return to leave adjustment. Touching a slider also sets its value. Volume adjusts Ambient's own master sound parameter, subject to the startup system gain. Brightness uses a writable Linux backlight sysfs device when available, with a 5% adjustment floor; unsupported devices report unavailable. The firmware may restore its own brightness setting on exit. Physical Q2 compatibility is not yet verified.
+- Menus and messages follow Q2 Pod's theme, accent, Light Mode and card theme, in its fonts. Scenery, dials and wallpapers keep their own look.
 - Tap artwork to hide controls; tap again to restore. Controls also hide after 20 seconds of listening.
 - FREEZE holds progression, AUTO controls automatic scene changes, PLAY/PAUSE controls transport. Live Mode offers four note pads; Tape View displays twelve dials per category.
 - Sleep timer: Off, 15, 30, 60 or 120 minutes; fades during the final minute, then pauses playback.
@@ -55,11 +56,11 @@ Restart Ambient and open Menu → Instrument Packs. Browse using the wheel or Pr
 
 Each pack contains one `instrument.wav`, at most 32 MiB. Supported WAV formats are mono/stereo PCM 8/16/24/32-bit or IEEE float 32-bit, 8–192 kHz. The loader resamples to 44.1 kHz and retains up to 20 seconds of mono audio. It stages the decoded sample in approximately 1.7 MiB of temporary RAM, validates it before stopping the audio stream, then replaces the active sample and restarts audio. Invalid files do not replace the active instrument. Single-note pitch detection is automatic but may be unreliable for complex sounds. Switching can briefly interrupt audio; packs are single-sample grain instruments, not multisampled keyboard instruments. Pack selection is session-local; the pack filename is not embedded in personal or shared recipes.
 
-Menu → Save Last 20 Sec exports recent stereo output to `.ambient/recordings/`. Recording I/O stays outside the audio callback.
+Menu → Save Last 20 Seconds exports recent stereo output to `.ambient/recordings/`. Recording I/O stays outside the audio callback.
 
 ## Simplified controls
 
-The main menu has seven entries: Presets, Volume, Wallpapers, Sleep Timer, Advanced, Guide and Back. Presets opens a graphical factory gallery and four personal slots, each with Load and Save. Advanced groups the original sound design, performance, recording and settings controls (including brightness); Return goes up one level. Tap the left or right arrow on the main artwork or swipe horizontally to browse wallpapers directly. This selects Manual wallpaper mode. The fifth bottom dial controls animation on every normal sound page: tap it or navigate to it with the wheel, then turn the wheel to choose an effect. Centre exits edit mode. Tape View retains its original four-column layout. Snow, rain, petals and water have larger, brighter animated particles.
+The main menu has seven entries: Presets, Visualizer, Wallpapers, Sleep Timer, Advanced, Guide and Download More Wallpapers. Presets opens a graphical factory gallery and four personal slots, each with Load and Save; saving over a saved slot asks first. Advanced groups the original sound design, performance, recording and settings controls (including brightness); Return goes up one level, and from the main menu back to the screen it was opened on. Tap the left or right arrow on the main artwork or swipe horizontally to browse wallpapers directly. This selects Manual wallpaper mode. The fifth bottom dial controls animation on every normal sound page: tap it or navigate to it with the wheel, then turn the wheel to choose an effect. Centre exits edit mode. Tape View retains its original four-column layout. Snow, rain, petals and water have larger, brighter animated particles.
 
 ## Saved settings
 
@@ -67,9 +68,9 @@ Ambient remembers the last selected wallpaper by filename, animation, wallpaper 
 
 ## Wallpapers
 
-Ambient discovers installed artwork automatically. There is no fixed list of included wallpapers. The picker displays the filename stem (without the extension). Menu → Wall opens a preview; scroll, press Centre to confirm, Return to cancel. Mode offers Manual, Rotate, Random and Match Mood.
+Ambient discovers installed artwork automatically. There is no fixed list of included wallpapers. The picker displays the filename stem (without the extension). Menu → Wall opens a preview; scroll, press Centre to confirm, Return to cancel. Advanced → Wallpaper Mode offers Manual, Rotate, Random and Match Mood.
 
-Menu → Animate offers Off (default), Auto, Snow, Rain, Petals, Stars, Water and Day Night. Auto matches built-in scenery; Mist Forest uses rain, Sakura Japan petals, Vietnam Beach water, Cozy Snowy Cabin snow. Off saves redraw work. The picker displays unanimated artwork.
+Advanced → Settings → Animation offers Off (default), Auto, Snow, Rain, Petals, Stars, Water and Day Night. Auto matches built-in scenery; Mist Forest uses rain, Sakura Japan petals, Vietnam Beach water, Cozy Snowy Cabin snow. Off saves redraw work. The picker displays unanimated artwork.
 
 Legacy slots 0–5 and optional `wallpapers/custom.rgb565` use 320 × 375 little-endian RGB565. Other files and user pack slots use 375 × 320 RGB565. All files are 240,000 bytes. Only one image is loaded at a time. Only valid files actually present on the SD card are selectable; removed IDs do not appear unless their files are reinstalled. Preserve existing user files when updating.
 
@@ -151,7 +152,7 @@ Install the standalone [Q2 Wallpapers](https://github.com/lampsonlnguyen/q2-wall
 
 ### Wallpaper collections and favorites
 
-In the wallpaper picker, press Play/Pause or tap the filter label to cycle All, Favorites, Downloaded, Built-in and installed collections. Centre confirms the selected image and filter; Return cancels both. Manual browsing and Rotate/Random modes use the selected filter. Match Mood remains independent. Favorites are read from the shared `.favorites.tsv` file created by Q2 Wallpapers. Empty filters do not rotate; select All or a nonempty collection to resume. The filter is saved across launches.
+In the wallpaper picker, press Play/Pause or tap the filter line to cycle All, Favourites, Downloaded, Built-in and installed collections. Centre confirms the selected image and filter; Return cancels both. Manual browsing and Rotate/Random modes use the selected filter. Match Mood remains independent. Favorites are read from the shared `.favorites.tsv` file created by Q2 Wallpapers. Empty filters do not rotate; select All or a nonempty collection to resume. The filter is saved across launches.
 
 ### Shared RGBA8888 wallpapers
 

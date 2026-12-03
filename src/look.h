@@ -146,7 +146,7 @@ static inline look_t look_read(const char *config,const char *card,const char *p
  l.page=paper?page:!l.light?0:classic?0xffffff:0xf4f4f4;
  l.ink=!l.light?0xffffff:classic?0:0x161616;
  l.dim=look_flip(&l,classic?0x949294:modern?0xaaaaaa:0x8c8c8c);
- l.rest=l.light?0xe9e9ec:0x2c2c2e;
+ l.rest=paper?look_flip(&l,0x2c2c2c):l.light?0xe9e9ec:0x2c2c2e;
  l.toast=look_flip(&l,0x2b2b2b);
  /* Classic's bar is flat here: the middle of the light half's gloss. */
  l.bar=classic?l.light?0xcecbce:0x1c1c1c:modern&&l.light&&!paper?0xdedede:l.page;

@@ -39,7 +39,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.0.1')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.0.2')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -53,7 +53,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.1' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.2' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq ambient.zip; then
@@ -79,4 +79,4 @@ jobs:
           fi
           flags=()
           case "$RELEASE_TAG" in *-*) flags+=(--prerelease);; esac
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "v1.0.1: restored DJ mood header, temporary wallpaper title with fade-out, updated Saturn artwork and current main branch improvements. Host tests, MIPS cross-compilation and package verification required before publication. Physical Q2 validation remains outstanding."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "v1.0.2: default-on lightweight 16-bar home-screen audio visualizer, selectable approximate spectrum, waveform and ambient pulse modes, clickwheel volume with a two-second overlay, removal of the volume menu row, and shared q2-langs translations with English fallback. Automated host tests, MIPS cross-compilation and package checks are required before publication. Physical Q2 validation remains outstanding."

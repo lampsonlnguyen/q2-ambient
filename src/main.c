@@ -580,9 +580,9 @@ static void wall_arrows(pix c){
 static pix factory_thumbs[FACTORY_COUNT][FACTORY_THUMB_W*FACTORY_THUMB_H];
 static int factory_thumb_ready[FACTORY_COUNT];
 static int factory_wall(int index){
- static const char *const preferred[]={"Zen Garden","Purple Galaxy","Rainy Cabin","Vietnam Beach"};
+ const char *preferred=factory_presets[index].wallpaper;
  int i=wall_find_id(factory_presets[index].wall_id);
- for(int j=0;j<WALL_COUNT;j++)if(!strcasecmp(wall_names[j],preferred[index]))return j;
+ if(preferred)for(int j=0;j<WALL_COUNT;j++)if(!strcasecmp(wall_names[j],preferred))return j;
  if(i<0)for(int j=0;j<WALL_COUNT;j++)if(wall_effect_id(wall_ids[j],wall_names[j])==factory_presets[index].wall_id)return j;
  return i;
 }

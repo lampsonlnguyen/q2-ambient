@@ -4,7 +4,7 @@
 #include "engine.h"
 #include <stdint.h>
 typedef struct { int param, value; } factory_value;
-typedef struct {const char *name,*description;int wall_id,scene; const factory_value *settings; unsigned count;} factory_preset;
+typedef struct {const char *name,*description,*wallpaper;int wall_id,scene; const factory_value *settings; unsigned count;} factory_preset;
 static const factory_value factory_0[]={{DENSITY,24},{SPACE,72},{DECAY,65},{SHIMMER,20},{RATE,24},{PAD_GAIN,35},{GRAIN_GAIN,35},{BELL_GAIN,42},{TIMBRE,25},{SCALE,29},{DJ_DEPTH,15},{COMPOSITION,21}};
 static const factory_value factory_1[]={{DENSITY,38},{SPACE,90},{DECAY,90},{SHIMMER,65},{RATE,12},{PAD_GAIN,65},{GRAIN_GAIN,42},{BELL_GAIN,15},{TIMBRE,70},{DRIFT,35},{DJ_DEPTH,20},{COMPOSITION,71}};
 static const factory_value factory_2[]={{DENSITY,32},{SPACE,58},{DECAY,60},{SHIMMER,14},{RATE,35},{PAD_GAIN,28},{GRAIN_GAIN,50},{BELL_GAIN,38},{TIMBRE,10},{WOW,45},{FLUTTER,25},{HISS,18},{DJ_DEPTH,12},{COMPOSITION,51}};
@@ -15,15 +15,15 @@ static const factory_value factory_meditation[]={{COMPOSITION,41},{SCALE,29},{PA
 static const factory_value factory_sleep[]={{COMPOSITION,81},{PAD_GAIN,50},{BELL_GAIN,15},{GRAIN_GAIN,15},{RATE,12},{TONE,20},{SPACE,85},{DENSITY,10}};
 static const factory_value factory_mix[]={{COMPOSITION,100},{PAD_GAIN,45},{BELL_GAIN,55},{GRAIN_GAIN,30},{RATE,50}};
 static const factory_preset factory_presets[]={
- {"SPA & MASSAGE","SOFT PIANO AND GENTLE PHRASES",42,0,factory_spa,sizeof factory_spa/sizeof factory_spa[0]},
- {"GENTLE YOGA","FLOWING ARPEGGIOS",39,0,factory_yoga,sizeof factory_yoga/sizeof factory_yoga[0]},
- {"DEEP MEDITATION","SPARSE BELLS AND DRONES",42,0,factory_meditation,sizeof factory_meditation/sizeof factory_meditation[0]},
- {"DEEP SLEEP","SLOW QUIET HARMONIES",2,2,factory_sleep,sizeof factory_sleep/sizeof factory_sleep[0]},
- {"AUTO MIX","EVOLVING COMPOSITION STYLES",41,0,factory_mix,sizeof factory_mix/sizeof factory_mix[0]},
- {"ZEN GARDEN","SOFT BELLS AND GENTLE REVERB",42,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
- {"DEEP SPACE","LONG DRONES AND SHIMMER",2,2,factory_1,sizeof factory_1/sizeof factory_1[0]},
- {"RAINY EVENING","FELT PIANO AND WARM TAPE",39,1,factory_2,sizeof factory_2/sizeof factory_2[0]},
- {"OCEAN DREAMS","SLOW GRANULAR TEXTURES",41,1,factory_3,sizeof factory_3/sizeof factory_3[0]}
+ {"SPA & MASSAGE","SOFT PIANO AND GENTLE PHRASES",0,42,0,factory_spa,sizeof factory_spa/sizeof factory_spa[0]},
+ {"GENTLE YOGA","FLOWING ARPEGGIOS","Lavender Fields",39,0,factory_yoga,sizeof factory_yoga/sizeof factory_yoga[0]},
+ {"DEEP MEDITATION","SPARSE BELLS AND DRONES",0,42,0,factory_meditation,sizeof factory_meditation/sizeof factory_meditation[0]},
+ {"DEEP SLEEP","SLOW QUIET HARMONIES",0,2,2,factory_sleep,sizeof factory_sleep/sizeof factory_sleep[0]},
+ {"AUTO MIX","EVOLVING COMPOSITION STYLES",0,41,0,factory_mix,sizeof factory_mix/sizeof factory_mix[0]},
+ {"ZEN GARDEN","SOFT BELLS AND GENTLE REVERB","Zen Garden",42,0,factory_0,sizeof factory_0/sizeof factory_0[0]},
+ {"DEEP SPACE","LONG DRONES AND SHIMMER","Saturn",2,2,factory_1,sizeof factory_1/sizeof factory_1[0]},
+ {"RAINY EVENING","FELT PIANO AND WARM TAPE","Rainy Cafe",39,1,factory_2,sizeof factory_2/sizeof factory_2[0]},
+ {"OCEAN DREAMS","SLOW GRANULAR TEXTURES","Vietnam Beach",41,1,factory_3,sizeof factory_3/sizeof factory_3[0]}
 };
 enum { FACTORY_COUNT=sizeof factory_presets/sizeof factory_presets[0] };
 /* A factory sound starts from a reproducible baseline, but preserves master

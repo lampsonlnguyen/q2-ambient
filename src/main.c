@@ -794,17 +794,17 @@ static void draw_visualizer(long long ms,pix c){
   int target=amplitude*(7+shape)/19;
   heights[i]=(unsigned char)((heights[i]*2+target)/3);
  }
- int y=H-24;
+ int y=H-54;
  pix color=env_mix(0xffc4cbd8,c,96);
  if(visualizer==1){for(int i=0;i<16;i++)if(heights[i]){
-  int x=W/2-60+i*8;rect(x,y-heights[i],1,heights[i],color);
+  int x=W/2-60+i*8;rect(x-1,y-heights[i],3,heights[i],color);
  }}
  else if(visualizer==2){int prev=y-18;
   for(int i=0;i<16;i++){int yy=y-18+(i%2?1:-1)*(int)heights[i]/2;int x=W/2-60+i*8;
-   for(int j=0;j<8&&i>0;j++)rect(x-8+j,prev+(yy-prev)*j/8,1,1,color);
+   for(int j=0;j<8&&i>0;j++)rect(x-8+j,prev+(yy-prev)*j/8,2,2,color);
    prev=yy;
   }
- }else if(amplitude){int width=amplitude*3;rect(W/2-width/2,y-1,width,1,color);}
+ }else if(amplitude){int width=amplitude*3;rect(W/2-width/2,y-2,width,3,color);}
 }
 static void toast(long long ms){if(*message&&(wallpaper_jump_pending||ms<message_until))page_message(canvas,&look,PAGE_MESSAGE,ui_tr(message));}
 static const char *const wall_modes[]={"Manual","Rotate","Random","Match Mood"};
@@ -1177,14 +1177,14 @@ int main(int argc,char **argv){
  gain=plat_start_gain();probe_brightness();load();scan_wallpapers();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
  scan_samples();scan_packs();restore_source();apply();audio_ok=plat_audio_start(ambient_render);hidden=!live_mode&&!tape_view;wall_changed=env_clock_at=plat_ms();
  int home_presented=0,home_wall=-1;long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
- wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0,swipe_x=-1,swipe_y=0;long long settings_save=0,centre_pending=-1;int centre_released=0;
+ wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0,swipe_x=-1,swipe_y=0,swipe_from_hidden=0,swipe_moved=0;long long settings_save=0,centre_pending=-1;int centre_released=0;
  while(!done){
  event_t e;long long now=plat_ms();
  if(plat_wait(next>now?(int)(next-now):0,&e)){
  now=plat_ms();
  if(e.kind=='t'&&e.what=='u'&&touch_note>=0){ambient_note_off(touch_note);touch_note=-1;}
  if(e.kind=='k'&&e.what=='u'&&e.a==218&&key_note>=0){ambient_note_off(key_note);key_note=-1;}
- if(e.kind=='t'&&e.what=='d')swipe_x=-1;
+ if(e.kind=='t'&&e.what=='d'){swipe_x=-1;swipe_moved=0;swipe_from_hidden=0;}
  if(e.kind=='q')done=1;
  else if(wallpaper_jump_pending){
   if((e.kind=='k'&&e.a==218&&e.what=='u')||(e.kind=='t'&&e.what=='u')){wallpaper_jump_exit=1;done=1;}
@@ -1219,9 +1219,15 @@ int main(int argc,char **argv){
   else if(e.kind=='t'&&(e.what=='m'||e.what=='u')&&swipe_x>=0){
   int dx=e.a-swipe_x,dy=e.b-swipe_y;
   if(abs(dx)>=42&&abs(dx)>2*abs(dy)){browse_wall(dx<0?1:-1);last_input=now;swipe_x=-1;}
-  else if(e.what=='u')swipe_x=-1;
+  else{
+   if(abs(dx)>12||abs(dy)>12)swipe_moved=1;
+   if(e.what=='u'){
+    if(swipe_from_hidden&&!swipe_moved&&hidden&&!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&!live_mode&&!tape_view){centre_action();last_input=now;settings_save=now+1500;}
+    swipe_x=-1;
+   }
+  }
  }
- else if(hidden&&!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&!live_mode&&!tape_view){if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);if(n){values[VOLUME]=wheel_clamp(values[VOLUME],n,100);volume_until=now+2000;}}else if(e.kind=='t'&&e.what=='d'){swipe_x=e.a;swipe_y=e.b;}else if(e.kind=='k'&&e.what=='d'&&e.a==171)playing=!playing;}
+ else if(hidden&&!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&!live_mode&&!tape_view){if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);if(n){values[VOLUME]=wheel_clamp(values[VOLUME],n,100);volume_until=now+2000;}}else if(e.kind=='t'&&e.what=='d'){swipe_x=e.a;swipe_y=e.b;swipe_from_hidden=1;}else if(e.kind=='k'&&e.what=='d'&&e.a==171)playing=!playing;}
  else if(wall_picker){
   int step=0,accept=0,cancel=0;
   if(e.kind=='w')step=wheel_steps(&wheel,e.a,now);

@@ -329,3 +329,24 @@ with tempfile.TemporaryDirectory() as tmp:
     assert filtered(0).tobytes()==plain.tobytes()
     assert p.read_bytes()==original
 print("Pixel filter persistence, exact restoration and original file preservation passed")
+
+# A tap on clean artwork opens the same control overlay as Centre.
+# A horizontal swipe or a vertical drag must not open it.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp)
+    shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    w=d/"wallpapers";w.mkdir()
+    (w/"A.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
+    script=d/"tap.txt"
+    script.write_text("0 shot home\n100 t d 180 150\n120 t u 184 152\n200 shot tap\n300 k d 170\n320 k u 170\n400 shot hidden\n500 t d 180 100\n520 t m 180 160\n540 t u 180 100\n600 shot drag\n700 k d 218\n720 k u 218\n1200 shot centre\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    def frame(name):
+        return Image.open(d/f"frames/{name}.ppm").convert("RGB")
+    # The instrument panel tints the lower part of the wallpaper.
+    point=(10,240)
+    assert frame("home").getpixel(point)==(255,0,0)
+    assert frame("hidden").getpixel(point)==frame("home").getpixel(point)
+    assert frame("drag").getpixel(point)==frame("home").getpixel(point)
+    assert frame("tap").getpixel(point)!=frame("home").getpixel(point)
+    assert frame("tap").getpixel(point)==frame("centre").getpixel(point)
+print("Artwork tap reveals controls; drag stays hidden; Centre parity passed")

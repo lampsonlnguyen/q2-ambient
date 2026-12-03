@@ -156,3 +156,7 @@ In the wallpaper picker, press Play/Pause or tap the filter label to cycle All, 
 ### Shared RGBA8888 wallpapers
 
 Ambient accepts store-managed `.rgba8888` files (375 × 320, 480,000 bytes, row-major RGBA, opaque alpha) alongside legacy `.rgb565` packs. Full 8-bit RGB is retained in the existing 32-bit render buffer. No extra full-frame buffer is allocated. Favorites and collection filters work across formats. Firmware custom lock-screen PNG/JPEG remains decoded through the image loader.
+
+### Download more wallpapers
+
+The Ambient menu includes **Download More Wallpapers**. Firmware with the `wallpaperjump` capability starts Wallpapers if installed, or opens the native App Store if not. Ambient saves state, stops audio, restores the display and exits before the firmware starts the destination. Older firmware instead displays the appropriate Library navigation hint. Direct execution is intentionally avoided because Q2 Pod owns card-game input and audio routing. Firmware support is proposed on the `wallpaper-handoff` branch of lampsonlnguyen/q2-pod.

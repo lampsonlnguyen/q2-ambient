@@ -198,3 +198,26 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="shared/space-1/space-moon.rgb565"
     assert (shared/"native.png").exists()
 print("Shared packs discovered; native lock-screen images and staging ignored")
+
+# Shared favorites are stable pack/image IDs and restrict manual browsing.
+with tempfile.TemporaryDirectory() as tmp:
+    import os
+    d=Path(tmp)
+    shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    w=d/"wallpapers";w.mkdir()
+    (w/"Local.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
+    packs=d/"lockscreenimage"/"packs";packs.mkdir(parents=True)
+    digest="a"*64
+    for pid,value in [("space",0x07e0),("night",0x001f)]:
+        pack=packs/(pid+"-1");pack.mkdir()
+        (pack/".pack").write_text(digest+"\n"+pid+"\t"+pid+"\t1\t1\t100\t"+digest+"\tpack-"+pid+"-1\n")
+        (pack/(pid+"-moon.rgb565")).write_bytes(struct.pack("<H",value)*120000)
+    (packs/".favorites.tsv").write_text("space/moon\n")
+    (d/"wallpaper.txt").write_text("-1 0 0\nshared/space-1/space-moon.rgb565\n50 50 6 0\nVISUALIZER 0\nFILTER favorites\n")
+    script=d/"favorites.txt"
+    script.write_text("0 shot first\n100 t d 300 126\n120 t u 70 126\n2200 shot next\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True,env=dict(os.environ,AMBIENT_MEDIA=str(d)))
+    for name in ["first","next"]:
+        assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==(0,255,0),name
+    assert "FILTER favorites" in (d/"wallpaper.txt").read_text()
+print("Shared favorites filtering and persistence passed")

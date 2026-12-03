@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include <string.h>
 #define STBI_ONLY_PNG
+#define STBI_ONLY_JPEG
 #define STBI_NO_LINEAR
 #define STBI_NO_HDR
 #define STBI_NO_SIMD
@@ -55,4 +56,31 @@ int wall_png_convert(const char *source,const char *target,int portrait){
  stbi_image_free(im);
  if(ok&&lstat(target,&st)!=0&&rename(tmp,target)==0)return 1;
  unlink(tmp);return 0;
+}
+
+/* Decode once into the opaque ARGB canvas layout, retaining all RGB bits. */
+int wall_image_read(const char *source,uint32_t *out,int portrait){
+ struct stat st;
+ if(lstat(source,&st)||!S_ISREG(st.st_mode)||st.st_size<8||st.st_size>8*1024*1024)return 0;
+ int w,h,n;
+ if(!stbi_info(source,&w,&h,&n)||w<=0||h<=0||(uint64_t)w*h>2000000)return 0;
+ unsigned char *im=stbi_load(source,&w,&h,&n,4);
+ if(!im)return 0;
+ int dw=portrait?320:375,dh=portrait?375:320,cw=w,ch=h;
+ if((int64_t)w*dh>(int64_t)h*dw)cw=h*dw/dh;
+ else ch=w*dh/dw;
+ if(cw<1)cw=1;
+ if(ch<1)ch=1;
+ int ox=(w-cw)/2,oy=(h-ch)/2;
+ for(int y=0;y<dh;y++)for(int x=0;x<dw;x++){
+  const unsigned char *p=im+4*((oy+y*ch/dh)*w+ox+x*cw/dw);
+  unsigned a=p[3];
+  out[y*dw+x]=0xff000000u|((uint32_t)(p[0]*a/255)<<16)|((uint32_t)(p[1]*a/255)<<8)|(p[2]*a/255);
+ }
+ stbi_image_free(im);return 1;
+}
+int wall_image_probe(const char *source){
+ struct stat st;int w,h,n;
+ return !lstat(source,&st)&&S_ISREG(st.st_mode)&&st.st_size>=8&&st.st_size<=8*1024*1024&&
+  stbi_info(source,&w,&h,&n)&&w>0&&h>0&&(uint64_t)w*h<=2000000;
 }

@@ -152,3 +152,7 @@ Install the standalone [Q2 Wallpapers](https://github.com/lampsonlnguyen/q2-wall
 ### Wallpaper collections and favorites
 
 In the wallpaper picker, press Play/Pause or tap the filter label to cycle All, Favorites, Downloaded, Built-in and installed collections. Centre confirms the selected image and filter; Return cancels both. Manual browsing and Rotate/Random modes use the selected filter. Match Mood remains independent. Favorites are read from the shared `.favorites.tsv` file created by Q2 Wallpapers. Empty filters do not rotate; select All or a nonempty collection to resume. The filter is saved across launches.
+
+### Shared RGBA8888 wallpapers
+
+Ambient accepts store-managed `.rgba8888` files (375 × 320, 480,000 bytes, row-major RGBA, opaque alpha) alongside legacy `.rgb565` packs. Full 8-bit RGB is retained in the existing 32-bit render buffer. No extra full-frame buffer is allocated. Favorites and collection filters work across formats. Firmware custom lock-screen PNG/JPEG remains decoded through the image loader.

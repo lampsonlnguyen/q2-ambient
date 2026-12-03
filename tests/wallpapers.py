@@ -255,3 +255,22 @@ with tempfile.TemporaryDirectory() as tmp:
         assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==rgb,name
     assert jpg.read_bytes()==before and list(shared.iterdir())==[jpg]
 print("Full-color PNG/JPEG and read-only system wallpaper discovery passed")
+
+# Shared RGBA8888 retains exact 8-bit channel values and stable favorite IDs.
+with tempfile.TemporaryDirectory() as tmp:
+    import os
+    d=Path(tmp)
+    shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    (d/"wallpapers").mkdir()
+    pack=d/"lockscreenimage"/"packs"/"space-2-abc"
+    pack.mkdir(parents=True)
+    digest="a"*64
+    (pack/".pack").write_text(digest+"\nspace\tSpace\t2-abc\t1\t100\t"+digest+"\tpack-space-2-abc\n")
+    (pack/"space-moon.rgba8888").write_bytes(bytes([19,123,231,255])*120000)
+    (pack.parent/".favorites.tsv").write_text("space/moon\n")
+    (d/"wallpaper.txt").write_text("-1 0 0\nshared/space-2-abc/space-moon.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER favorites\n")
+    script=d/"rgba.txt";script.write_text("0 shot rgba\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True,env=dict(os.environ,AMBIENT_MEDIA=str(d)))
+    assert Image.open(d/"frames/rgba.ppm").convert("RGB").getpixel((187,160))==(19,123,231)
+    assert "FILTER favorites" in (d/"wallpaper.txt").read_text()
+print("Shared RGBA8888 exact channels and favorites passed")

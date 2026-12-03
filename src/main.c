@@ -153,6 +153,8 @@ static unsigned char wall_favorite[WALL_CAPACITY];
 #define WALL_COUNT wall_count
 static pix wall_pixels[ART_W*ART_H];
 #define WALL_RAW_BYTES (ART_W*ART_H*2)
+#define WALL_RGBA_BYTES (ART_W*ART_H*4)
+static int wall_raw_size(const char *ext){if(!ext)return 0;if(!strcasecmp(ext,".rgb565"))return WALL_RAW_BYTES;if(!strcasecmp(ext,".rgba8888"))return WALL_RGBA_BYTES;return 0;}
 static pix wall_fade_from[W*H];
 static long long wall_fade_start=-1,wall_title_until=0;
 #define WALL_FADE_MS 2000
@@ -252,9 +254,9 @@ static void scan_shared_wallpapers(void){
   DIR *images=opendir(dir);if(!images)continue;struct dirent *e;
   while(WALL_COUNT<WALL_CAPACITY&&(e=readdir(images))){
    const char *name=e->d_name;if(!wall_filename_ok(name)||!shared_token(name,136))continue;
-   const char *ext=strrchr(name,'.');if(!ext||strcmp(ext,".rgb565")||ext==name)continue;
+   const char *ext=strrchr(name,'.');if(!wall_raw_size(ext)||ext==name)continue;
    k=snprintf(relative,sizeof relative,"shared/%.129s/%.136s",p->d_name,name);
-   if(k<0||(size_t)k>=sizeof relative||!wall_full_path(path,sizeof path,relative)||!wall_regular(path,WALL_RAW_BYTES))continue;
+   if(k<0||(size_t)k>=sizeof relative||!wall_full_path(path,sizeof path,relative)||!wall_regular(path,wall_raw_size(ext)))continue;
    char stem[181];size_t n=(size_t)(ext-name);memcpy(stem,name,n);stem[n]=0;
    int before=WALL_COUNT;wall_add(relative,-1,0,stem);
    if(WALL_COUNT>before&&pack_id[0]){size_t len=strlen(pack_id);if(!strncmp(stem,pack_id,len)&&stem[len]=='-'&&shared_token(stem+len+1,64)){strcpy(wall_pack[before],pack_id);snprintf(wall_favorite_key[before],sizeof wall_favorite_key[before],"%s/%s",pack_id,stem+len+1);}}
@@ -306,12 +308,12 @@ static void scan_wallpapers(void){
   rewinddir(d);
   while((e=readdir(d))){
    const char *name=e->d_name;if(!wall_filename_ok(name))continue;
-   const char *ext=strrchr(name,'.');if(!ext||strcasecmp(ext,".rgb565")||ext==name)continue;
+   const char *ext=strrchr(name,'.');if(!wall_raw_size(ext)||ext==name)continue;
    char stem[181];size_t n=(size_t)(ext-name);memcpy(stem,name,n);stem[n]=0;
    snprintf(relative,sizeof relative,"wallpapers/%.180s",name);
-   if(!wall_full_path(path,sizeof path,relative)||!wall_regular(path,WALL_RAW_BYTES))continue;
+   if(!wall_full_path(path,sizeof path,relative)||!wall_regular(path,wall_raw_size(ext)))continue;
    int id=wall_id(stem);
-   wall_add(relative,id,wall_is_portrait(id),stem);
+   wall_add(relative,id,wall_raw_size(ext)==WALL_RAW_BYTES&&wall_is_portrait(id),stem);
   }
   closedir(d);
  }
@@ -393,7 +395,13 @@ static int read_wall(void){
  if(!wall_full_path(path,sizeof path,wall_paths[wallpaper]))return 0;
  const char *ext=strrchr(path,'.');
  if(wall_image_ext(ext))return wall_valid=wall_image_read(path,wall_pixels,wall_portrait[wallpaper]);
- if(!wall_regular(path,WALL_RAW_BYTES))return 0;
+ int raw_size=wall_raw_size(ext);if(!raw_size||!wall_regular(path,raw_size))return 0;
+ if(raw_size==WALL_RGBA_BYTES){
+  FILE *f=fopen(path,"rb");if(!f)return 0;
+  unsigned char row[W*4];size_t pos=0;
+  while(pos<ART_W*ART_H){size_t n=ART_W*ART_H-pos;if(n>W)n=W;if(fread(row,4,n,f)!=n){fclose(f);return 0;}for(size_t i=0;i<n;i++){const unsigned char *v=row+4*i;wall_pixels[pos+i]=0xff000000u|((pix)v[0]<<16)|((pix)v[1]<<8)|v[2];}pos+=n;}
+  wall_valid=fgetc(f)==EOF&&!ferror(f);fclose(f);return wall_valid;
+ }
  /* Existing raw IDs and saved selections stay stable. Prefer original PNG
   * where available instead of expanding its quantized compatibility cache. */
  if(!strncmp(wall_paths[wallpaper],"wallpapers/",11)&&ext&&!strcasecmp(ext,".rgb565")){

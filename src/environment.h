@@ -55,10 +55,26 @@ static inline void env_draw_density(pix *c,int mode,int id,uint32_t ms,int top,i
    else if(mode==ENV_SNOW){int r=1+(int)(u%3u);for(int dy=-r;dy<=r;dy++)for(int dx=-r;dx<=r;dx++)if(dx*dx+dy*dy<=r*r)env_dot(c,x+dx,top+y+dy,top,h,0xfff5f8ffu,dx==0&&dy==0?245u:180u);}
    else {int tilt=(int)((t+u)%5u)-2;for(int dy=-2;dy<=2;dy++)for(int dx=-3;dx<=3;dx++)if(dx*dx+2*dy*dy<=10)env_dot(c,x+dx+tilt*dy/2,top+y+dy,top,h,dy<0?0xffffd3dfu:0xffed89b1u,dy==0?230u:185u);}
   }else if(mode==ENV_STARS){
-   y=top+y/3;unsigned a=(t+(u>>18))%24u;a=a<12?a:24-a;
-   unsigned react=(unsigned)(meter>0?meter:0)/512u;if(react>48)react=48;
-   env_dot(c,x,y,top,h,0xffffedc9u,20u+a*9u+react);
-   if((u&15u)==0&&a>7)env_dot(c,x+1,y,top,h,0xffffedc9u,60u);
+   /* Stable positions, independently phased brightness and gentle glints.
+    * A bright core plus soft axial rays reads clearly on the Q2 panel. */
+   y=top+y/3;
+   unsigned period=18u+((u>>5)&15u);
+   unsigned phase=(ms/60u+(u>>18))%period;
+   unsigned rise=phase<period-phase?phase:period-phase;
+   unsigned pulse=rise*256u/(period/2u);
+   unsigned glow=pulse*pulse/256u;
+   unsigned react=(unsigned)(meter>0?meter:0)/512u;if(react>32)react=32;
+   unsigned a=45u+glow*178u/256u+react;
+   pix ink=(u&4u)?0xffffedc9u:0xffe6efffu;
+   env_dot(c,x,y,top,h,ink,a);
+   for(int k=-1;k<=1;k+=2){
+    env_dot(c,x+k,y,top,h,ink,a/2u);
+    env_dot(c,x,y+k,top,h,ink,a/2u);
+    if(glow>125u&&(u&3u)==0){
+     env_dot(c,x+2*k,y,top,h,ink,a/5u);
+     env_dot(c,x,y+2*k,top,h,ink,a/5u);
+    }
+   }
   }else{
    y=top+h*2/3+y/3;
    unsigned a=(t+(u>>17))%48u;a=a<24?a:48-a;

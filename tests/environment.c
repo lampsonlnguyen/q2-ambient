@@ -18,5 +18,16 @@ int main(void){
   if(mode==ENV_SNOW||mode==ENV_RAIN||mode==ENV_PETALS||mode==ENV_WATER){int changed=0;for(int i=0;i<W*H;i++)changed+=a[i]!=b[i];assert(changed>250); }assert(!memcmp(a,b,20*W*sizeof(pix)));assert(!memcmp(a+(H-20)*W,b+(H-20)*W,20*W*sizeof(pix)));
   for(int i=0;i<W*H;i++)assert((a[i]>>24)==255);
  }
- puts("Environment: off is unchanged, effects bounded to the viewport");return 0;
+ /* Stars should cover multiple pixels per sprite, twinkle over time,
+  * and remain within the sky and clipped viewport. */
+ memcpy(a,b,sizeof a);env_draw(a,ENV_STARS,41,600u,20,H-40,0);
+ int changed=0;for(int i=0;i<W*H;i++)changed+=a[i]!=b[i];
+ assert(changed>72);
+ static pix later[W*H];memcpy(later,b,sizeof later);
+ env_draw(later,ENV_STARS,41,1200u,20,H-40,0);
+ assert(memcmp(a,later,sizeof a));
+ for(int y=20+(H-40)/3+2;y<H;y++)assert(!memcmp(a+y*W,b+y*W,W*sizeof(pix)));
+ memcpy(later,b,sizeof later);env_draw(later,ENV_STARS,41,600u,20,H-40,0);
+ assert(!memcmp(a,later,sizeof a));
+ puts("Environment: off is unchanged, effects bounded to the viewport; stars twinkle deterministically");return 0;
 }

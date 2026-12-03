@@ -14,3 +14,7 @@ The build validates theme membership and packages preset defaults as `preset-wal
 - To import a PNG on the device, copy it into `.ambient/wallpapers/` on the SD card. The app creates a matching RGB565 cache at startup or when the picker opens. It keeps the original PNG and any existing RGB565 file. Delete the old cache when replacing an imported PNG.
 - PNGs can be up to 8 MiB, 2 million pixels total, and 4096 pixels on either side. The picker supports up to 128 distinct wallpapers.
 - Legacy numeric filenames `0` through `6` and `custom.rgb565` use the original 320 × 375 portrait layout.
+
+### Full-color rendering
+
+Ambient loads the original PNG when available, retaining 8 bits per RGB channel in its 32-bit canvas. JPG/JPEG files in the local wallpaper folder and PNG/JPG/JPEG files at the SD card's `lockscreenimage/` root are also selectable. System originals are read-only. Existing RGB565 packs and cache identities remain supported; raw-only artwork cannot recover lost color precision. Only the selected full-size wallpaper is decoded at a time.

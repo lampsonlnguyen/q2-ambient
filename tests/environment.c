@@ -29,5 +29,12 @@ int main(void){
  for(int y=20+(H-40)/3+2;y<H;y++)assert(!memcmp(a+y*W,b+y*W,W*sizeof(pix)));
  memcpy(later,b,sizeof later);env_draw(later,ENV_STARS,41,600u,20,H-40,0);
  assert(!memcmp(a,later,sizeof a));
+ /* A rectangular wave mask must clip both axes, even at minimum size. */
+ memcpy(a,b,sizeof a);env_draw_area(a,ENV_WATER,41,600u,0,H,0,50,20,70,25,55);
+ assert(memcmp(a,b,sizeof a));
+ for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(y<H*25/100||y>=H*55/100||x<W*20/100||x>=W*70/100)assert(a[y*W+x]==b[y*W+x]);
+ memcpy(a,b,sizeof a);env_draw_area(a,ENV_AUTO,41,600u,0,H,0,50,95,100,0,5);
+ assert(memcmp(a,b,sizeof a));
+ for(int y=0;y<H;y++)for(int x=0;x<W;x++)if(y>=H*5/100||x<W*95/100)assert(a[y*W+x]==b[y*W+x]);
  puts("Environment: off is unchanged, effects bounded to the viewport; stars twinkle deterministically");return 0;
 }

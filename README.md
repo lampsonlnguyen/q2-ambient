@@ -167,3 +167,7 @@ The Ambient menu includes **Download More Wallpapers**. Firmware with the `wallp
 The Animation page has Type, Density, Speed and Interval knobs, plus two switches: Auto Wall enables timed wallpaper rotation; Random selects random rather than sequential rotation. Both support touch or clickwheel selection and Centre. Old pixel-art settings are ignored and original artwork is displayed.
 
 To close Ambient, choose **Exit** at the bottom of the main menu. Hold Return remains an alternative. Both save the current session and wallpaper settings before returning to Q2 Pod.
+
+### Water wave area
+
+On the Animation page, select Water (or Auto when it resolves to Water). Select Type and hold Centre, or tap the hint above the knobs, to open Wave Area. Drag any of the four edges, or use Previous/Next to select an edge and turn the wheel to adjust it. Centre or Save commits the rectangle; Return or Cancel discards edits. Each wallpaper remembers its own rectangle. New wallpapers default to the bottom third across the entire width. Rotation pauses while the editor is open.

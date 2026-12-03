@@ -27,12 +27,19 @@ static inline void env_dot(pix *c,int x,int y,int top,int h,pix color,unsigned a
 }
 /* No random-state mutation, heap allocation, I/O or floating point. A full
  * scene effect is bounded to 72 small sprites (except slow color tint). */
-static inline void env_draw_density(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter,int density){
+static inline void env_draw_area(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter,int density,int left,int right,int start,int end){
  if(density<=0)return;
  if(density>100)density=100;
  if(top<0||h<16||top>=H||h>H-top)return;
  mode=env_effect(mode,id);
  if(mode<=ENV_AUTO||mode>=ENV_COUNT)return;
+ int wx=0,ww=W;
+ if(mode==ENV_WATER){
+  if(left<0||right>100||right-left<5||start<0||end>100||end-start<5){left=0;right=100;start=67;end=100;}
+  wx=W*left/100;ww=W*right/100-wx;
+  int bottom=top+h*end/100;top+=h*start/100;h=bottom-top;
+  if(h<1||ww<1)return;
+ }
  uint32_t t=ms/60u;
  if(mode==ENV_DAY_NIGHT){
   unsigned cycle=(ms%1200000u)/4688u;
@@ -76,18 +83,19 @@ static inline void env_draw_density(pix *c,int mode,int id,uint32_t ms,int top,i
     }
    }
   }else{
-   y=top+h*2/3+y/3;
+   y=top+y;x=(int)(u%(unsigned)ww);
    unsigned a=(t+(u>>17))%48u;a=a<24?a:48-a;
-   x=(x+(int)(t%W))%W;
+   x=(x+(int)(t%(unsigned)ww))%ww;
    int length=16+(int)(u%25u);
    for(int k=0;k<length;k++){
     int wave=(k+(int)(t%24u))%24;wave=wave<12?wave:24-wave;
     int yy=y+wave/3;unsigned opacity=(65u+a*6u)*(unsigned)(length-k)/(unsigned)length;
-    env_dot(c,(x+k)%W,yy,top,h,0xffd5f5f7u,opacity);
-    env_dot(c,(x+k)%W,yy+1,top,h,0xff73c8d4u,opacity/2);
+    env_dot(c,wx+(x+k)%ww,yy,top,h,0xffd5f5f7u,opacity);
+    env_dot(c,wx+(x+k)%ww,yy+1,top,h,0xff73c8d4u,opacity/2);
    }
   }
  }
 }
+static inline void env_draw_density(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter,int density){env_draw_area(c,mode,id,ms,top,h,meter,density,0,100,67,100);}
 static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter){env_draw_density(c,mode,id,ms,top,h,meter,50);}
 #endif

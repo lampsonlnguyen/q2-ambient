@@ -185,7 +185,7 @@ static void row(pix *c,const look_t *l,int tall,int at,int chosen,const page_row
  if(r->meter){meter(c,l,y+h/2,chosen,r->meter-1,r->editing);end=METER_X-12;}
  if(classic&&r->value){ /* the value at the right, its label up to it */
   int px2=px,w=(int)measure(face_for(l,r->value,1,&px2),r->value,px2,0)+1;
-  if(w>160)w=160;
+  if(w>200)w=200;
   set_text(c,l,end-w,line,w,r->value,px,1,PAGE_RIGHT,ink,0);
   set_text(c,l,x,line,end-w-10-x,r->label,px,1,PAGE_LEFT,ink,0);
  }else{

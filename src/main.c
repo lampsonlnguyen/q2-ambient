@@ -49,7 +49,7 @@ static void ui_init(void){
 static int values[PARAMS]=AMBIENT_DEFAULTS;
 static int page=0;
 static int quality=2, active_quality=2;
-static const char *quality_names[]={"Eco","Balanced","High"};
+static const char *quality_names[]={"Eco 22 kHz","Balanced 32 kHz","High 44 kHz"};
 static uint64_t locked;
 static long long last_tap=-1000;
 static int tap_param=-1;

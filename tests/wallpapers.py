@@ -67,11 +67,26 @@ with tempfile.TemporaryDirectory() as tmp:
         im=Image.open(d/f"frames/wall_{j}.ppm").convert("RGB")
         assert im.size==(375,320)
         portrait=0<=legacy_id(p.stem)<=6
+        source=p.with_suffix(".png")
+        if not source.exists(): source=p.with_suffix(".PNG")
+        original=None
+        if source.exists():
+            with Image.open(source) as src: original=src.convert("RGBA")
+            dw,dh=(320,375) if portrait else (375,320)
+            sw,sh=original.size
+            cw,ch=sw,sh
+            if sw*dh>sh*dw: cw=max(1,sh*dw//dh)
+            else: ch=max(1,sw*dh//dw)
+            ox,oy=(sw-cw)//2,(sh-ch)//2
         for y in range(60,250,7):
             for x in range(40,335,7):
                 index=((375-320*320//375)//2+y*(320*320//375)//320)*320+x*320//375 if portrait else y*375+x
                 v=struct.unpack_from("<H",raw,2*index)[0]
                 rgb=((v>>11)*255//31,((v>>5)&63)*255//63,(v&31)*255//31)
+                if original is not None:
+                    iy,ix=divmod(index,dw)
+                    r,g,b,a=original.getpixel((ox+ix*cw//dw,oy+iy*ch//dh))
+                    rgb=(r*a//255,g*a//255,b*a//255)
                 assert im.getpixel((x,y))==rgb,(p.name,x,y,im.getpixel((x,y)),rgb)
     if paths:
         assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/"+paths[-1].name
@@ -171,7 +186,7 @@ with tempfile.TemporaryDirectory() as tmp:
 print("Factory gallery and personal slot navigation passed")
 
 # Standalone Wallpapers app installs data-only collections under lockscreenimage/packs.
-# Native lock-screen images, unmarked folders and incomplete staging are not imported.
+# Native PNG/JPG lock-screen images are read-only; raw root files and staging are ignored.
 with tempfile.TemporaryDirectory() as tmp:
     import os
     d=Path(tmp)
@@ -193,11 +208,11 @@ with tempfile.TemporaryDirectory() as tmp:
     script.write_text("0 shot first\n100 t d 300 126\n120 t u 70 126\n2200 shot downloaded\n2300 t d 300 126\n2320 t u 70 126\n4400 shot wrap\n")
     env=dict(os.environ,AMBIENT_MEDIA=str(d))
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True,env=env)
-    for name,rgb in [("first",(0,255,0)),("downloaded",(255,0,0)),("wrap",(0,255,0))]:
+    for name,rgb in [("first",(0,255,0)),("downloaded",(0,0,255)),("wrap",(255,0,0))]:
         assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==rgb,name
-    assert (d/"wallpaper.txt").read_text().splitlines()[1]=="shared/space-1/space-moon.rgb565"
+    assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/Local.rgb565"
     assert (shared/"native.png").exists()
-print("Shared packs discovered; native lock-screen images and staging ignored")
+print("Shared packs and native lock-screen images discovered; staging ignored")
 
 # Shared favorites are stable pack/image IDs and restrict manual browsing.
 with tempfile.TemporaryDirectory() as tmp:
@@ -221,3 +236,22 @@ with tempfile.TemporaryDirectory() as tmp:
         assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==(0,255,0),name
     assert "FILTER favorites" in (d/"wallpaper.txt").read_text()
 print("Shared favorites filtering and persistence passed")
+
+# Exact non-RGB565 colors survive PNG and JPEG loading; system files stay untouched.
+with tempfile.TemporaryDirectory() as tmp:
+    import os
+    d=Path(tmp)
+    shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    w=d/"wallpapers";w.mkdir()
+    Image.new("RGB",(375,320),(19,73,141)).save(w/"Color.png")
+    shared=d/"lockscreenimage";shared.mkdir()
+    jpg=shared/"Photo.jpg"
+    Image.new("RGB",(375,320),(31,92,157)).save(jpg,quality=100,subsampling=0)
+    expected=Image.open(jpg).convert("RGB").getpixel((187,160))
+    before=jpg.read_bytes()
+    script=d/"color.txt";script.write_text("0 shot first\n100 t d 300 126\n120 t u 70 126\n2200 shot next\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True,env=dict(os.environ,AMBIENT_MEDIA=str(d)))
+    for name,rgb in [("first",expected),("next",(19,73,141))]:
+        assert Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((187,160))==rgb,name
+    assert jpg.read_bytes()==before and list(shared.iterdir())==[jpg]
+print("Full-color PNG/JPEG and read-only system wallpaper discovery passed")

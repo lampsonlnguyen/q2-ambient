@@ -151,7 +151,8 @@ static int wall_previous_random;
 static char wall_pack[WALL_CAPACITY][65],wall_favorite_key[WALL_CAPACITY][130];
 static unsigned char wall_favorite[WALL_CAPACITY];
 #define WALL_COUNT wall_count
-static unsigned short wall_pixels[ART_W*ART_H];
+static pix wall_pixels[ART_W*ART_H];
+#define WALL_RAW_BYTES (ART_W*ART_H*2)
 static pix wall_fade_from[W*H];
 static long long wall_fade_start=-1,wall_title_until=0;
 #define WALL_FADE_MS 2000
@@ -176,6 +177,7 @@ static int wall_filename_ok(const char *s){
 static int wall_full_path(char *out,size_t n,const char *relative){
  const char *prefix="shared/";int k;
  if(!strncmp(relative,prefix,strlen(prefix)))k=snprintf(out,n,"%s/lockscreenimage/packs/%s",plat_media(),relative+strlen(prefix));
+ else if(!strncmp(relative,"system/",7))k=snprintf(out,n,"%s/lockscreenimage/%s",plat_media(),relative+7);
  else k=snprintf(out,n,"%s/%s",plat_dir(),relative);
  return k>=0&&(size_t)k<n;
 }
@@ -225,8 +227,7 @@ static void wall_sort(void){
   memcpy(n,wall_names[j],sizeof n);memcpy(wall_names[j],wall_names[j-1],sizeof n);memcpy(wall_names[j-1],n,sizeof n);
  }
 }
-/* Only store-managed pack directories are scanned. Native lock-screen images
- * at the root of lockscreenimage are never imported or modified. */
+/* Store-managed packs retain their existing format and identity. */
 static int shared_token(const char *s,size_t max){
  size_t n=strlen(s);if(!n||n>max||strstr(s,".."))return 0;
  if(!((*s>='a'&&*s<='z')||(*s>='A'&&*s<='Z')||(*s>='0'&&*s<='9')))return 0;
@@ -253,13 +254,28 @@ static void scan_shared_wallpapers(void){
    const char *name=e->d_name;if(!wall_filename_ok(name)||!shared_token(name,136))continue;
    const char *ext=strrchr(name,'.');if(!ext||strcmp(ext,".rgb565")||ext==name)continue;
    k=snprintf(relative,sizeof relative,"shared/%.129s/%.136s",p->d_name,name);
-   if(k<0||(size_t)k>=sizeof relative||!wall_full_path(path,sizeof path,relative)||!wall_regular(path,sizeof wall_pixels))continue;
+   if(k<0||(size_t)k>=sizeof relative||!wall_full_path(path,sizeof path,relative)||!wall_regular(path,WALL_RAW_BYTES))continue;
    char stem[181];size_t n=(size_t)(ext-name);memcpy(stem,name,n);stem[n]=0;
    int before=WALL_COUNT;wall_add(relative,-1,0,stem);
    if(WALL_COUNT>before&&pack_id[0]){size_t len=strlen(pack_id);if(!strncmp(stem,pack_id,len)&&stem[len]=='-'&&shared_token(stem+len+1,64)){strcpy(wall_pack[before],pack_id);snprintf(wall_favorite_key[before],sizeof wall_favorite_key[before],"%s/%s",pack_id,stem+len+1);}}
 
   }closedir(images);
  }closedir(packs);
+}
+static int wall_image_ext(const char *ext){return ext&&(!strcasecmp(ext,".png")||!strcasecmp(ext,".jpg")||!strcasecmp(ext,".jpeg"));}
+static void scan_system_wallpapers(void){
+ char dir[512],relative[WALL_PATH_LEN],path[512];
+ if(!wall_full_path(dir,sizeof dir,"system/")||!wall_directory(dir))return;
+ DIR *d=opendir(dir);if(!d)return;struct dirent *e;
+ while(WALL_COUNT<WALL_CAPACITY&&(e=readdir(d))){
+  const char *name=e->d_name;if(!wall_filename_ok(name))continue;
+  const char *ext=strrchr(name,'.');if(!wall_image_ext(ext)||ext==name)continue;
+  int n=snprintf(relative,sizeof relative,"system/%s",name);
+  if(n<0||(size_t)n>=sizeof relative||!wall_full_path(path,sizeof path,relative)||!wall_image_probe(path))continue;
+  char stem[181];size_t len=(size_t)(ext-name);memcpy(stem,name,len);stem[len]=0;
+  wall_add(relative,-1,0,stem);
+ }
+ closedir(d);
 }
 static void scan_wallpapers(void){
  char previous[WALL_PATH_LEN]="";
@@ -274,13 +290,18 @@ static void scan_wallpapers(void){
   /* First import PNGs; a second directory pass sees the newly generated caches. */
   while((e=readdir(d))){
    const char *name=e->d_name;if(!wall_filename_ok(name))continue;
-   const char *ext=strrchr(name,'.');if(!ext||strcasecmp(ext,".png")||ext==name)continue;
+   const char *ext=strrchr(name,'.');if(!wall_image_ext(ext)||ext==name)continue;
    char stem[181];size_t n=(size_t)(ext-name);memcpy(stem,name,n);stem[n]=0;
    snprintf(relative,sizeof relative,"wallpapers/%.180s",name);
    if(!wall_full_path(path,sizeof path,relative))continue;
    snprintf(relative,sizeof relative,"wallpapers/%s.rgb565",stem);
    if(!wall_full_path(target,sizeof target,relative))continue;
-   wall_png_convert(path,target,wall_is_portrait(wall_id(stem)));
+   /* Preserve old PNG identities and caches; JPEGs are read directly. */
+   if(!strcasecmp(ext,".png"))wall_png_convert(path,target,wall_is_portrait(wall_id(stem)));
+   else if(wall_image_probe(path)){
+    snprintf(relative,sizeof relative,"wallpapers/%.180s",name);
+    wall_add(relative,wall_id(stem),0,stem);
+   }
   }
   rewinddir(d);
   while((e=readdir(d))){
@@ -288,7 +309,7 @@ static void scan_wallpapers(void){
    const char *ext=strrchr(name,'.');if(!ext||strcasecmp(ext,".rgb565")||ext==name)continue;
    char stem[181];size_t n=(size_t)(ext-name);memcpy(stem,name,n);stem[n]=0;
    snprintf(relative,sizeof relative,"wallpapers/%.180s",name);
-   if(!wall_full_path(path,sizeof path,relative)||!wall_regular(path,sizeof wall_pixels))continue;
+   if(!wall_full_path(path,sizeof path,relative)||!wall_regular(path,WALL_RAW_BYTES))continue;
    int id=wall_id(stem);
    wall_add(relative,id,wall_is_portrait(id),stem);
   }
@@ -297,7 +318,7 @@ static void scan_wallpapers(void){
  /* Retain support for existing installed wallpaper packs, without phantom slots. */
  for(int id=100;id<=115;id++){
   snprintf(relative,sizeof relative,"wallpaper-packs/%d/wallpaper.rgb565",id);
-  if(!wall_full_path(path,sizeof path,relative)||!wall_regular(path,sizeof wall_pixels))continue;
+  if(!wall_full_path(path,sizeof path,relative)||!wall_regular(path,WALL_RAW_BYTES))continue;
   char label[32],np[512],nr[80];snprintf(label,sizeof label,"WALLPAPER %d",id);
   snprintf(nr,sizeof nr,"wallpaper-packs/%d/name.txt",id);
   if(wall_full_path(np,sizeof np,nr)){
@@ -324,6 +345,7 @@ static void scan_wallpapers(void){
   }
  }
  scan_shared_wallpapers();
+ scan_system_wallpapers();
  char favpath[512];if(wall_full_path(favpath,sizeof favpath,"shared/.favorites.tsv")){struct stat st;if(!lstat(favpath,&st)&&S_ISREG(st.st_mode)&&st.st_size<=131072){FILE *ff=fopen(favpath,"r");if(ff){char line[132];while(fgets(line,sizeof line,ff)){char *end=strchr(line,'\n');if(!end&&!feof(ff)){int ch;while((ch=fgetc(ff))!=EOF&&ch!='\n'){}continue;}line[strcspn(line,"\r\n")]=0;if(!*line)continue;for(int i=0;i<WALL_COUNT;i++)if(!strcmp(line,wall_favorite_key[i]))wall_favorite[i]=1;}fclose(ff);}}}
  wall_sort();int prev=wall_find_path(previous);if(prev>=0)wallpaper=prev;
 }
@@ -355,7 +377,7 @@ static void load_wall(void){
  }
  fclose(f);
 }
-static pix wall_at(int x,int y){int crop=ART_W*H/W,offset=(ART_H-crop)/2;return wall_color(wall_pixels[wall_portrait[wallpaper]?(offset+y*crop/H)*ART_W+x*ART_W/W:y*W+x]);}
+static pix wall_at(int x,int y){int crop=ART_W*H/W,offset=(ART_H-crop)/2;return wall_pixels[wall_portrait[wallpaper]?(offset+y*crop/H)*ART_W+x*ART_W/W:y*W+x];}
 static void choose_wall(int w){if(!WALL_COUNT)return;int target=(w+WALL_COUNT)%WALL_COUNT;if(target==wallpaper)return;long long now=plat_ms();
  if(!screen_off&&!wall_picker&&read_wall()){
   unsigned alpha=wall_fade_alpha(now);
@@ -368,9 +390,30 @@ static int read_wall(void){
  if(!WALL_COUNT)return 0;
  if(wall_cached==wallpaper)return wall_valid;
  wall_cached=wallpaper;wall_valid=0;char path[512];
- if(!wall_full_path(path,sizeof path,wall_paths[wallpaper])||!wall_regular(path,sizeof wall_pixels))return 0;
+ if(!wall_full_path(path,sizeof path,wall_paths[wallpaper]))return 0;
+ const char *ext=strrchr(path,'.');
+ if(wall_image_ext(ext))return wall_valid=wall_image_read(path,wall_pixels,wall_portrait[wallpaper]);
+ if(!wall_regular(path,WALL_RAW_BYTES))return 0;
+ /* Existing raw IDs and saved selections stay stable. Prefer original PNG
+  * where available instead of expanding its quantized compatibility cache. */
+ if(!strncmp(wall_paths[wallpaper],"wallpapers/",11)&&ext&&!strcasecmp(ext,".rgb565")){
+  char source[512];size_t n=(size_t)(ext-path);
+  if(n+5<=sizeof source){
+   memcpy(source,path,n);memcpy(source+n,".png",5);
+   if(wall_image_read(source,wall_pixels,wall_portrait[wallpaper]))return wall_valid=1;
+   memcpy(source+n,".PNG",5);
+   if(wall_image_read(source,wall_pixels,wall_portrait[wallpaper]))return wall_valid=1;
+  }
+ }
  FILE *f=fopen(path,"rb");if(!f)return 0;
- wall_valid=fread(wall_pixels,2,ART_W*ART_H,f)==ART_W*ART_H&&fgetc(f)==EOF&&!ferror(f);fclose(f);return wall_valid;
+ unsigned char row[ART_W*2+110];size_t pos=0;
+ while(pos<ART_W*ART_H){
+  size_t count=ART_W*ART_H-pos;if(count>sizeof row/2)count=sizeof row/2;
+  if(fread(row,2,count,f)!=count){fclose(f);return 0;}
+  for(size_t i=0;i<count;i++)wall_pixels[pos+i]=wall_color((unsigned)row[2*i]|((unsigned)row[2*i+1]<<8));
+  pos+=count;
+ }
+ wall_valid=fgetc(f)==EOF&&!ferror(f);fclose(f);return wall_valid;
 }
 static void browse_wall(int step){if(WALL_COUNT<2)return;choose_wall(filter_next(wallpaper,step<0?-1:1,1));}
 static int wall_step(int w,int step){if(!WALL_COUNT)return 0;int sign=step<0?-1:1;for(int i=0;i<abs(step)&&i<WALL_COUNT;i++)w=filter_next(w,sign,0);return w;}
@@ -511,11 +554,11 @@ static void landscape(long long ms,int top,int h){
   int crop=ART_W*h/W, offset=(ART_H-crop)/2;
   const int portrait=wall_portrait[wallpaper];
   for(int y=0;y<h;y++) {
-   const unsigned short *src=wall_pixels+(portrait?(offset+y*crop/h)*ART_W:(y*H/h)*W);
+   const pix *src=wall_pixels+(portrait?(offset+y*crop/h)*ART_W:(y*H/h)*W);
    pix *dst=canvas+(top+y)*W;const pix *from=wall_fade_from+(y*H/h)*W;
-   if(!portrait){if(fade==256){for(int x=0;x<W;x++)dst[x]=wall_color(src[x]);}else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],wall_color(src[x]),fade);}}
-   else if(fade==256){for(int x=0;x<W;x++)dst[x]=wall_color(src[x*ART_W/W]);}
-   else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],wall_color(src[x*ART_W/W]),fade);}
+   if(!portrait){if(fade==256){for(int x=0;x<W;x++)dst[x]=src[x];}else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],src[x],fade);}}
+   else if(fade==256){for(int x=0;x<W;x++)dst[x]=src[x*ART_W/W];}
+   else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],src[x*ART_W/W],fade);}
   }
   /* Picker always displays unmodified source art. Animation is opt-in. */
   if(!wall_picker)env_draw_density(canvas,environment,wall_effect_id(wall_ids[wallpaper],wall_names[wallpaper]),env_clock,top,h,ambient_meter(),env_density);
@@ -696,7 +739,7 @@ static void factory_prepare_thumbs(void){
   int sw=wall_portrait[w]?ART_W:W,sh=wall_portrait[w]?ART_H:H;
   int crop=sw*FACTORY_THUMB_H/FACTORY_THUMB_W,offset=(sh-crop)/2;
   for(int y=0;y<FACTORY_THUMB_H;y++)for(int x=0;x<FACTORY_THUMB_W;x++)
-   factory_thumbs[i][y*FACTORY_THUMB_W+x]=wall_color(wall_pixels[(offset+y*crop/FACTORY_THUMB_H)*sw+x*sw/FACTORY_THUMB_W]);
+   factory_thumbs[i][y*FACTORY_THUMB_W+x]=wall_pixels[(offset+y*crop/FACTORY_THUMB_H)*sw+x*sw/FACTORY_THUMB_W];
   factory_thumb_ready[i]=1;
  }
  wallpaper=previous;wall_cached=-1;

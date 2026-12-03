@@ -860,7 +860,7 @@ static void draw(long long ms){
   toast(ms);plat_show(canvas);return;
  }
  if(factory_open){
-  page_row_t rows[FACTORY_COUNT]={0};int step=page_step(&look,1),first=page_first(&look,1,factory_row),x=look_classic(&look)?14:38;
+  page_row_t rows[FACTORY_COUNT]={0};int step=page_step(&look,1),first=page_first(&look,1,factory_row),x=look_classic(&look)?22:38;
   for(int i=0;i<FACTORY_COUNT;i++)rows[i]=(page_row_t){.label=ui_tr(factory_presets[i].name),.value=ui_tr(factory_presets[i].description),.x=x+FACTORY_THUMB_W+12};
   page_list(canvas,&look,ui_tr("Factory Presets"),1,rows,FACTORY_COUNT,factory_row);
   for(int i=first;i<FACTORY_COUNT;i++){

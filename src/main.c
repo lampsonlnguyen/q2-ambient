@@ -537,6 +537,23 @@ static void wallpaper_title(int x,int y,int max_chars,pix c){
  text_raw(x-1,y,label,1,0xff0c1020);text_raw(x+1,y,label,1,0xff0c1020);
  text_raw(x,y-1,label,1,0xff0c1020);text_raw(x,y+1,label,1,0xff0c1020);text_raw(x,y,label,1,c);
 }
+static const char *dj_mood_name(void){
+ static const char *const moods[]={"DUSK","MOONLIT TIDE","STARRY NIGHT"};
+ static const char *const chapters[]={"STILL WATER","LANTERNS","CATHEDRAL","STARS","DEEP","BLOOM"};
+ return auto_dj?chapters[dj_chapter]:moods[scene];
+}
+static void wall_title_overlay(long long ms,pix c){
+ if(ms>=wall_title_until)return;
+ /* Blend only the small title region during the last half second. */
+ pix old[9][278];
+ int left=47,top=57;
+ for(int y=0;y<9;y++)for(int x=0;x<278;x++)old[y][x]=canvas[(top+y)*W+left+x];
+ wallpaper_title(48,58,46,c);
+ int alpha=(int)(wall_title_until-ms);
+ if(alpha<500)for(int y=0;y<9;y++)for(int x=0;x<278;x++){
+  int i=(top+y)*W+left+x;canvas[i]=env_mix(old[y][x],canvas[i],(unsigned)(alpha*256/500));
+ }
+}
 static void menu_button(pix c){rect(262,12,63,34,0xff101622);rect(262,12,63,1,c);rect(262,45,63,1,c);rect(262,12,1,34,c);rect(324,12,1,34,c);for(int i=0;i<3;i++)rect(269,22+i*4,10,2,c);outlined(285,26,"MENU",c);}
 static void edit_marker(int x,int y,pix c){rect(x-25,y-25,51,2,c);rect(x-25,y+24,51,2,c);rect(x-25,y-25,2,51,c);rect(x+24,y-25,2,51,c);}
 static void tint(int y0,int y1,pix color,int alpha){
@@ -708,9 +725,9 @@ static void draw(long long ms){
  center(W/2,304,quick_edit?"WHEEL ADJUST  CENTRE DONE":"WHEEL  CENTRE  RETURN",1,muted);
  plat_show(canvas);return;
  }
- if(hidden){landscape(ms,0,H);if(ms<wall_title_until)wallpaper_title(48,30,46,white);plat_show(canvas);return;}
+ if(hidden){landscape(ms,0,H);wall_title_overlay(ms,white);plat_show(canvas);return;}
  if(animation_page&&!live_mode&&!tape_view){
-  landscape(ms,0,H);tint(0,48,0xff101622,115);tint(203,H,0xff101622,180);outlined(48,18,"ANIMATION",c);wallpaper_title(48,30,25,white);menu_button(c);
+  landscape(ms,0,H);tint(0,48,0xff101622,115);tint(203,H,0xff101622,180);outlined(48,18,"ANIMATION",c);outlined(48,30,dj_mood_name(),white);wall_title_overlay(ms,white);menu_button(c);
   outlined_center(W/2,211,editing?"TURN WHEEL - CENTRE TO FINISH":"ANIMATION & WALLPAPER",c);
   int v[]={environment*100/(ENV_COUNT-1),env_density,env_speed,wall_interval*100/11};const char *labels[]={"TYPE","DENSITY","SPEED","INTERVAL"};char d[16],sp[16];snprintf(d,sizeof d,"%d%%",env_density);snprintf(sp,sizeof sp,"%d%%",env_speed);const char *vals[]={env_names[environment],d,sp,wall_intervals[wall_interval]};
   for(int i=0;i<4;i++){int x=69+i*79;dial(x,247,v[i],selected==i,c);if(editing&&selected==i)edit_marker(x,247,c);outlined_center(x,268,vals[i],white);outlined_center(x,280,labels[i],selected==i?c:muted);}
@@ -729,7 +746,6 @@ static void draw(long long ms){
  tint(0,48,0xff101622,115);
  tint(203,H,0xff101622,155);
  rect(30,203,W-60,1,blend(c,0xff101622,100));
- const char *moods[]={"DUSK","MOONLIT TIDE","STARRY NIGHT"};
  static const char *pages[]={"GRANULAR","CATHEDRAL","GENERATIVE","ANALOG TAPE","MIXER","MUSIC","GRAIN LAB","REVERB LAB","PERFORMANCE"};
  outlined(48,18,pages[page],c);
  wallpaper_title(48,30,25,white);
@@ -1085,7 +1101,7 @@ int main(int argc,char **argv){
  if(screen_off){home_presented=0;next=now+250;}else if(now>=next){
   int still=hidden&&!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&environment==ENV_OFF&&wall_fade_start<0&&now>=wall_title_until&&read_wall();
   if(!still||!home_presented||home_wall!=wallpaper){draw(now);home_presented=still;home_wall=wallpaper;}
-  next=now+(wall_fade_start>=0?80:still?500:hidden?(environment==ENV_OFF?500:80):(environment==ENV_OFF?100:80));
+  next=now+(wall_fade_start>=0||now<wall_title_until?80:still?500:hidden?(environment==ENV_OFF?500:80):(environment==ENV_OFF?100:80));
  }
  }
  (void)screen_wake();ambient_play(0);plat_audio_stop();if(ambient_record_status()==3)export_record();save();if(wall_picker){wallpaper=wall_previous;wall_mode=wall_previous_mode;}save_wall();plat_close();return 0;

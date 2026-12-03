@@ -130,7 +130,7 @@ static inline look_t look_read(const char *config,const char *card,const char *p
   * tone) where the row's colour isn't it. Ivory is Minimal's card; Classic Blue a stop of its band. */
  static const unsigned accents[11][3]={{0x424242,0x555555,0xd8d8d8},{0xe8123f,0xeb2f56,0xff1448},{0x13838d,0x30929b,0x30929b},
   {0x8c732c,0x9a8446,0x9a8446},{0x2a6ad8,0x447cdd,0x447cdd},{0xc45400,0xcb681e,0xcb681e},{0x903868,0x9d4f7a,0x9d4f7a},
-  {0xeeeeec,0xeeeeec,0xd8d8d8},{0x647f34,0x778e4c,0x778e4c},{0x008ade,0x008ade,0x207cde},{0xffbbdd,0xffbbdd,0xffb6de}};
+  {0xeeeeec,0xeeeeec,0xd8d8d8},{0x647f34,0x778e4c,0x778e4c},{0x007dde,0x007dde,0x207cde},{0xffbbdd,0xffbbdd,0xffb6de}};
  static const char *const keys[LOOK_THEMES]={"MINIMAL_ACCENT","CLASSIC_LIGHT_ACCENT","ACCENT","CLASSIC_LIGHT_ACCENT"};
  static const int preset[LOOK_THEMES]={0,9,0,9};
  static const unsigned offered[LOOK_THEMES]={0x5ff,0x77f,0x57f,0x77f}; /* bit v: accent v is in the theme's list */

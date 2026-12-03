@@ -24,7 +24,7 @@ int main(void){
  l=look("[IPOD]\nTHEME=1\nMINIMAL_ACCENT=4\nACCENT=1\nCLASSIC_LIGHT_ACCENT=2\n");assert(look_classic(&l)&&l.pick==0x13838d&&!l.round);
  l=look("[IPOD]\nTHEME=2\nMINIMAL_ACCENT=4\nACCENT=1\nCLASSIC_LIGHT_ACCENT=2\n");assert(l.theme==2&&l.pick==0xe8123f&&l.pick_top==0xeb2f56&&!l.round);
  l=look("[IPOD]\nTHEME=3\nMINIMAL_ACCENT=4\nACCENT=1\nCLASSIC_LIGHT_ACCENT=2\n");assert(look_classic(&l)&&l.pick==0x13838d);
- l=look("[IPOD]\nTHEME=1\n");assert(l.pick==0x008ade&&l.pick_ink==0xffffff&&l.bar==0x1c1c1c);
+ l=look("[IPOD]\nTHEME=1\n");assert(l.pick==0x007dde&&l.pick_ink==0xffffff&&l.bar==0x1c1c1c);
  /* what each theme offers: Ivory is Minimal's, Classic Blue Classic's, Pink everyone's */
  assert(look("[IPOD]\nMINIMAL_ACCENT=7\n").accent==7&&look("[IPOD]\nMINIMAL_ACCENT=9\n").accent==0);
  assert(look("[IPOD]\nTHEME=2\nACCENT=7\n").accent==0&&look("[IPOD]\nTHEME=2\nACCENT=9\n").accent==0);
@@ -40,8 +40,8 @@ int main(void){
  COLOURS("THEME=0\nLIGHT=1\n",0xf4f4f4,0x161616,0x7b7b7b,0xf4f4f4,0xf4f4f4,0xbbbbbb,0xbbbbbb,0x161616,0x606060,0xe9e9ec,0x383838,0xcfcfcf,0xf4f4f4,0xb4b4b4,0x161616,0x7b7b7b,0x161616);
  COLOURS("THEME=2\nACCENT=4\n",0,0xffffff,0xaaaaaa,0,0,0x2a6ad8,0x447cdd,0xffffff,0xaaaaaa,0x2c2c2e,0x2a6ad8,0x2b2b2b,0x1c1c1c,0x3a3a3a,0xffffff,0xaaaaaa,0x2a6ad8);
  COLOURS("THEME=2\nACCENT=4\nLIGHT=1\n",0xf4f4f4,0x161616,0x606060,0xdedede,0xdedede,0x2a6ad8,0x447cdd,0xffffff,0xaaaaaa,0xe9e9ec,0x2a6ad8,0xcfcfcf,0xdcdcdc,0xc2c2c2,0x161616,0x606060,0x2a6ad8);
- COLOURS("THEME=1\n",0,0xffffff,0x949294,0x1c1c1c,0x333333,0x008ade,0x008ade,0xffffff,0xffffff,0x2c2c2e,0x207cde,0x2b2b2b,0,0x333333,0xffffff,0xffffff,0x008ade);
- COLOURS("THEME=3\nLIGHT=1\n",0xffffff,0,0x6b6d6b,0xcecbce,0x5a595a,0x008ade,0x008ade,0xffffff,0xffffff,0xe9e9ec,0x207cde,0xd4d4d4,0xffffff,0x5a595a,0,0,0x008ade);
+ COLOURS("THEME=1\n",0,0xffffff,0x949294,0x1c1c1c,0x333333,0x007dde,0x007dde,0xffffff,0xffffff,0x2c2c2e,0x207cde,0x2b2b2b,0,0x333333,0xffffff,0xffffff,0x007dde);
+ COLOURS("THEME=3\nLIGHT=1\n",0xffffff,0,0x6b6d6b,0xcecbce,0x5a595a,0x007dde,0x007dde,0xffffff,0xffffff,0xe9e9ec,0x207cde,0xd4d4d4,0xffffff,0x5a595a,0,0,0x007dde);
  l=look("[IPOD]\nMINIMAL_ACCENT=1\n");assert(l.pick_top==l.pick); /* the lighter first line is Modern's */
  assert(look_neutral(0x102020)&&!look_neutral(0x102021));
  /* Light Mode: off, on and Auto's hours; a grey card turns with the page */
@@ -63,7 +63,7 @@ int main(void){
  l=THEMED("q2theme 1\nname Aubergine\naccent #C04A8A\ncolor bg #1e1226\nend\n");
  assert(l.page==0x1e1226&&l.bar==0x1e1226&&l.ink==0xffffff&&l.pick==0xc04a8a&&l.pick_top==0xc75f98&&l.pick_ink==0xffffff);
  assert(look("[IPOD]\nLIGHT=1\n").page==0x1e1226&&!look("[IPOD]\nLIGHT=1\n").light);
- assert(look("[IPOD]\nTHEME=1\n").page==0&&look("[IPOD]\nTHEME=3\n").pick==0x008ade);
+ assert(look("[IPOD]\nTHEME=1\n").page==0&&look("[IPOD]\nTHEME=3\n").pick==0x007dde);
  l=THEMED("\xef\xbb\xbfq2theme 1\r\naccent #112233\r\naccent #c04a8a\r\nend\r\n\r\n");assert(l.page==0&&l.pick==0xc04a8a);
  l=THEMED("q2theme 1\ncolor bg #ffeecc\nend\n");assert(l.light&&l.page==0xffeecc&&l.ink==0x161616&&l.bar==0xffeecc&&l.pick==look_flip(&l,0x424242));
  l=THEMED("q2theme 1\naccent #ffcc00\ncolor bg #808080\nend\n");assert(l.light&&l.pick==0xab8800&&l.pick_top==0xb5961e&&l.page==0xc9c9c9);

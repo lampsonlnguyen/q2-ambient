@@ -27,7 +27,8 @@ static int external_root=-1;
 static unsigned instrument_recorded;
 static const char *instrument_names[]={"Live","Felt Piano","Singing Bowl","Glass Bell","Choir","Strings","Soft Organ","Mallet","Harp","Warm Drone","Wind Chime","Rain","Ocean"};
 const char *ambient_timbre_name(int value){unsigned n=(unsigned)(value<0?0:value>100?100:value)*13u/101u;return instrument_names[n];}
-static atomic_uint held_notes, pressed_notes;
+static atomic_uint held_notes, pressed_notes, loop_notes;
+static atomic_int note_mode, note_crossfade;
 static float held_env[4];
 static uint32_t held_phase[4];
 static struct {unsigned pos,frac,step; int source; float env;} direct_notes[4];
@@ -217,7 +218,7 @@ void ambient_init_quality(unsigned seed,int quality){
  shimmer_window=(unsigned)(1024*rate_scale);shimmer_window&=~1u;
  external_len=rec_frames=rec_pos=0;rec_ordered=0;
  recycled_len[0]=recycled_len[1]=0;atomic_store(&recycle_active,-1);atomic_store(&recycle_requested,-1);atomic_store(&recycle_enabled,0);external_root=-1;atomic_store(&rec_state,0);atomic_store(&source_enabled,0);
- atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);memset(held_env,0,sizeof held_env);memset(held_phase,0,sizeof held_phase);perf_wait=perf_index=0;memset(direct_notes,0,sizeof direct_notes);
+ atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);atomic_store(&loop_notes,0);atomic_store(&note_mode,NOTE_ONE_SHOT);atomic_store(&note_crossfade,80);memset(held_env,0,sizeof held_env);memset(held_phase,0,sizeof held_phase);perf_wait=perf_index=0;memset(direct_notes,0,sizeof direct_notes);
  hist_write=hist_count=wow=flutter=0;memset(history,0,sizeof history);sleep_level=1;atomic_store(&sleep_gain,1000);atomic_store(&meter,0);
  noise_rng=(seed^0x9e3779b9u)|1u;shimmer_pos=shimmer_phase=diff_pos=0;
  shimmer_feedback=shimmer_low=0;memset(shimmer_buf,0,sizeof shimmer_buf);memset(diff_buf,0,sizeof diff_buf);
@@ -293,9 +294,10 @@ int ambient_recycle_recording(void){
  recycled_len[slot]=n;atomic_store(&recycle_requested,slot);return 1;
 }
 void ambient_note(int note){atomic_store(&pending,clamp(note,0,3)+1);}
-void ambient_note_on(int note){unsigned bit=1u<<clamp(note,0,3);atomic_fetch_or(&held_notes,bit);atomic_fetch_or(&pressed_notes,bit);}
+void ambient_note_mode(int mode,int crossfade_ms){mode=clamp(mode,0,NOTE_MODE_COUNT-1);if(atomic_exchange(&note_mode,mode)!=mode)ambient_notes_off();atomic_store(&note_crossfade,clamp(crossfade_ms,20,200));}
+void ambient_note_on(int note){unsigned bit=1u<<clamp(note,0,3);if(atomic_load(&note_mode)==NOTE_LOOP){unsigned old=atomic_fetch_xor(&loop_notes,bit);if(old&bit)return;}atomic_fetch_or(&held_notes,bit);atomic_fetch_or(&pressed_notes,bit);}
 void ambient_note_off(int note){atomic_fetch_and(&held_notes,~(1u<<clamp(note,0,3)));}
-void ambient_notes_off(void){atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);}
+void ambient_notes_off(void){atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);atomic_store(&loop_notes,0);}
 static void grain(int n){
  for(int i=0;i<GRAINS;i++)if(grains[i].age>=grains[i].len){
   grains[i].phase=rnd();grains[i].step=chord_step(current_scene,chord,n,1+(rnd()%3==0?1:0));
@@ -368,6 +370,8 @@ static void render_dsp(short *out,int frames){
  unsigned key=(unsigned)atomic_load(&params[KEY]),scale=(unsigned)atomic_load(&params[SCALE]),octave=(unsigned)atomic_load(&params[OCTAVE]);
  if((key!=tune_key||scale!=tune_scale||octave!=tune_octave)&&transition>=TRANSITION){tune_key=key;tune_scale=scale;tune_octave=octave;change_chord(current_scene,chord);}
  unsigned held=atomic_load(&held_notes),pressed=atomic_exchange(&pressed_notes,0),style=(unsigned)atomic_load(&params[STYLE])*6u/101u;
+ int mode=atomic_load(&note_mode);unsigned latched=atomic_load(&loop_notes);
+ unsigned fade=(unsigned)atomic_load(&note_crossfade)*FS/1000u;
  int direct=atomic_load(&params[TIMBRE])*13/101;
  if(!direct&&external_len>=2&&atomic_load(&source_enabled))direct=-1;
  for(int i=0;i<4;i++){
@@ -442,15 +446,23 @@ static void render_dsp(short *out,int frames){
    unsigned len=direct_notes[i].source<0?external_len:BUILTIN_LEN;
    const short *src=direct_notes[i].source<0?external:instruments[direct_notes[i].source-1];
    unsigned pos=direct_notes[i].pos;
-   if(len<2||pos>=len-1){direct_notes[i].env=0;continue;}
+   if(len<2){direct_notes[i].env=0;continue;}
+    int looping=mode==NOTE_LOOP?!!(latched&(1u<<i)):mode==NOTE_SUSTAIN?!!(held&(1u<<i)):0;
+    unsigned cross=fade<len/4?fade:len/4;
+    unsigned start=len>FS/2u?len/4:0,end=len-1;
+    if(cross>end-start)cross=end-start;
+    unsigned span=end-start-cross;
+    if(pos>=end){if(looping&&span){pos=start+cross+(pos-end)%span;direct_notes[i].pos=pos;}else{direct_notes[i].env=0;continue;}}
    float frac=direct_notes[i].frac/65536.f;
    float attack=pos<128?pos/128.f:1.f;
-   float tail=len-pos<256?(len-pos)/256.f:1.f;
-   float x=(src[pos]*(1-frac)+src[pos+1]*frac)/32768.f*.20f*direct_notes[i].env*attack*tail;
+   float tail=!looping&&len-pos<256?(len-pos)/256.f:1.f;
+   float sample=src[pos]*(1-frac)+src[pos+1]*frac;
+    if(looping&&cross&&span&&pos>=end-cross){unsigned other=start+pos-(end-cross);float blend=(pos-(end-cross)+frac)/cross;sample=sample*(1-blend)+(src[other]*(1-frac)+src[other+1]*frac)*blend;}
+    float x=sample/32768.f*.20f*direct_notes[i].env*attack*tail;
    a+=x;b+=x;
    unsigned advance=direct_notes[i].frac+direct_notes[i].step;
    direct_notes[i].pos+=advance>>16;direct_notes[i].frac=advance&65535u;
-   if(!(held&(1u<<i)))direct_notes[i].env*=1.f-.00015f*time_scale;
+   if(mode!=NOTE_ONE_SHOT&&!looping)direct_notes[i].env*=1.f-.00015f*time_scale;
   }
   /* Capture dry pad/bell mix before grains and effects: no recursive feedback. */
   if(on&&!hold){

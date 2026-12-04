@@ -10,3 +10,12 @@ Letters are drawn with stb_truetype 1.28 and PNG and JPEG pictures read with stb
 - Birds chirping in a garden — Akum20, https://commons.wikimedia.org/wiki/File:Birds_chirping_in_a_garden.ogg
 - Windglockenspiel.Koshi — Membeth, https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg
 Both CC0 1.0. Converted to short mono PCM clips, filtered, normalized and faded for Ambient. https://creativecommons.org/publicdomain/zero/1.0/
+
+## Additional nature recordings
+- Rain.ogg — ジダネ, public domain, https://commons.wikimedia.org/wiki/File:Rain.ogg
+- Hemlock stream — Dirtslayer, public domain, https://commons.wikimedia.org/wiki/File:Hemlock_stream.ogg
+- Water fall — Benzband, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Water_fall.ogg ; adapted waterfall.wav is distributed under https://creativecommons.org/licenses/by-sa/3.0/ .
+- Howling wind — Tvabutzku1234, CC0 1.0, https://commons.wikimedia.org/wiki/File:Howling_wind.ogg
+- Thunder — Bidgee, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Thunder.ogg ; https://creativecommons.org/licenses/by/3.0/ .
+- St. Paul’s bell-ringing practice — Tom Ackroyd, CC0 1.0, https://commons.wikimedia.org/wiki/File:St._Paul%E2%80%99s_bell-ringing_practice.oga
+All converted to short mono PCM, high-pass filtered, level adjusted and crossfaded or faded. The audio assets keep their respective licenses, separate from the program's GPL.

@@ -87,8 +87,9 @@ static atomic_int nature_volume[NATURE_COUNT];
 #include "nature.h"
 #include "wav.h"
 int ambient_nature_load(int effect,const char *path){
- int i=effect==NATURE_BIRDS?0:effect==NATURE_CHIMES?1:-1;
- if(i<0||!path)return 0;
+ int i=effect;
+ if(i<0||i>=NATURE_COUNT||!path)return 0;
+ nature_clip_len[i]=0;
  /* wav_load_mono returns FS-rate frames, so use the existing staging
   * buffer before audio starts and decimate to the clip rate. */
  unsigned count=wav_load_mono(path,external,NATURE_CLIP_MAX*2u);

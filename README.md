@@ -189,3 +189,7 @@ Double-press Centre within 500 ms on the artwork or ordinary controls, or choose
 ### Opening Wallpapers from Ambient
 
 Download More Wallpapers hosts the installed `.wallpapers/q2-wallpapers` directly, using the Emu Hub input-relay model. Ambient saves preferences and stops ALSA, waits for the child while forwarding raw firmware input, then rescans artwork and resumes its audio and UI. No firmware patch is required for an installed Wallpapers app. A missing app still requires the native App Store; firmware advertising `wallpaperjump` opens it automatically, otherwise Ambient displays the manual navigation hint. Hold Return to close an unresponsive hosted app; firmware termination of Ambient also ends its child. Physical device validation is required.
+
+### Recorded nature ambience
+
+All eight nature effects support local 22.05 kHz mono PCM recordings. Rain, creek, waterfall and wind use crossfaded loops; thunder, birds, chimes and bells play with independent randomized gaps. Missing recordings fall back to the original procedural effects. No downloads or file reads in the audio callback. Sample storage is bounded to about 4.04 MiB for eight 12-second clips, plus existing engine buffers. See CREDITS.md for source licenses.

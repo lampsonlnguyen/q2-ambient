@@ -65,10 +65,12 @@ static const int banks[BANKS][4]={{POSITION,SPRAY,SIZE,DENSITY},{DECAY,SPACE,SHI
 static int editing;
 static int selected=0, scene=0, playing=1, frozen=0, audio_ok, gain=65536;
 static int hidden=1, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
+static int instrument_mode=NOTE_ONE_SHOT, instrument_fade=80;
+static const char *const note_modes[]={"One Shot","Sustain","Infinite Loop"};
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 /* Visible menus map to the existing action IDs, preserving all sound features. */
 enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL, MENU_NATURE };
-enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50, SHADER_ACTION=59, SCREEN_OFF_ACTION=60 };
+enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50, SHADER_ACTION=59, SCREEN_OFF_ACTION=60, NOTE_MODE_ACTION=61, NOTE_FADE_ACTION=62 };
 static int menu_level,menu_parent_row[8];
 static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,EXIT_APP,SCREEN_OFF_ACTION};
 static int wallpaper_jump_pending, wallpaper_jump_exit, exit_pending,screen_pending;
@@ -85,7 +87,7 @@ static const int menu_sound[]={7,8,25,15,16,17,OPEN_NATURE};
 static const int menu_nature[]={NATURE_FIRST,NATURE_FIRST+1,NATURE_FIRST+2,NATURE_FIRST+3,NATURE_FIRST+4,NATURE_FIRST+5,NATURE_FIRST+6,NATURE_FIRST+7};
 static const char *const nature_names[]={"Mild Thunder","Rainfall","Flowing Creek","Waterfall","Birdsong","Wind","Wind Chimes","Bells"};
 static int nature_values[NATURE_COUNT];
-static const int menu_performance[]={11,12,13,14};
+static const int menu_performance[]={11,12,13,14,NOTE_MODE_ACTION,NOTE_FADE_ACTION};
 static const int menu_settings[]={0,18,21,23,24,SHADER_ACTION};
 static int shader_mode;
 static shader_work shader_workspace;
@@ -628,7 +630,7 @@ static void text_raw(int x,int y,const char *s,int z,pix c){while(*s){unsigned c
  if(ch=='.'){rect(x+2*z,y+6*z,z,z,c);continue;}if(ch=='-'){rect(x,y+3*z,5*z,z,c);continue;}if(ch=='/'){for(int j=0;j<5;j++)rect(x+(4-j)*z,y+(j+1)*z,z,z,c);continue;}
  int n=ch>='A'&&ch<='Z'?(int)(ch-'A'):ch>='0'&&ch<='9'?(int)(26+ch-'0'):-1;if(n<0)continue;for(int j=0;j<7;j++)for(int i=0;i<5;i++)if(glyph[n][j]&(16>>i))rect(x+i*z,y+j*z,z,z,c);}}}
 static void text(int x,int y,const char*s,int z,pix c){const char *t=ui_tr(s);if(ui_width(t,z)>W-x-12&&t!=s)t=s;text_raw(x,y,t,z,c);}
-static void apply(void){for(int i=0;i<NATURE_COUNT;i++)ambient_nature(i,nature_values[i]);for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);ambient_recycle_enable(dj_recycle&&auto_dj);}
+static void apply(void){ambient_note_mode(instrument_mode,instrument_fade);for(int i=0;i<NATURE_COUNT;i++)ambient_nature(i,nature_values[i]);for(int i=0;i<PARAMS;i++)ambient_param(i,i==VOLUME?values[i]*gain/65536:values[i]);ambient_scene(scene);ambient_play(playing);ambient_freeze(frozen);ambient_recycle_enable(dj_recycle&&auto_dj);}
 static pix blend(pix a,pix b,int t){
  unsigned rr=(((a>>16)&255)*(256-t)+((b>>16)&255)*t)>>8;
  unsigned gg=(((a>>8)&255)*(256-t)+((b>>8)&255)*t)>>8;
@@ -954,6 +956,8 @@ static page_row_t menu_line(int action,long long ms){
  case OPEN_SOUND:r.label="Sound Design";r.opens=1;break;
  case OPEN_PERFORMANCE:r.label="Performance";r.opens=1;break;
  case OPEN_SETTINGS:r.label="Settings";r.opens=1;break;
+ case NOTE_MODE_ACTION:r.label="Instrument Mode";r.value=note_modes[instrument_mode];break;
+ case NOTE_FADE_ACTION:{static char fade[16];snprintf(fade,sizeof fade,"%d ms",instrument_fade);r.label="Loop Crossfade";r.value=fade;break;}
  case SCREEN_OFF_ACTION:r.label="Screen Off";break;
  case EXIT_APP:r.label="Exit";break;
  default:r.label="Download More Wallpapers";r.opens=1;break;
@@ -1082,7 +1086,7 @@ static void draw(long long ms){
  outlined(202,30,!audio_ok?"NO AUDIO":!playing?"PAUSED":frozen?"HOLD":auto_mode?"AUTO":"PLAY",white);
  menu_button(c);
  if(live_mode){
-  outlined_center(W/2,211,styles[values[STYLE]*6/101],c);
+  outlined_center(W/2,211,(values[TIMBRE]*13/101||sample_on)?note_modes[instrument_mode]:styles[values[STYLE]*6/101],c);
   static const char *pads[]={"ROOT","THIRD","FIFTH","SEVENTH"};
   for(int i=0;i<4;i++){int x=34+i*79;rect(x,226,68,54,i==selected?0xff65536c:0xff222b40);rect(x,226,68,2,i==selected?c:0xff566078);outlined_center(x+34,242,pads[i],i==selected?c:white);char n[8];snprintf(n,sizeof n,"PAD %d",i+1);outlined_center(x+34,260,n,white);}
  }else{
@@ -1203,6 +1207,8 @@ static void menu_action(int row){
  if(action==SHADER_ACTION){shader_mode=(shader_mode+1)%SHADER_COUNT;wall_cached=-1;wall_fade_start=-1;save_wall();menu=0;hidden=1;return;}
  if(action==OPEN_NATURE){menu_parent_row[MENU_NATURE]=row;menu_level=MENU_NATURE;menu_row=0;quick_edit=0;return;}
  if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){quick_edit=!quick_edit;return;}
+ if(action==NOTE_MODE_ACTION){instrument_mode=(instrument_mode+1)%NOTE_MODE_COUNT;ambient_notes_off();return;}
+ if(action==NOTE_FADE_ACTION){instrument_fade=instrument_fade>=200?20:instrument_fade+20;return;}
  if(action==SCREEN_OFF_ACTION){screen_pending=1;return;}
  if(action==EXIT_APP){exit_pending=1;return;}
  if(action==DOWNLOAD_WALLPAPERS){if(wallpapers_installed()||wallpaper_jump_supported()){wallpaper_jump_pending=1;say("Opening Wallpapers");}else say("Find it in the App Store");return;}
@@ -1304,6 +1310,7 @@ static void save(void){
  if(ok)ok=write_extra(f);
  if(ok)ok=write_session(f);
  if(ok){ok=fprintf(f,"NATURE1")>0;for(int i=0;i<NATURE_COUNT&&ok;i++)ok=fprintf(f," %d",nature_values[i])>0;if(ok)ok=fputc('\n',f)!=EOF;}
+ if(ok)ok=fprintf(f,"NOTEMODE1 %d %d\n",instrument_mode,instrument_fade)>0;
  if(fclose(f))ok=0;
  if(ok){if(rename(tmp,p))unlink(tmp);}else unlink(tmp);
 }
@@ -1312,7 +1319,7 @@ static void load(void){
  FILE *f=fopen(p,"r");if(!f)return;int s,v[4];
  if(fscanf(f,"%d%d%d%d%d",&s,&v[0],&v[1],&v[2],&v[3])==5&&s>=0&&s<3){
   int ok=1;for(int i=0;i<4;i++)if(v[i]<0||v[i]>100)ok=0;
-  if(ok){scene=s;memcpy(values,v,sizeof v);read_extra(f);read_session(f);char tag[16];int vfx[NATURE_COUNT];if(fscanf(f," %15s",tag)==1&&!strcmp(tag,"NATURE1")){int valid=1;for(int i=0;i<NATURE_COUNT;i++){if(fscanf(f,"%d",&vfx[i])!=1||vfx[i]<0||vfx[i]>100){valid=0;break;}}if(valid)memcpy(nature_values,vfx,sizeof vfx);}}
+  if(ok){scene=s;memcpy(values,v,sizeof v);read_extra(f);read_session(f);char tag[16];int vfx[NATURE_COUNT];if(fscanf(f," %15s",tag)==1&&!strcmp(tag,"NATURE1")){int valid=1;for(int i=0;i<NATURE_COUNT;i++){if(fscanf(f,"%d",&vfx[i])!=1||vfx[i]<0||vfx[i]>100){valid=0;break;}}if(valid)memcpy(nature_values,vfx,sizeof vfx);int mode,fade;if(fscanf(f," %15s%d%d",tag,&mode,&fade)==3&&!strcmp(tag,"NOTEMODE1")&&mode>=0&&mode<NOTE_MODE_COUNT&&fade>=20&&fade<=200){instrument_mode=mode;instrument_fade=fade;}}}
  }
  fclose(f);
 }
@@ -1441,14 +1448,15 @@ int main(int argc,char **argv){
  else if(pack_open){
   int accept=0,count=BUILTIN_ROWS+pack_count;
   if(e.kind=='w'&&count){int prev=pack_row;pack_row=wheel_clamp(pack_row,wheel_steps(&wheel,e.a,now),count-1);if(prev!=pack_row)plat_wheel_click();}
-  else if(e.kind=='k'&&e.what=='d'){if(e.a==170)pack_open=0;else if(e.a==218)accept=1;else if(pack_count&&e.a==222)pack_row=wheel_clamp(pack_row,-1,count-1);else if(pack_count&&e.a==223)pack_row=wheel_clamp(pack_row,1,count-1);}
+  else if(e.kind=='k'&&e.what=='d'){if(e.a==170)pack_open=0;else if(e.a==218)accept=1;else if(count&&e.a==222)pack_row=wheel_clamp(pack_row,-1,count-1);else if(count&&e.a==223)pack_row=wheel_clamp(pack_row,1,count-1);}
   else if(e.kind=='t'&&e.what=='d'){int row=page_hit(&look,0,pack_row,count,e.b);if(row>=0){pack_row=row;accept=1;}}
   if(accept){
     int ok=1;
     if(pack_row<BUILTIN_ROWS){values[TIMBRE]=timbre_value(pack_row);sample_on=0;ambient_source(0);}
     else ok=load_pack(pack_row-BUILTIN_ROWS,1);
     if(ok){
-     playing=1;frozen=0;auto_mode=0;auto_dj=0;live_mode=1;tape_view=0;animation_page=0;hidden=0;editing=0;selected=0;
+     instrument_mode=pack_row>=BUILTIN_ROWS?NOTE_ONE_SHOT:(pack_row==4||pack_row==5||pack_row==6)?NOTE_SUSTAIN:(pack_row==9||pack_row==11||pack_row==12)?NOTE_LOOP:NOTE_ONE_SHOT;
+      playing=1;frozen=0;auto_mode=0;auto_dj=0;live_mode=1;tape_view=0;animation_page=0;hidden=0;editing=0;selected=0;
      ambient_notes_off();touch_note=key_note=-1;pack_open=0;menu=0;
      if(!audio_ok)audio_ok=plat_audio_start(ambient_render);
      say(audio_ok?"Instrument loaded":"Can't start audio");
@@ -1495,7 +1503,7 @@ int main(int argc,char **argv){
  else if(e.b>=295&&e.b<315&&e.a>=75&&e.a<300){if(e.a<150)frozen=!frozen;else if(e.a<225){auto_mode=!auto_mode;next_scene=now+180000;}else playing=!playing;}
  else if(!tape_view&&e.b>=48&&e.b<203){if(e.a<44){browse_wall(-1);editing=0;}else if(e.a>=W-44){browse_wall(1);editing=0;}else if(!live_mode){swipe_x=e.a;swipe_y=e.b;hidden=1;}}
  }else if(e.kind=='k'){
- if(e.what=='d'){switch(e.a){case 218:if(live_mode){key_note=selected;ambient_note_on(selected);}else editing=!editing;break;case 171:playing=!playing;break;case 222:if(live_mode)values[STYLE]=((values[STYLE]*6/101+5)%6)*17;else {change_page(-1);}break;case 223:if(live_mode)values[STYLE]=((values[STYLE]*6/101+1)%6)*17;else {change_page(1);}break;case 170:break;}}
+ if(e.what=='d'){switch(e.a){case 218:if(live_mode){key_note=selected;ambient_note_on(selected);}else editing=!editing;break;case 171:playing=!playing;if(!playing)ambient_notes_off();break;case 222:if(live_mode&&(values[TIMBRE]*13/101||sample_on)){instrument_mode=(instrument_mode+NOTE_MODE_COUNT-1)%NOTE_MODE_COUNT;ambient_notes_off();}else if(live_mode)values[STYLE]=((values[STYLE]*6/101+5)%6)*17;else {change_page(-1);}break;case 223:if(live_mode&&(values[TIMBRE]*13/101||sample_on)){instrument_mode=(instrument_mode+1)%NOTE_MODE_COUNT;ambient_notes_off();}else if(live_mode)values[STYLE]=((values[STYLE]*6/101+1)%6)*17;else {change_page(1);}break;case 170:break;}}
  }
  apply();
  }}

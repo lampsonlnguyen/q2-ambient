@@ -15,7 +15,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld make gcc libsdl2-dev zip unzip file squashfs-tools curl xz-utils debian-archive-keyring gpgv python3-pil fonts-dejavu-core fonts-noto-cjk ffmpeg
+          sudo apt-get install -y clang lld make gcc libsdl2-dev zip unzip file squashfs-tools curl xz-utils debian-archive-keyring gpgv python3-pil fonts-dejavu-core fonts-noto-cjk ffmpeg fluid-soundfont-gm=3.1-5.3
       - name: Portable tests
         run: |
           make check
@@ -23,6 +23,10 @@ jobs:
           python3 tests/wallpapers.py
           build/host/q2-ambient --script tests/portrait.txt build/frames
           python3 -c 'from pathlib import Path; p=Path("build/frames/controls.ppm"); assert p.read_bytes().startswith(b"P6\n375 320\n255\n")'
+      - name: Render and test bundled instrument bank
+        run: |
+          make instrument-bank
+          build/host/check dist/.ambient/instruments/builtin/felt-piano.wav
       - name: Build pinned Q2 sysroot
         run: sh tools/sysroot.sh
       - name: Cross compile
@@ -39,7 +43,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.0.8')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.0.9')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -53,7 +57,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.8' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.0.9' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq ambient.zip; then
@@ -79,4 +83,4 @@ jobs:
           fi
           flags=()
           case "$RELEASE_TAG" in *-*) flags+=(--prerelease);; esac
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "Rounded iPod-inspired Menu button, anti-aliased knobs with teal arcs, selected and editing rings, and faster pause fade for nature audio. Physical Q2 validation pending."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "Bundled FluidR3 sampled instruments rendered with TinySoundFont, recorded nature audio, audio and display optimizations, and direct Wallpapers launching. Physical Q2 validation pending."

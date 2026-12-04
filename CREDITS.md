@@ -21,3 +21,5 @@ Both CC0 1.0. Converted to short mono PCM clips, filtered, normalized and faded 
 All converted to short mono PCM, high-pass filtered, level adjusted and crossfaded or faded. The audio assets keep their respective licenses, separate from the program's GPL.
 
 Optional offline instrument renderer: TinySoundFont by Bernhard Schelling, based on SFZero by Steve Folta, MIT license, pinned upstream revision a3621a19c6504885cd9583e6e26c35bc954fc8ec. https://github.com/schellingb/TinySoundFont . SoundFont sample licenses are separate and must accompany rendered packs.
+
+Bundled instrument bank: FluidR3 GM by Frank Wen (2000–2002), MIT license, Ubuntu `fluid-soundfont-gm` 3.1-5.3. Rendered C4 notes are modified audio assets; full package copyright is included as `instruments/builtin/SOUNDFONT-LICENSE.txt`.

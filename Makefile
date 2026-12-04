@@ -31,11 +31,13 @@ wallpapers:
 	python3 tools/package_wallpapers.py $(DIST)/wallpapers
 nature:
 	python3 tools/package_nature.py $(DIST)/nature
-# Optional host-rendered sample bank; no runtime dependency on TinySoundFont.
+# Host-rendered sample bank; no runtime dependency on TinySoundFont.
+SF2 ?= /usr/share/sounds/sf2/FluidR3_GM.sf2
+SF2_LICENSE ?= /usr/share/doc/fluid-soundfont-gm/copyright
 instrument-bank:
 	@test -n "$(SF2)" && test -n "$(SF2_LICENSE)"
 	python3 tools/render_soundfont.py "$(SF2)" $(DIST)/instruments/builtin --license "$(SF2_LICENSE)"
-dist/ambient.zip: Makefile wallpapers nature $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
+dist/ambient.zip: Makefile wallpapers nature instrument-bank $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
 	rm -rf $(DIST)/lang
 	cd dist && rm -f ambient.zip && zip -qr ambient.zip .ambient
 	python3 tools/check_package.py $@

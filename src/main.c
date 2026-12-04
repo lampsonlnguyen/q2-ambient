@@ -1367,7 +1367,7 @@ int main(int argc,char **argv){
   }
   else if(e.kind=='w'||(e.kind=='k'&&e.what=='d')||(e.kind=='t'&&e.what=='d')){if(screen_wake()){home_presented=0;hidden=1;last_input=now;next=0;wheel_reset(&wheel);centre_pending=-1;centre_released=0;}}
  }
- else if(e.kind=='s'){draw(now);home_presented=0;}
+ else if(e.kind=='s'){if(centre_pending>=0&&centre_released&&now-centre_pending>=500){centre_action();centre_pending=-1;centre_released=0;last_input=now;}draw(now);home_presented=0;}
  else if(wave_editor){
   home_presented=0;next=0;last_input=now;
   if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);wave_set(wave_draft[2*wave_selected]+(wave_axis?0:n),wave_draft[2*wave_selected+1]+(wave_axis?n:0));}

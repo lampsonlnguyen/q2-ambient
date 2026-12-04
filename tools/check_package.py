@@ -15,8 +15,18 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     required |= {prefix+n for n in expected}
     nature_names=('thunder','rain','creek','waterfall','birds','wind','chimes','bells')
     required |= {'.ambient/nature/'+name+'.wav' for name in nature_names}
+    instrument_prefix='.ambient/instruments/builtin/'
+    patches=('felt-piano','singing-bowl','glass-bell','choir','strings','soft-organ','mallet','harp','warm-drone','wind-chime')
+    required |= {instrument_prefix+n+'.wav' for n in patches}
+    required |= {instrument_prefix+'SOUNDFONT-LICENSE.txt',instrument_prefix+'TSF-LICENSE.txt'}
     assert required <= names, required-names
-    import wave
+    import wave,struct
+    for name in patches:
+        with wave.open(io.BytesIO(z.read(instrument_prefix+name+'.wav')),'rb') as f:
+            assert (f.getnchannels(),f.getsampwidth(),f.getframerate(),f.getnframes())==(1,2,44100,88200)
+            samples=struct.unpack('<88200h',f.readframes(88200))
+            assert 32<max(map(abs,samples))<=22000 and samples[0]==samples[-1]==0
+    assert len({z.read(instrument_prefix+n+'.wav') for n in patches})==len(patches)
     for name in nature_names:
         with wave.open(io.BytesIO(z.read('.ambient/nature/'+name+'.wav')),'rb') as f:
             assert f.getnchannels()==1 and f.getsampwidth()==2 and f.getframerate()==22050

@@ -14,7 +14,8 @@ static void block(void){
  ambient_render(out,256);
  for(int i=0;i<512;i++){int a=abs(out[i]);assert(a<=31129);if(a>peak)peak=a;}
 }
-int main(void){
+int main(int argc,char **argv){
+ if(argc==2){ambient_init(123);assert(ambient_instrument_load(0,argv[1]));assert(ambient_instrument_recorded()&1u);assert(!ambient_instrument_load(-1,argv[1]));ambient_param(TIMBRE,8);for(int k=0;k<800;k++)block();assert(peak>100);puts("Bundled instrument load and render passed");return 0;}
  ambient_init(123);
  for(int k=0;k<100;k++)block();
  memcpy(reference,out,sizeof out);

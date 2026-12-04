@@ -3,6 +3,7 @@
 #include "engine.h"
 #include "factory.h"
 #include "environment.h"
+#include "pixel_shader.h"
 #include "platform.h"
 #include "wheel.h"
 #include "page.h"
@@ -67,7 +68,7 @@ static int hidden=1, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 /* Visible menus map to the existing action IDs, preserving all sound features. */
 enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL, MENU_NATURE };
-enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50 };
+enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50, SHADER_ACTION=59 };
 static int menu_level,menu_parent_row[8];
 static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,EXIT_APP};
 static int wallpaper_jump_pending, wallpaper_jump_exit, exit_pending;
@@ -85,7 +86,9 @@ static const int menu_nature[]={NATURE_FIRST,NATURE_FIRST+1,NATURE_FIRST+2,NATUR
 static const char *const nature_names[]={"Mild Thunder","Rainfall","Flowing Creek","Waterfall","Birdsong","Wind","Wind Chimes","Bells"};
 static int nature_values[NATURE_COUNT];
 static const int menu_performance[]={11,12,13,14};
-static const int menu_settings[]={0,18,21,23,24};
+static const int menu_settings[]={0,18,21,23,24,SHADER_ACTION};
+static int shader_mode;
+static shader_work shader_workspace;
 static const int *menu_entries(int *count){
  switch(menu_level){
  case MENU_NATURE:*count=NATURE_COUNT;return menu_nature;
@@ -412,7 +415,7 @@ static void save_wall(void){
  char p[512],t[512];if(!wall_full_path(p,sizeof p,"wallpaper.txt")||!wall_full_path(t,sizeof t,"wallpaper.tmp"))return;
  FILE *f=fopen(t,"w");if(!f)return;
  int ok=fprintf(f,"%d %d %d\n%s\n%d %d %d %d\n",wall_ids[wallpaper],wall_mode,environment,WALL_COUNT?wall_paths[wallpaper]:"",env_density,env_speed,wall_interval,wall_random)>0;
- if(ok)ok=fprintf(f,"VISUALIZER %d\nFILTER %s\n",visualizer,wall_filter)>0;
+ if(ok)ok=fprintf(f,"VISUALIZER %d\nFILTER %s\nSHADER1 %d\n",visualizer,wall_filter,shader_mode)>0;
  if(fclose(f))ok=0;
  if(ok){if(rename(t,p))unlink(t);}else unlink(t);
 }
@@ -426,6 +429,7 @@ static void load_wall(void){
   int d,v,t,r;wall_random=m==2;if(fscanf(f,"%d%d%d%d",&d,&v,&t,&r)==4&&d>=0&&d<=100&&v>=0&&v<=100&&t>=0&&t<12&&(r==0||r==1)){env_density=d;env_speed=v;wall_interval=t;wall_random=r;}
   int vm;if(fscanf(f," VISUALIZER %d",&vm)==1&&vm>=0&&vm<4)visualizer=vm;
   char filter[65];if(fscanf(f," FILTER %64s",filter)==1&&(shared_token(filter,64)||(filter[0]=='@'&&shared_token(filter+1,63))))strcpy(wall_filter,filter);
+  int sh;if(fscanf(f," SHADER1 %d",&sh)==1&&sh>=SHADER_OFF&&sh<SHADER_COUNT)shader_mode=sh;
   if(i<0)i=wall_find_id(id);
   if(i>=0)wallpaper=i;
  }
@@ -478,6 +482,7 @@ static int decode_wall(void){
 static int read_wall(void){
  if(wall_cached==wallpaper)return wall_valid;
  if(!decode_wall())return 0;
+ if(shader_mode!=SHADER_OFF)shader_apply(wall_pixels,wall_portrait[wallpaper]?ART_W:W,wall_portrait[wallpaper]?ART_H:H,shader_mode,&shader_workspace);
  return 1;
 }
 static void browse_wall(int step){if(WALL_COUNT<2)return;choose_wall(filter_next(wallpaper,step<0?-1:1,1));}
@@ -879,6 +884,7 @@ static page_row_t menu_line(int action,long long ms){
  if(action>=PERSONAL_1&&action<=PERSONAL_4){int i=action-PERSONAL_1;snprintf(personal[i],sizeof personal[i],"Personal %d",i+1);r.label=personal[i];r.value=ui_tr(personal_exists(i)?"Saved":"Empty");r.opens=1;return r;}
  if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){int i=action-NATURE_FIRST;r.label=ui_tr(nature_names[i]);r.meter=1+nature_values[i];r.editing=quick_edit&&menu_item(menu_row)==action;return r;}
  switch(action){
+ case SHADER_ACTION:r.label="Pixel Shader";r.value=ui_tr(shader_names[shader_mode]);break;
  case OPEN_NATURE:r.label="Nature Sounds";r.opens=1;break;
  case 0:r.label="Brightness";if(brightness<0)r.value=ui_tr("Unavailable");else{r.meter=1+brightness;r.editing=quick_edit;}break;
  case 1:r.label="Visualizer";r.value=ui_tr(visualizer_names[visualizer]);break;
@@ -1146,6 +1152,7 @@ static void menu_action(int row){
  message="";
  int count;const int *entries=menu_entries(&count);if(row<0||row>=count)return;
  int action=entries[row];
+ if(action==SHADER_ACTION){shader_mode=(shader_mode+1)%SHADER_COUNT;wall_cached=-1;wall_fade_start=-1;save_wall();menu=0;hidden=1;return;}
  if(action==OPEN_NATURE){menu_parent_row[MENU_NATURE]=row;menu_level=MENU_NATURE;menu_row=0;quick_edit=0;return;}
  if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){quick_edit=!quick_edit;return;}
  if(action==EXIT_APP){exit_pending=1;return;}

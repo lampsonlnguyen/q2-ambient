@@ -56,6 +56,8 @@ check:
 	./build/host/environment
 	cc $(CFLAGS) -fsanitize=address,undefined -Isrc tests/pixel_filter.c -o build/host/pixel_filter
 	./build/host/pixel_filter
+	cc $(CFLAGS) -fsanitize=address,undefined -Isrc tests/pixel_shader.c -o build/host/pixel_shader
+	./build/host/pixel_shader
 	cc $(CFLAGS) -fsanitize=address,undefined -Isrc tests/knob.c -o build/host/knob -lm
 	./build/host/knob
 clean:

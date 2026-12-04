@@ -177,3 +177,7 @@ On the Animation page, select Water (or Auto when it resolves to Water). Select 
 Menu → Advanced → Sound Design → Nature Sounds provides eight independent 0–100 volume controls. Zero disables an effect. Rainfall, Flowing Creek, Waterfall and Wind are continuous; Mild Thunder, Birdsong, Wind Chimes and Bells occur occasionally with randomized gaps. Mix multiple effects with the existing music. The procedural layer needs no downloaded audio, respects master volume, pause and sleep fade, and saves its settings separately from musical presets in the session. Existing sessions start with all nature sounds off.
 
 The sound, animation and tape screens share an iPod-inspired rounded Menu button with theme-aware light/dark shading and native-font centered lettering. Its touch target and Return shortcut are unchanged.
+
+### Pixel Shader
+
+Menu → Advanced → Settings → Pixel Shader cycles Off, Soft Pixel, Retro Pixel and Night Pixel. Selecting a style returns to the artwork. The shader uses edge-aware block sampling and an image-derived palette (24–32 colors), with restrained ordered dithering in Retro and subtle silhouette contrast. It runs on wallpaper decode, not each render frame; the cached frame is reused by animations. Off restores the original source without changing files. The setting persists globally; old PIXELART settings remain ignored. This is a procedural raster effect, not AI-generated pixel art.

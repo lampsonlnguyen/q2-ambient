@@ -401,3 +401,21 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/B.rgba8888"
     assert len(list((d/"wave-areas").glob("*.txt")))==1
 print("Rectangular wave area editor and wallpaper-specific persistence passed")
+
+# The new shader must be opt-in and preserve source artwork.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    (d/"wallpapers").mkdir()
+    p=d/"wallpapers"/"Shader.rgba8888"
+    original=bytes(c for y in range(320) for x in range(375) for c in (x*255//374,y*255//319,(x+y)%256,255))
+    p.write_bytes(original)
+    script=d/"shader.txt";script.write_text("0 shot shader\n")
+    def render_shader(mode):
+        (d/"wallpaper.txt").write_text(f"-1 0 0\nwallpapers/Shader.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER all\nSHADER1 {mode}\n")
+        subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+        assert f"SHADER1 {mode}" in (d/"wallpaper.txt").read_text()
+        return Image.open(d/"frames/shader.ppm").convert("RGB").crop((80,80,295,240)).tobytes()
+    plain=render_shader(0);retro=render_shader(2)
+    assert plain!=retro and render_shader(0)==plain
+    assert p.read_bytes()==original
+print("Pixel shader opt-in, persistence and reversible source rendering passed")

@@ -24,6 +24,7 @@ static atomic_int recycle_active,recycle_requested,recycle_enabled;
 #define BUILTIN_COUNT 12
 static short instruments[BUILTIN_COUNT][BUILTIN_LEN];
 static int external_root=-1;
+static unsigned instrument_recorded;
 static const char *instrument_names[]={"Live","Felt Piano","Singing Bowl","Glass Bell","Choir","Strings","Soft Organ","Mallet","Harp","Warm Drone","Wind Chime","Rain","Ocean"};
 const char *ambient_timbre_name(int value){unsigned n=(unsigned)(value<0?0:value>100?100:value)*13u/101u;return instrument_names[n];}
 static atomic_uint held_notes, pressed_notes;
@@ -141,6 +142,7 @@ static int next_motif(void){unsigned p=motif_pos++&7u;int n=motifs[motif_variant
 /* All twelve sounds are synthesized from original oscillator/noise recipes at startup. */
 static float fm(uint32_t p,uint32_t mod,float depth){int32_t shift=(int32_t)(osc(mod)*depth*341782638.f);return osc(p+(uint32_t)shift);}
 static void build_instruments(void){
+ instrument_recorded=0;
  uint32_t seed=0x12345678u;float filtered=0;
  for(unsigned k=0;k<BUILTIN_COUNT;k++){
   uint32_t p=0,det=0;float peak=0;uint32_t base=(uint32_t)(261.6255653*4294967296.0/FS);
@@ -174,6 +176,17 @@ static void build_instruments(void){
   if(peak>.001f){float gain=.65f/peak;for(unsigned i=0;i<BUILTIN_LEN;i++)instruments[k][i]=(short)(instruments[k][i]*gain);}
  }
 }
+/* Rendered SoundFont notes use exactly the existing two-second C4 grain buffer.
+ * Load before audio starts; failed imports leave the procedural patch intact. */
+int ambient_instrument_load(int index,const char *path){
+ if(index<0||index>=BUILTIN_COUNT||!path)return 0;
+ unsigned n=wav_load_mono(path,external,BUILTIN_LEN);
+ if(n<FS/2u)return 0;
+ memcpy(instruments[index],external,n*sizeof(short));
+ memset(instruments[index]+n,0,(BUILTIN_LEN-n)*sizeof(short));
+ instrument_recorded|=1u<<index;return 1;
+}
+unsigned ambient_instrument_recorded(void){return instrument_recorded;}
 /* Pitch estimate on a short, decimated window. Reject weak or unpitched input. */
 static int estimate_root(const short *s,unsigned n){
  enum { N=1024, L=180 };float x[N],corr[L+1];

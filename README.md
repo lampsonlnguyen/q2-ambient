@@ -197,3 +197,9 @@ All eight nature effects support local 22.05 kHz mono PCM recordings. Rain, cree
 ### Runtime optimization
 
 Nature audio is skipped at block level when all effects are disabled and their fades have settled. With recorded clips, procedural noise/filter generation is skipped unless an active effect actually needs it. Each clip is decoded directly to 22.05 kHz and allocated at its actual length, rather than reserving eight maximum-length buffers. Artwork rows use bulk copies when no transition is active, inactive animations skip their draw pass, and the input loop wakes at pending Centre/Return deadlines. These changes preserve quality settings and do not alter recording format or existing controls. Device CPU and battery measurements are pending.
+
+### Sampled instrument bank (TinySoundFont)
+
+Ambient can load optional host-rendered General MIDI SoundFont patches from `.ambient/instruments/builtin/`. The existing granular synthesis, automatic composition, tuning and effects are unchanged; each optional patch replaces its existing two-second mono C4 buffer. No full SoundFont or synth library is loaded on the Q2. Missing patches retain their original procedural sounds. Rain and Ocean remain procedural instrument textures; separate Nature Sounds have their own recordings.
+
+On a desktop with curl and a C compiler, obtain a GM `.sf2` and its license, then run `make instrument-bank SF2=/path/bank.sf2 SF2_LICENSE=/path/license.txt`. Copy `dist/.ambient/instruments/builtin/` to the installed `.ambient/instruments/` directory, or run `make` to include it in a locally built package. Only redistribute samples if their source license permits it. The pinned MIT TinySoundFont renderer is used at preparation time, not playback time. GM patches approximate the existing instrument names; e.g. acoustic grand is not necessarily felt piano.

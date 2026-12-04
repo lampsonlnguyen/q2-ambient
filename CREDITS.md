@@ -19,3 +19,5 @@ Both CC0 1.0. Converted to short mono PCM clips, filtered, normalized and faded 
 - Thunder — Bidgee, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Thunder.ogg ; https://creativecommons.org/licenses/by/3.0/ .
 - St. Paul’s bell-ringing practice — Tom Ackroyd, CC0 1.0, https://commons.wikimedia.org/wiki/File:St._Paul%E2%80%99s_bell-ringing_practice.oga
 All converted to short mono PCM, high-pass filtered, level adjusted and crossfaded or faded. The audio assets keep their respective licenses, separate from the program's GPL.
+
+Optional offline instrument renderer: TinySoundFont by Bernhard Schelling, based on SFZero by Steve Folta, MIT license, pinned upstream revision a3621a19c6504885cd9583e6e26c35bc954fc8ec. https://github.com/schellingb/TinySoundFont . SoundFont sample licenses are separate and must accompany rendered packs.

@@ -7,6 +7,8 @@ enum { VOLUME, DENSITY, SPACE, WARMTH, POSITION, SPRAY, SIZE, DECAY, SHIMMER, TO
 enum { NATURE_THUNDER,NATURE_RAIN,NATURE_CREEK,NATURE_WATERFALL,NATURE_BIRDS,NATURE_WIND,NATURE_CHIMES,NATURE_BELLS,NATURE_COUNT };
 void ambient_nature(int effect,int volume);
 int ambient_nature_load(int effect,const char *path); /* before audio starts */
+int ambient_instrument_load(int index,const char *path); /* before audio starts */
+unsigned ambient_instrument_recorded(void);
 void ambient_init(unsigned seed);
 void ambient_init_quality(unsigned seed,int quality);
 unsigned ambient_quality_rate(int mode);

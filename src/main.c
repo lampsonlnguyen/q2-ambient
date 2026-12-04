@@ -1319,6 +1319,8 @@ int main(int argc,char **argv){
  gain=plat_start_gain();probe_brightness();load();scan_wallpapers();load_wall();active_quality=quality;ambient_init_quality((unsigned)time(NULL),active_quality);
  static const char *const nature_files[NATURE_COUNT]={"nature/thunder.wav","nature/rain.wav","nature/creek.wav","nature/waterfall.wav","nature/birds.wav","nature/wind.wav","nature/chimes.wav","nature/bells.wav"};
  char nature_path[512];for(int i=0;i<NATURE_COUNT;i++)if(wall_full_path(nature_path,sizeof nature_path,nature_files[i]))ambient_nature_load(i,nature_path);
+ static const char *const instrument_files[]={"felt-piano","singing-bowl","glass-bell","choir","strings","soft-organ","mallet","harp","warm-drone","wind-chime","rain","ocean"};
+ for(unsigned i=0;i<sizeof instrument_files/sizeof *instrument_files;i++){char path[512];int n=snprintf(path,sizeof path,"%s/instruments/builtin/%s.wav",plat_dir(),instrument_files[i]);if(n>0&&(size_t)n<sizeof path)ambient_instrument_load((int)i,path);}
  scan_samples();scan_packs();restore_source();apply();audio_ok=plat_audio_start(ambient_render);hidden=!live_mode&&!tape_view;wall_changed=env_clock_at=plat_ms();
  int home_presented=0,home_wall=-1;long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
  wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0,swipe_x=-1,swipe_y=0,swipe_from_hidden=0,swipe_moved=0;long long settings_save=0,centre_pending=-1;int centre_released=0;

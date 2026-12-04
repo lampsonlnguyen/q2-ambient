@@ -26,6 +26,8 @@ int ambient_record_start(void);
 int ambient_record_status(void);
 const short *ambient_record_data(void);
 void ambient_record_done(void);
+enum { NOTE_ONE_SHOT, NOTE_SUSTAIN, NOTE_LOOP, NOTE_MODE_COUNT };
+void ambient_note_mode(int mode,int crossfade_ms);
 void ambient_note(int note);
 void ambient_note_on(int note);
 void ambient_note_off(int note);

@@ -11,9 +11,11 @@ static inline int ui_code_valid(const char *s){size_t n=strlen(s);if(n<2||n>11)r
 static inline int ui_system_language(const char *config,char code[12]){
  code[0]=0;FILE *f=fopen(config,"r");if(!f)return 0;
  char line[512];int section=0;while(fgets(line,sizeof line,f)){char *p=ui_trim(line);if(*p=='['){section=!strcmp(p,"[Q2POD]");continue;}char *eq=strchr(p,'=');if(!section||!eq)continue;*eq=0;if(strcmp(ui_trim(p),"LANG"))continue;p=ui_trim(eq+1);if(ui_code_valid(p))strcpy(code,p);break;}fclose(f);
- return code[0]!=0;
+ if(!code[0])return 0;
+ char path[512];const char *slash=strrchr(config,'/');int n=slash?snprintf(path,sizeof path,"%.*s/q2-lang-%s.tsv",(int)(slash-config),config,code):snprintf(path,sizeof path,"q2-lang-%s.tsv",code);
+ if(n<0||(size_t)n>=sizeof path||access(path,R_OK)){code[0]=0;return 0;}return 1;
 }
-/* Bounded translation cache; app resources loaded before firmware fallback. */
+/* Bounded, startup-only translation cache. Shared firmware language pack only. */
 #define UI_MAX_ROWS 768
 #define UI_TEXT_MAX 256
 typedef struct {char en[UI_TEXT_MAX],tr[UI_TEXT_MAX];} ui_row;

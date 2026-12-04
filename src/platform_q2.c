@@ -226,30 +226,3 @@ int plat_wallpapers(void){
  }
  return ended&&WIFEXITED(status)&&WEXITSTATUS(status)==0;
 }
-
-/* Use Wallpapers' headless HTTPS helper instead of adding a second TLS
- * implementation. No framebuffer, input socket or audio opened by helper. */
-int plat_update_language(void){
- const char *bin="/mnt/mmc/.wallpapers/q2-wallpapers";
- if(access(bin,X_OK))return 0;
- pid_t parent=getpid(),child=fork();
- if(child<0)return 0;
- if(!child){
-  if(prctl(PR_SET_PDEATHSIG,SIGKILL,0,0,0)<0||getppid()!=parent)_exit(127);
-  execl(bin,bin,"--update-language",(char *)0);_exit(127);
- }
- int status=0;long long start=plat_ms(),term=-1;
- for(;;){
-  pid_t n=waitpid(child,&status,WNOHANG);
-  if(n==child)return WIFEXITED(status)&&WEXITSTATUS(status)==0;
-  if(n<0&&errno!=EINTR)return 0;
-  long long now=plat_ms();
-  if((quit||now-start>48000)&&term<0){kill(child,SIGTERM);term=now;}
-  if(term>=0&&now-term>1000)kill(child,SIGKILL);
-  struct pollfd fd={sock,POLLIN,0};
-  if(poll(&fd,1,50)>0&&(fd.revents&POLLIN)){
-   char msg[128];ssize_t n=recv(sock,msg,sizeof msg-1,MSG_DONTWAIT);
-   if(n>0){msg[n]=0;if(!strncmp(msg,"k d 170",7)&&term<0){kill(child,SIGTERM);term=now;}}
-  }
- }
-}

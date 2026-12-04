@@ -157,5 +157,3 @@ int plat_screen_dim(int on){(void)on;return 1;}
 void plat_close(void) { if (script) fclose(script); else SDL_Quit(); }
 
 int plat_wallpapers(void){return 0;} /* device-only child hosting */
-
-int plat_update_language(void){return 0;}

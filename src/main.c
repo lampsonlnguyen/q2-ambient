@@ -152,9 +152,10 @@ static int set_brightness(int pct){
  return ok;
 }
 static int environment=ENV_OFF, env_density=50, env_speed=50, wall_interval=6, wall_random;
-static int animation_page,wave_editor,wave_selected,wave_drag,wave_ignore_release;
-/* Left, right, top, bottom in screen-relative percentages. */
-static int wave_area[4]={0,100,67,100},wave_draft[4];
+static int animation_page,wave_editor,wave_selected,wave_axis,wave_drag,wave_ignore_release;
+/* Four perimeter vertices, each x/y in screen-relative percentages. */
+static int wave_area[8]={0,67,100,67,100,100,0,100},wave_draft[8];
+static wave_mask wave_cached_mask;
 static const int wall_seconds[]={5,10,15,30,60,120,180,300,600,900,1800,0};
 static const char *wall_intervals[]={"5 SEC","10 SEC","15 SEC","30 SEC","1 MIN","2 MIN","3 MIN","5 MIN","10 MIN","15 MIN","30 MIN","NEVER"};
 static long long wall_changed,env_clock_at;
@@ -224,12 +225,16 @@ static int wave_record_path(char *path,size_t n,const char *key,int temporary){
 static void wave_load(void){
  char key[sizeof wave_key];wave_current_key(key,sizeof key);
  if(!strcmp(key,wave_key))return;
- strcpy(wave_key,key);wave_area[0]=0;wave_area[1]=100;wave_area[2]=67;wave_area[3]=100;
- char path[512],line[sizeof wave_key+2];int a,b,c,d;
+ strcpy(wave_key,key);wave_rectangle(wave_area,0,100,67,100);
+ char path[512],line[sizeof wave_key+2];
  if(!*key||!wave_record_path(path,sizeof path,key,0))return;
  FILE *f=fopen(path,"r");if(!f)return;
  if(fgets(line,sizeof line,f)){line[strcspn(line,"\r\n")]=0;
-  if(!strcmp(line,key)&&fscanf(f,"%d%d%d%d",&a,&b,&c,&d)==4&&a>=0&&b<=100&&b-a>=5&&c>=0&&d<=100&&d-c>=5){wave_area[0]=a;wave_area[1]=b;wave_area[2]=c;wave_area[3]=d;}
+  if(!strcmp(line,key)&&fgets(line,sizeof line,f)){
+   int v[8],a,b,c,d;char extra;
+   if(sscanf(line,"POLY1 %d%d%d%d%d%d%d%d %c",&v[0],&v[1],&v[2],&v[3],&v[4],&v[5],&v[6],&v[7],&extra)==8&&wave_polygon_valid(v))memcpy(wave_area,v,sizeof v);
+   else if(sscanf(line,"%d%d%d%d %c",&a,&b,&c,&d,&extra)==4&&a>=0&&b<=100&&c>=0&&d<=100&&a<=b-5&&c<=d-5)wave_rectangle(wave_area,a,b,c,d);
+  }
  }fclose(f);
 }
 static int wave_save(void){
@@ -237,7 +242,7 @@ static int wave_save(void){
  if(!*wave_key||!wall_full_path(dir,sizeof dir,"wave-areas")||!wave_record_path(path,sizeof path,wave_key,0)||!wave_record_path(tmp,sizeof tmp,wave_key,1))return 0;
  if(mkdir(dir,0755)&&errno!=EEXIST)return 0;
  FILE *f=fopen(tmp,"w");if(!f)return 0;
- int ok=fprintf(f,"%s\n%d %d %d %d\n",wave_key,wave_draft[0],wave_draft[1],wave_draft[2],wave_draft[3])>0;
+ int ok=fprintf(f,"%s\nPOLY1 %d %d %d %d %d %d %d %d\n",wave_key,wave_draft[0],wave_draft[1],wave_draft[2],wave_draft[3],wave_draft[4],wave_draft[5],wave_draft[6],wave_draft[7])>0;
  if(fclose(f))ok=0;
  if(ok&&rename(tmp,path)==0){memcpy(wave_area,wave_draft,sizeof wave_area);return 1;}
  unlink(tmp);return 0;
@@ -639,7 +644,10 @@ static void landscape(long long ms,int top,int h){
   if(!wall_picker){
    if(effect==ENV_WATER)wave_load();
    const int *area=wave_editor?wave_draft:wave_area;
-   env_draw_area(canvas,effect,effect_id,env_clock,top,h,ambient_meter(),env_density,area[0],area[1],area[2],area[3]);
+   if(effect==ENV_WATER){
+    wave_mask_build(&wave_cached_mask,area,top,h);
+    env_draw_mask(canvas,effect,effect_id,env_clock,top,h,ambient_meter(),env_density,&wave_cached_mask);
+   }else env_draw_density(canvas,effect,effect_id,env_clock,top,h,ambient_meter(),env_density);
   }
   int strength=environment!=ENV_OFF&&effect!=ENV_WATER&&!wall_picker?ambient_meter()/1100:0;
   for(int i=0;i<strength&&i<18;i++){
@@ -761,10 +769,30 @@ static int step_page(int p,int delta,int tape){int g=group_of(p),b=bank_of(p);in
 static void navigate_knobs(int n){int total=tape_view?36:42;int index=animation_page?36+selected:(group_of(page)*3+bank_of(page))*4+selected;index=(index+n%total+total)%total;animation_page=index>=36;if(animation_page)selected=index-36;else{page=groups[index/12][(index/4)%3];selected=index%4;}}
 static void animation_adjust(int n){if(!n)return;switch(selected){case 0:environment=wheel_clamp(environment,n,ENV_COUNT-1);break;case 1:env_density=wheel_clamp(env_density,n,100);break;case 2:env_speed=wheel_clamp(env_speed,n,100);break;case 3:wall_interval=wheel_clamp(wall_interval,n,11);break;default:return;}wall_changed=plat_ms();save_wall();}
 static int wave_available(void){return animation_page&&!hidden&&!live_mode&&!tape_view&&WALL_COUNT&&env_effect(environment,wall_effect_id(wall_ids[wallpaper],wall_names[wallpaper]))==ENV_WATER;}
-static void wave_open(void){wave_load();memcpy(wave_draft,wave_area,sizeof wave_area);wave_selected=2;wave_drag=0;wave_editor=1;editing=0;wall_fade_start=-1;}
-static void wave_set(int value){
- int edge=wave_selected;int lo=(edge&1)?wave_draft[edge-1]+5:0,hi=(edge&1)?100:wave_draft[edge+1]-5;
- wave_draft[edge]=value<lo?lo:value>hi?hi:value;
+static void wave_open(void){wave_load();memcpy(wave_draft,wave_area,sizeof wave_area);wave_selected=0;wave_axis=0;wave_drag=0;wave_ignore_release=0;wave_editor=1;editing=0;wall_fade_start=-1;}
+static int wave_percent(int value){return value<0?0:value>100?100:value;}
+static void wave_set(int x,int y){
+ int candidate[8];memcpy(candidate,wave_draft,sizeof candidate);
+ candidate[2*wave_selected]=wave_percent(x);candidate[2*wave_selected+1]=wave_percent(y);
+ if(wave_polygon_valid(candidate))memcpy(wave_draft,candidate,sizeof candidate);
+}
+static int wave_screen(int percent,int extent){
+ int v=percent*extent/100;return v>=extent?extent-1:v;
+}
+/* Put handles a few pixels in from the glass, even when the actual
+ * vertices lie at the four masked screen corners. */
+static int wave_handle_x(int i){
+ int x=wave_screen(wave_draft[2*i],W);
+ return x<22?22:x>W-23?W-23:x;
+}
+static int wave_handle_y(int i){
+ int y=wave_screen(wave_draft[2*i+1],H);
+ if(y<42)return 42;
+ if(y>H-23)return H-23;
+ return y;
+}
+static int wave_touch_percent(int pos,int extent){
+ return wave_percent((pos*100+extent/2)/extent);
 }
 static void wave_close(int commit){if(commit&&!wave_save()){say("Can't save wave area");return;}wave_editor=0;wave_drag=0;wall_changed=plat_ms();}
 static void centre_action(void){if(hidden){hidden=0;editing=0;return;}if(animation_page&&selected>=4){if(selected==4)wall_mode=wall_mode?0:(wall_random?2:1);else{wall_random=!wall_random;if(wall_mode)wall_mode=wall_random?2:1;}wall_changed=plat_ms();save_wall();editing=0;}else editing=!editing;}
@@ -935,18 +963,25 @@ static void animation_switch(int x,int on,int focus,const char *label,pix c){
 }
 static void draw_wave_editor(long long ms,pix c){
  landscape(ms,0,H);
- int x0=wave_draft[0]*W/100,x1=wave_draft[1]*W/100,y0=wave_draft[2]*H/100,y1=wave_draft[3]*H/100;
- if(x1>=W)x1=W-1;
- if(y1>=H)y1=H-1;
- for(int y=y0;y<=y1;y+=8){rect(x0,y,2,5,wave_selected==0?c:0xffe8e9f2);rect(x1-1,y,2,5,wave_selected==1?c:0xffe8e9f2);}
- for(int x=x0;x<=x1;x+=8){rect(x,y0,5,2,wave_selected==2?c:0xffe8e9f2);rect(x,y1-1,5,2,wave_selected==3?c:0xffe8e9f2);}
+ for(int i=0;i<4;i++){
+  int j=(i+1)%4,x=wave_screen(wave_draft[2*i],W),y=wave_screen(wave_draft[2*i+1],H);
+  int dx=wave_screen(wave_draft[2*j],W)-x,dy=wave_screen(wave_draft[2*j+1],H)-y;
+  int steps=abs(dx)>abs(dy)?abs(dx):abs(dy);
+  for(int k=0;k<=steps;k++)if((k/5)%2==0)rect(x+(steps?dx*k/steps:0),y+(steps?dy*k/steps:0),2,2,0xffe8e9f2);
+ }
  tint(0,30,0xff101622,205);
  outlined(8,11,"CANCEL",0xffe8e9f2);outlined_center(W/2,11,"WAVE AREA",c);outlined(W-48,11,"SAVE",c);
- static const char *labels[]={"LEFT","RIGHT","TOP","BOTTOM"};
- char label[40];snprintf(label,sizeof label,"%s %d%%",labels[wave_selected],wave_draft[wave_selected]);
+ char label[64];snprintf(label,sizeof label,"POINT %d  X %d%%  Y %d%%",wave_selected+1,wave_draft[2*wave_selected],wave_draft[2*wave_selected+1]);
  outlined_center(W/2,37,label,c);
- outlined_center(W/2,49,"DRAG EDGE OR TURN WHEEL",0xffe8e9f2);
- outlined_center(W/2,61,"PREV / NEXT: SELECT EDGE",0xffe8e9f2);
+ outlined_center(W/2,49,"DRAG CORNER / PREV NEXT",0xffe8e9f2);
+ outlined_center(W/2,61,wave_axis?"WHEEL: Y  PLAY: SWITCH AXIS":"WHEEL: X  PLAY: SWITCH AXIS",0xffe8e9f2);
+ for(int i=0;i<4;i++){
+  int x=wave_handle_x(i),y=wave_handle_y(i);
+  for(int dy=-10;dy<=10;dy++)for(int dx=-10;dx<=10;dx++){
+   int dist=dx*dx+dy*dy;if(dist<=100)rect(x+dx,y+dy,1,1,dist>=70||i==wave_selected?c:0xff101622);
+  }
+  char number[2]={(char)('1'+i),0};outlined_center(x,y-3,number,i==wave_selected?0xff101622:0xffe8e9f2);
+ }
  toast(ms);plat_show(canvas);
 }
 static void draw(long long ms){
@@ -1297,23 +1332,25 @@ int main(int argc,char **argv){
  else if(e.kind=='s'){draw(now);home_presented=0;}
  else if(wave_editor){
   home_presented=0;next=0;last_input=now;
-  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);wave_set(wave_draft[wave_selected]+n);}
+  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);wave_set(wave_draft[2*wave_selected]+(wave_axis?0:n),wave_draft[2*wave_selected+1]+(wave_axis?n:0));}
   else if(e.kind=='k'){
    if(e.a==218&&e.what=='u'&&wave_ignore_release)wave_ignore_release=0;
    else if(e.what=='d'&&e.a==222){wave_selected=(wave_selected+3)%4;wheel_reset(&wheel);}
    else if(e.what=='d'&&e.a==223){wave_selected=(wave_selected+1)%4;wheel_reset(&wheel);}
+   else if(e.what=='d'&&e.a==171){wave_axis=!wave_axis;wheel_reset(&wheel);}
    else if(e.what=='u'&&e.a==170){wave_close(0);}
    else if(e.what=='u'&&e.a==218){wave_close(1);}
   }else if(e.kind=='t'){
    if(e.what=='d'){
     if(e.b<30){wave_drag=e.a<85?2:e.a>W-85?3:0;}
     else{
-     int dist[]={abs(e.a-wave_draft[0]*W/100),abs(e.a-wave_draft[1]*W/100),abs(e.b-wave_draft[2]*H/100),abs(e.b-wave_draft[3]*H/100)};
-     for(int i=0;i<4;i++)if(dist[i]<dist[wave_selected])wave_selected=i;
-     wave_drag=1;wave_set(wave_selected<2?(e.a+1)*100/W:(e.b+1)*100/H);
+     int best=22*22,nearest=-1;
+     for(int i=0;i<4;i++){int dx=e.a-wave_handle_x(i),dy=e.b-wave_handle_y(i),dist=dx*dx+dy*dy;if(dist<=best){best=dist;nearest=i;}}
+     if(nearest>=0){wave_selected=nearest;wave_drag=1;}
     }
-   }else if(e.what=='m'&&wave_drag==1)wave_set(wave_selected<2?(e.a+1)*100/W:(e.b+1)*100/H);
-   else if(e.what=='u'){int drag=wave_drag;wave_drag=0;if(drag==2&&e.b<30&&e.a<85)wave_close(0);else if(drag==3&&e.b<30&&e.a>W-85)wave_close(1);else if(drag==1)wave_set(wave_selected<2?(e.a+1)*100/W:(e.b+1)*100/H);}
+   }else if(e.what=='m'&&wave_drag==1){wave_set(wave_touch_percent(e.a,W),wave_touch_percent(e.b,H));wave_drag=4;}
+   else if(e.what=='m'&&wave_drag==4)wave_set(wave_touch_percent(e.a,W),wave_touch_percent(e.b,H));
+   else if(e.what=='u'){int drag=wave_drag;wave_drag=0;if(drag==2&&e.b<30&&e.a<85)wave_close(0);else if(drag==3&&e.b<30&&e.a>W-85)wave_close(1);else if(drag==4)wave_set(wave_touch_percent(e.a,W),wave_touch_percent(e.b,H));}
   }
  }
  else {

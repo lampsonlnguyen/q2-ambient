@@ -170,7 +170,7 @@ To close Ambient, choose **Exit** at the bottom of the main menu. Hold Return re
 
 ### Water wave area
 
-On the Animation page, select Water (or Auto when it resolves to Water). Select Type and hold Centre, or tap the hint above the knobs, to open Wave Area. Drag any of the four edges, or use Previous/Next to select an edge and turn the wheel to adjust it. Centre or Save commits the rectangle; Return or Cancel discards edits. Each wallpaper remembers its own rectangle. New wallpapers default to the bottom third across the entire width. Rotation pauses while the editor is open.
+On the Animation page, select Water (or Auto when it resolves to Water). Select Type and hold Centre, or tap the hint above the knobs, to open Wave Area. Drag any of the four numbered corner handles freely in two dimensions. Previous/Next selects a vertex, Play/Pause switches between X and Y, and the wheel fine-tunes the selected axis. Centre or Save commits the polygon; Return or Cancel discards edits. Self-intersecting or collapsed shapes are rejected. Concave polygons are supported. Each wallpaper remembers its own four vertices; existing rectangular settings are migrated automatically when saved. New wallpapers default to the bottom third across the entire width. Rotation pauses while the editor is open.
 
 ### Nature Sounds
 

@@ -373,34 +373,43 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "wallpapers/Exit.rgb565" in (d/"wallpaper.txt").read_text()
 print("Menu Exit saves session and returns on Centre release")
 
-# Water area: drag top and left edges, save, and verify independent image records.
+# Water area: migrate a legacy rectangle, move two corners, save and reopen.
 with tempfile.TemporaryDirectory() as tmp:
     d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
     (d/"wallpapers").mkdir()
     for name in ("A","B"):
         (d/"wallpapers"/(name+".rgba8888")).write_bytes(bytes([19,73,141,255])*120000)
     (d/"wallpaper.txt").write_text("-1 0 6\nwallpapers/A.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER all\n")
+    # FNV-1a key matches the existing rectangle record format.
+    key="path:wallpapers/A.rgba8888"
+    digest=14695981039346656037
+    for byte in key.encode():digest=((digest^byte)*1099511628211)&((1<<64)-1)
+    (d/"wave-areas").mkdir()
+    record=d/"wave-areas"/f"{digest:016x}.txt"
+    record.write_text(key+"\n20 80 30 90\n")
     script=d/"waves.txt"
-    script.write_text("0 t d 180 150\n20 t u 180 150\n100 k d 222\n200 t d 180 211\n220 t u 180 211\n300 t d 180 214\n320 t m 180 96\n340 t u 180 96\n400 t d 0 200\n420 t m 75 200\n440 t u 75 200\n500 t d 340 15\n520 t u 340 15\n600 shot saved\n")
+    script.write_text("0 t d 180 150\n20 t u 180 150\n100 k d 222\n200 t d 180 211\n220 t u 180 211\n300 t d 75 96\n320 t m 94 128\n340 t u 94 128\n400 t d 300 96\n420 t m 281 64\n440 t u 281 64\n500 t d 340 15\n520 t u 340 15\n600 shot saved\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
-    records=list((d/"wave-areas").glob("*.txt"));assert len(records)==1,records
-    assert records[0].read_text().splitlines()==["path:wallpapers/A.rgba8888","20 100 30 100"]
-    script.write_text("0 shot reopened\n100 t d 300 150\n120 t u 70 150\n2400 shot second\n")
+    assert record.read_text().splitlines()==[key,"POLY1 25 40 75 20 80 90 20 90"]
+    script.write_text("0 shot reopened\n100 t d 300 150\n120 t u 70 150\n3400 shot second\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     im=Image.open(d/"frames/reopened.ppm").convert("RGB")
-    # The SDL host masks the physical display's rounded corners to black.
-    # Check the unclipped middle band rather than mistaking glass for waves.
     base=(19,73,141)
-    assert all(im.getpixel((x,y))==base for x in range(75) for y in range(80,240))
-    assert all(im.getpixel((x,y))==base for x in range(75,300) for y in range(80,96))
-    assert any(im.getpixel((x,y))!=base for x in range(75,300) for y in range(96,210))
-    # B has no saved rectangle and must use the default lower-third area.
+    assert all(im.getpixel((x,y))==base for x in range(70) for y in range(80,240))
+    assert all(im.getpixel((x,y))==base for x in range(80,155) for y in range(80,100))
+    assert any(im.getpixel((x,y))!=base for x in range(100,280) for y in range(130,220))
     second=Image.open(d/"frames/second.ppm").convert("RGB")
     assert all(second.getpixel((x,y))==base for x in range(80,295) for y in range(80,214))
     assert any(second.getpixel((x,y))!=base for x in range(80,295) for y in range(215,240))
     assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/B.rgba8888"
-    assert len(list((d/"wave-areas").glob("*.txt")))==1
-print("Rectangular wave area editor and wallpaper-specific persistence passed")
+    assert list((d/"wave-areas").glob("*.txt"))==[record]
+    # Cancel leaves the migrated polygon intact.
+    (d/"wallpaper.txt").write_text("-1 0 6\nwallpapers/A.rgba8888\n50 50 6 0\nVISUALIZER 0\nFILTER all\n")
+    before=record.read_bytes()
+    script.write_text("0 t d 180 150\n20 t u 180 150\n100 k d 222\n200 t d 180 211\n220 t u 180 211\n300 t d 94 128\n320 t m 113 144\n340 t u 113 144\n400 k d 170\n420 k u 170\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    assert record.read_bytes()==before
+print("Polygon wave editor, legacy migration, cancellation and wallpaper-specific persistence passed")
 
 # The new shader must be opt-in and preserve source artwork.
 with tempfile.TemporaryDirectory() as tmp:

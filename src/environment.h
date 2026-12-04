@@ -3,6 +3,7 @@
 #define AMBIENT_ENVIRONMENT_H
 #include "groovebox.h"
 #include <stdint.h>
+#include "wave_polygon.h"
 enum { ENV_OFF, ENV_AUTO, ENV_SNOW, ENV_RAIN, ENV_PETALS, ENV_STARS, ENV_WATER, ENV_DAY_NIGHT, ENV_COUNT };
 static const char *const env_names[]={"Off","Auto","Snow","Rain","Petals","Stars","Water","Day Night"};
 static inline int env_effect(int mode,int id){
@@ -27,7 +28,7 @@ static inline void env_dot(pix *c,int x,int y,int top,int h,pix color,unsigned a
 }
 /* No random-state mutation, heap allocation, I/O or floating point. A full
  * scene effect is bounded to 72 small sprites (except slow color tint). */
-static inline void env_draw_area(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter,int density,int left,int right,int start,int end){
+static inline void env_draw_mask(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter,int density,const wave_mask *mask){
  if(density<=0)return;
  if(density>100)density=100;
  if(top<0||h<16||top>=H||h>H-top)return;
@@ -35,9 +36,8 @@ static inline void env_draw_area(pix *c,int mode,int id,uint32_t ms,int top,int 
  if(mode<=ENV_AUTO||mode>=ENV_COUNT)return;
  int wx=0,ww=W;
  if(mode==ENV_WATER){
-  if(left<0||right>100||right-left<5||start<0||end>100||end-start<5){left=0;right=100;start=67;end=100;}
-  wx=W*left/100;ww=W*right/100-wx;
-  int bottom=top+h*end/100;top+=h*start/100;h=bottom-top;
+  if(!mask||!mask->valid)return;
+  wx=mask->xmin;ww=mask->xmax-wx;top=mask->ymin;h=mask->ymax-top;
   if(h<1||ww<1)return;
  }
  uint32_t t=ms/60u;
@@ -90,11 +90,18 @@ static inline void env_draw_area(pix *c,int mode,int id,uint32_t ms,int top,int 
    for(int k=0;k<length;k++){
     int wave=(k+(int)(t%24u))%24;wave=wave<12?wave:24-wave;
     int yy=y+wave/3;unsigned opacity=(65u+a*6u)*(unsigned)(length-k)/(unsigned)length;
-    env_dot(c,wx+(x+k)%ww,yy,top,h,0xffd5f5f7u,opacity);
-    env_dot(c,wx+(x+k)%ww,yy+1,top,h,0xff73c8d4u,opacity/2);
+    int px=wx+(x+k)%ww;
+    if(wave_mask_has(mask,px,yy))env_dot(c,px,yy,top,h,0xffd5f5f7u,opacity);
+    if(wave_mask_has(mask,px,yy+1))env_dot(c,px,yy+1,top,h,0xff73c8d4u,opacity/2);
    }
   }
  }
+}
+static inline void env_draw_area(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter,int density,int left,int right,int start,int end){
+ if(env_effect(mode,id)!=ENV_WATER){env_draw_mask(c,mode,id,ms,top,h,meter,density,0);return;}
+ if(left<0||right>100||left>right-5||start<0||end>100||start>end-5){left=0;right=100;start=67;end=100;}
+ int p[8];wave_rectangle(p,left,right,start,end);wave_mask mask={0};
+ wave_mask_build(&mask,p,top,h);env_draw_mask(c,mode,id,ms,top,h,meter,density,&mask);
 }
 static inline void env_draw_density(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter,int density){env_draw_area(c,mode,id,ms,top,h,meter,density,0,100,67,100);}
 static inline void env_draw(pix *c,int mode,int id,uint32_t ms,int top,int h,int meter){env_draw_density(c,mode,id,ms,top,h,meter,50);}

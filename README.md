@@ -193,3 +193,7 @@ Download More Wallpapers hosts the installed `.wallpapers/q2-wallpapers` directl
 ### Recorded nature ambience
 
 All eight nature effects support local 22.05 kHz mono PCM recordings. Rain, creek, waterfall and wind use crossfaded loops; thunder, birds, chimes and bells play with independent randomized gaps. Missing recordings fall back to the original procedural effects. No downloads or file reads in the audio callback. Sample storage is bounded to about 4.04 MiB for eight 12-second clips, plus existing engine buffers. See CREDITS.md for source licenses.
+
+### Runtime optimization
+
+Nature audio is skipped at block level when all effects are disabled and their fades have settled. With recorded clips, procedural noise/filter generation is skipped unless an active effect actually needs it. Each clip is decoded directly to 22.05 kHz and allocated at its actual length, rather than reserving eight maximum-length buffers. Artwork rows use bulk copies when no transition is active, inactive animations skip their draw pass, and the input loop wakes at pending Centre/Return deadlines. These changes preserve quality settings and do not alter recording format or existing controls. Device CPU and battery measurements are pending.

@@ -643,14 +643,14 @@ static void landscape(long long ms,int top,int h){
   for(int y=0;y<h;y++) {
    const pix *src=wall_pixels+(portrait?(offset+y*crop/h)*ART_W:(y*H/h)*W);
    pix *dst=canvas+(top+y)*W;const pix *from=wall_fade_from+(y*H/h)*W;
-   if(!portrait){if(fade==256){for(int x=0;x<W;x++)dst[x]=src[x];}else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],src[x],fade);}}
+   if(!portrait){if(fade==256){memcpy(dst,src,W*sizeof *dst);}else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],src[x],fade);}}
    else if(fade==256){for(int x=0;x<W;x++)dst[x]=src[x*ART_W/W];}
    else{for(int x=0;x<W;x++)dst[x]=env_mix(from[x],src[x*ART_W/W],fade);}
   }
   /* Animation stays off in the wallpaper picker. */
   int effect_id=wall_effect_id(wall_ids[wallpaper],wall_names[wallpaper]);
   int effect=env_effect(environment,effect_id);
-  if(!wall_picker){
+  if(!wall_picker&&effect!=ENV_OFF){
    if(effect==ENV_WATER)wave_load();
    const int *area=wave_editor?wave_draft:wave_area;
    if(effect==ENV_WATER){
@@ -1518,6 +1518,8 @@ int main(int argc,char **argv){
   next=now+(wall_fade_start>=0||now<wall_title_until?80:still?500:hidden?(environment==ENV_OFF?(visualizer&&playing&&audio_ok?100:500):80):(environment==ENV_OFF?100:80));
    if(hidden&&volume_until>now&&volume_until<next)next=volume_until;
  }
+ if(centre_pending>=0){long long deadline=centre_pending+((wave_available()&&selected==0&&!centre_released)?650:500);if(deadline<next)next=deadline;}
+ if(back>=0&&back+800<next)next=back+800;
  }
  (void)screen_wake();ambient_play(0);plat_audio_stop();if(ambient_record_status()==3)export_record();save();if(wall_picker){wallpaper=wall_previous;wall_mode=wall_previous_mode;wall_random=wall_previous_random;strcpy(wall_filter,wall_previous_filter);}save_wall();plat_close();return wallpaper_jump_exit?42:0;
 }

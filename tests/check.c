@@ -70,7 +70,9 @@ int main(void){
  memcpy(wh+36,"data",4);wh[40]=4;wh[44]=0;wh[45]=85;wh[46]=170;wh[47]=255;
  fd=open(path,O_WRONLY|O_TRUNC);assert(fd>=0);assert(write(fd,wh,sizeof wh)==sizeof wh);close(fd);
  short resampled[8];assert(wav_load_mono(path,resampled,8)==8);
- assert(resampled[0]==-32768&&resampled[2]==-11008&&resampled[6]==32512&&resampled[7]==32512);unlink(path);
+ assert(resampled[0]==-32768&&resampled[2]==-11008&&resampled[6]==32512&&resampled[7]==32512);
+ short native[4];assert(wav_load_mono_rate(path,native,4,22050)==4);
+ assert(native[0]==-32768&&native[1]==-11008&&native[2]==10752&&native[3]==32512);unlink(path);
  /* 24/32-bit PCM and IEEE float mono at 44100 Hz. */
  for(int k=0;k<3;k++){
   unsigned char ext[52]={0};memcpy(ext,"RIFF",4);unsigned bytes=k==0?3:4;ext[4]=(unsigned char)(36+2*bytes);memcpy(ext+8,"WAVEfmt ",8);ext[16]=16;ext[20]=k==2?3:1;ext[22]=1;ext[24]=0x44;ext[25]=0xac;unsigned br=44100*bytes;ext[28]=br;ext[29]=br>>8;ext[30]=br>>16;ext[32]=bytes;ext[34]=bytes*8;memcpy(ext+36,"data",4);ext[40]=2*bytes;

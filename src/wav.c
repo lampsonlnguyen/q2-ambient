@@ -24,8 +24,8 @@ static int read_frame(FILE *f,unsigned channels,unsigned bits,int format,short *
  int a=decode(b,bits,format);
  *out=(short)(channels==1?a:(a+decode(b+bytes,bits,format))/2);return 1;
 }
-unsigned wav_load_mono(const char *path,short *dest,unsigned cap){
- if(!path||!dest||!cap)return 0;
+unsigned wav_load_mono_rate(const char *path,short *dest,unsigned cap,unsigned output_rate){
+ if(!path||!dest||!cap||output_rate<8000||output_rate>192000)return 0;
  FILE *f=fopen(path,"rb");if(!f)return 0;
  unsigned char b[16];unsigned channels=0,rate=0,bits=0,align=0;
  uint32_t remain=0,data_len=0;long data_pos=-1;int format=0,ok=0;
@@ -53,26 +53,27 @@ unsigned wav_load_mono(const char *path,short *dest,unsigned cap){
  long file_end=ftell(f);if(file_end<data_pos||(uint64_t)(file_end-data_pos)<data_len)goto done;
  uint64_t src_frames=data_len/align;
  if(!src_frames||fseek(f,data_pos,SEEK_SET))goto done;
- uint64_t out_frames=(src_frames*FS+rate-1u)/rate;
+ uint64_t out_frames=(src_frames*output_rate+rate-1u)/rate;
  if(out_frames>cap)out_frames=cap;
  short current=0,next=0;
  if(!read_frame(f,channels,bits,format,&current))goto done;
  if(src_frames>1){if(!read_frame(f,channels,bits,format,&next))goto done;}else next=current;
  uint64_t current_index=0;
  for(uint64_t j=0;j<out_frames;j++){
-  uint64_t num=j*(uint64_t)rate,index=num/FS,rem=num%FS;
+  uint64_t num=j*(uint64_t)rate,index=num/output_rate,rem=num%output_rate;
   if(index>=src_frames)break;
   while(current_index<index){
    current=next;current_index++;
    if(current_index+1<src_frames){if(!read_frame(f,channels,bits,format,&next))goto done;}
    else next=current;
   }
-  float frac=(float)rem/(float)FS;
+  float frac=(float)rem/(float)output_rate;
   dest[j]=(short)(current+(next-current)*frac);
   ok=(int)(j+1);
  }
  done:fclose(f);return (unsigned)ok;
 }
+unsigned wav_load_mono(const char *path,short *dest,unsigned cap){return wav_load_mono_rate(path,dest,cap,FS);}
 int wav_save_stereo(const char *path,const short *data,unsigned frames){
  if(!data||!frames||frames>(UINT32_MAX-36u)/4u)return 0;
  unsigned char h[44]={0};memcpy(h,"RIFF",4);put32(h+4,36u+frames*4u);memcpy(h+8,"WAVEfmt ",8);

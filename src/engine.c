@@ -4,6 +4,7 @@
 #include <stdatomic.h>
 #include <math.h>
 #include <string.h>
+#include <stdlib.h>
 #define TABLE 2048
 #define GRAINS 16
 #define HISTORY (1u<<19)
@@ -89,14 +90,14 @@ static atomic_int nature_volume[NATURE_COUNT];
 int ambient_nature_load(int effect,const char *path){
  int i=effect;
  if(i<0||i>=NATURE_COUNT||!path)return 0;
- nature_clip_len[i]=0;
- /* wav_load_mono returns FS-rate frames, so use the existing staging
-  * buffer before audio starts and decimate to the clip rate. */
- unsigned count=wav_load_mono(path,external,NATURE_CLIP_MAX*2u);
- if(count<FS)return 0;
- unsigned len=count/2u;if(len>NATURE_CLIP_MAX)len=NATURE_CLIP_MAX;
- for(unsigned j=0;j<len;j++)nature_clips[i][j]=external[2*j];
- nature_clip_len[i]=len;return 1;
+ /* Only called before audio starts. Decode straight to 22.05 kHz,
+  * then allocate precisely the populated frames. */
+ unsigned len=wav_load_mono_rate(path,external,NATURE_CLIP_MAX,NATURE_CLIP_RATE);
+ if(len<NATURE_CLIP_RATE)return 0;
+ short *clip=malloc((size_t)len*sizeof *clip);
+ if(!clip)return 0;
+ memcpy(clip,external,(size_t)len*sizeof *clip);
+ free(nature_clips[i]);nature_clips[i]=clip;nature_clip_len[i]=len;return 1;
 }
 void ambient_nature(int effect,int volume){if(effect>=0&&effect<NATURE_COUNT)atomic_store(&nature_volume[effect],volume<0?0:volume>100?100:volume);}
 /* Phase increments are cycles per 2^32 samples. Select a table whose highest
@@ -344,6 +345,7 @@ static void render_dsp(short *out,int frames){
  }
  float p[PARAMS];for(int j=0;j<PARAMS;j++)p[j]=atomic_load(&params[j])/100.f;
  float nature_target[NATURE_COUNT];for(int i=0;i<NATURE_COUNT;i++)nature_target[i]=atomic_load(&nature_volume[i])/100.f;
+ int mix_nature=nature_needed(nature_target);
  float sleep_target=atomic_load(&sleep_gain)/1000.f;
  int on=atomic_load(&playing),hold=atomic_load(&freeze),s=atomic_load(&scene),note=atomic_exchange(&pending,0);
  unsigned requested_style=(unsigned)atomic_load(&params[COMPOSITION])*10u/101u;
@@ -518,8 +520,7 @@ static void render_dsp(short *out,int frames){
   float drive=1.f+smooth[DRIVE]*1.8f;
   l*=drive;r*=drive;
   l=l/(1.f+.25f*l*l);r=r/(1.f+.25f*r*r);
-  float nature_pan=0,natural=nature_step(dsp_rate,nature_target,&nature_pan);
-  l+=natural+nature_pan;r+=natural-nature_pan;
+  if(mix_nature){float nature_pan=0,natural=nature_step(dsp_rate,nature_target,&nature_pan);l+=natural+nature_pan;r+=natural-nature_pan;}
   out[2*f]=pcm(l*gain);
   out[2*f+1]=pcm(r*gain);
  }

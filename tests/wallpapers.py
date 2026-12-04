@@ -388,6 +388,16 @@ with tempfile.TemporaryDirectory() as tmp:
     script.write_text("0 shot reopened\n100 t d 300 150\n120 t u 70 150\n2400 shot second\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     im=Image.open(d/"frames/reopened.ppm").convert("RGB")
-    assert all(im.getpixel((x,y))==(19,73,141) for x in range(75) for y in range(320))
+    # The SDL host masks the physical display's rounded corners to black.
+    # Check the unclipped middle band rather than mistaking glass for waves.
+    base=(19,73,141)
+    assert all(im.getpixel((x,y))==base for x in range(75) for y in range(80,240))
+    assert all(im.getpixel((x,y))==base for x in range(75,300) for y in range(80,96))
+    assert any(im.getpixel((x,y))!=base for x in range(75,300) for y in range(96,210))
+    # B has no saved rectangle and must use the default lower-third area.
+    second=Image.open(d/"frames/second.ppm").convert("RGB")
+    assert all(second.getpixel((x,y))==base for x in range(80,295) for y in range(80,214))
+    assert any(second.getpixel((x,y))!=base for x in range(80,295) for y in range(215,240))
+    assert (d/"wallpaper.txt").read_text().splitlines()[1]=="wallpapers/B.rgba8888"
     assert len(list((d/"wave-areas").glob("*.txt")))==1
 print("Rectangular wave area editor and wallpaper-specific persistence passed")

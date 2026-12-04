@@ -29,7 +29,9 @@ $(DIST)/CREDITS.md: CREDITS.md
 	cp $< $@
 wallpapers:
 	python3 tools/package_wallpapers.py $(DIST)/wallpapers
-dist/ambient.zip: Makefile wallpapers $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
+nature:
+	python3 tools/package_nature.py $(DIST)/nature
+dist/ambient.zip: Makefile wallpapers nature $(DIST)/q2-ambient $(DIST)/q2app $(ICONS) $(DIST)/LICENSE.txt $(DIST)/CREDITS.md
 	rm -rf $(DIST)/lang
 	cd dist && rm -f ambient.zip && zip -qr ambient.zip .ambient
 	python3 tools/check_package.py $@
@@ -62,4 +64,4 @@ check:
 	./build/host/knob
 clean:
 	rm -rf build dist
-.PHONY: all host check clean wallpapers
+.PHONY: all host check clean wallpapers nature

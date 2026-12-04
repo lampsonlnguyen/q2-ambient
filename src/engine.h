@@ -6,6 +6,7 @@ enum { VOLUME, DENSITY, SPACE, WARMTH, POSITION, SPRAY, SIZE, DECAY, SHIMMER, TO
 #define AMBIENT_DEFAULTS {28,45,65,60,35,45,60,75,25,45,45,50,50,30,30,15,0,25,60,45,30,0,0,0,50,50,0,20,50,15,15,0,55,0,50,0,50,0}
 enum { NATURE_THUNDER,NATURE_RAIN,NATURE_CREEK,NATURE_WATERFALL,NATURE_BIRDS,NATURE_WIND,NATURE_CHIMES,NATURE_BELLS,NATURE_COUNT };
 void ambient_nature(int effect,int volume);
+int ambient_nature_load(int effect,const char *path); /* before audio starts */
 void ambient_init(unsigned seed);
 void ambient_init_quality(unsigned seed,int quality);
 unsigned ambient_quality_rate(int mode);

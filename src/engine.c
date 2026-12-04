@@ -85,6 +85,18 @@ static uint32_t rnd(void){rng^=rng<<13;rng^=rng>>17;rng^=rng<<5;return rng;}
 static float osc(uint32_t p){return wave_table[0][p>>21];}
 static atomic_int nature_volume[NATURE_COUNT];
 #include "nature.h"
+#include "wav.h"
+int ambient_nature_load(int effect,const char *path){
+ int i=effect==NATURE_BIRDS?0:effect==NATURE_CHIMES?1:-1;
+ if(i<0||!path)return 0;
+ /* wav_load_mono returns FS-rate frames, so use the existing staging
+  * buffer before audio starts and decimate to the clip rate. */
+ unsigned count=wav_load_mono(path,external,NATURE_CLIP_MAX*2u);
+ if(count<FS)return 0;
+ unsigned len=count/2u;if(len>NATURE_CLIP_MAX)len=NATURE_CLIP_MAX;
+ for(unsigned j=0;j<len;j++)nature_clips[i][j]=external[2*j];
+ nature_clip_len[i]=len;return 1;
+}
 void ambient_nature(int effect,int volume){if(effect>=0&&effect<NATURE_COUNT)atomic_store(&nature_volume[effect],volume<0?0:volume>100?100:volume);}
 /* Phase increments are cycles per 2^32 samples. Select a table whose highest
  * harmonic stays below Nyquist; interpolate adjacent samples to suppress stepping. */

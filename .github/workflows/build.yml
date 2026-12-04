@@ -15,7 +15,7 @@ jobs:
       - name: Install build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang lld make gcc libsdl2-dev zip unzip file squashfs-tools curl xz-utils debian-archive-keyring gpgv python3-pil fonts-dejavu-core fonts-noto-cjk
+          sudo apt-get install -y clang lld make gcc libsdl2-dev zip unzip file squashfs-tools curl xz-utils debian-archive-keyring gpgv python3-pil fonts-dejavu-core fonts-noto-cjk ffmpeg
       - name: Portable tests
         run: |
           make check

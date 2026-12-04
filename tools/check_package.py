@@ -13,7 +13,13 @@ with zipfile.ZipFile(sys.argv[1]) as z:
     generated=generated_assets(assets)
     expected=set(assets) | set(generated) | {BUILTINS, PRESET_WALLPAPERS}
     required |= {prefix+n for n in expected}
+    required |= {'.ambient/nature/birds.wav','.ambient/nature/chimes.wav'}
     assert required <= names, required-names
+    import wave
+    for name in ('birds','chimes'):
+        with wave.open(io.BytesIO(z.read('.ambient/nature/'+name+'.wav')),'rb') as f:
+            assert f.getnchannels()==1 and f.getsampwidth()==2 and f.getframerate()==22050
+            assert 22050<=f.getnframes()<=264600
     assert {n for n in names if n.startswith(prefix) and not n.endswith("/")} == {prefix+n for n in expected}
     assert z.read(prefix+BUILTINS).decode("utf-8")==builtin_index(assets, generated)
     assert z.read(prefix+PRESET_WALLPAPERS).decode("utf-8")==preset_wallpaper_index(assets, generated)

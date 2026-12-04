@@ -137,7 +137,28 @@ void plat_show(const pix *canvas) {
     }
 }
 
+static int panel_blanked, panel_dimmed;
+int plat_screen_power(int on){
+ if(fb<0)return 0;
+ if(ioctl(fb,FBIOBLANK,on?FB_BLANK_UNBLANK:FB_BLANK_POWERDOWN)<0)return 0;
+ panel_blanked=!on;return 1;
+}
+int plat_screen_dim(int on){
+ const char *path="/tmp/q2-ambient.dim";
+ if(!on){
+  if(unlink(path)&&access(path,F_OK)==0)return 0;
+  panel_dimmed=0;return 1;
+ }
+ FILE *caps=fopen("/tmp/q2-addon.caps","r");if(!caps)return 0;
+ char word[64];int supported=0;
+ while(fscanf(caps,"%63s",word)==1)if(!strcmp(word,"dim")){supported=1;break;}
+ fclose(caps);if(!supported)return 0;
+ int fd=open(path,O_WRONLY|O_CREAT|O_CLOEXEC,0600);if(fd<0)return 0;
+ close(fd);panel_dimmed=1;return 1;
+}
 void plat_close(void) {
+    if(panel_blanked)(void)plat_screen_power(1);
+    if(panel_dimmed)(void)plat_screen_dim(0);
     if (mem && var.yoffset != y0) var.yoffset = y0, ioctl(fb, FBIOPAN_DISPLAY, &var);
     if (mem) munmap(mem, mem_len);
     if (fb >= 0) close(fb);

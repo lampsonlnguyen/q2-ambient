@@ -68,10 +68,10 @@ static int hidden=1, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 /* Visible menus map to the existing action IDs, preserving all sound features. */
 enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL, MENU_NATURE };
-enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50, SHADER_ACTION=59 };
+enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50, SHADER_ACTION=59, SCREEN_OFF_ACTION=60 };
 static int menu_level,menu_parent_row[8];
-static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,EXIT_APP};
-static int wallpaper_jump_pending, wallpaper_jump_exit, exit_pending;
+static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,EXIT_APP,SCREEN_OFF_ACTION};
+static int wallpaper_jump_pending, wallpaper_jump_exit, exit_pending,screen_pending;
 static int wallpaper_jump_supported(void){
  const char *path=getenv("AMBIENT_ADDON_CAPS");if(!path||!*path)path="/tmp/q2-addon.caps";
  FILE *f=fopen(path,"r");if(!f)return 0;char line[2048];int ok=0;
@@ -108,26 +108,35 @@ static int visualizer=1;
 static long long volume_until;
 static const char *const visualizer_names[]={"Off","Spectrum","Waveform","Ambient Pulse"};
 static char brightness_path[512];
-static int screen_off, screen_saved_raw=-1;
+static int screen_off, screen_saved_raw=-1,screen_fb_blank,screen_dim;
 static int write_backlight_raw(int raw){
  FILE *f=fopen(brightness_path,"w");if(!f)return 0;
  int ok=fprintf(f,"%d\n",raw)>0;if(fclose(f)!=0)ok=0;return ok;
 }
 static int read_level(const char *path);
 static int screen_blank(void){
-#ifdef HOST
- screen_off=1;return 1;
-#else
- if(brightness<0)return 0;
- int raw=read_level(brightness_path);
- if(raw<=0||!write_backlight_raw(0))return 0;
- screen_saved_raw=raw;screen_off=1;return 1;
+ if(screen_off)return 1;
+ /* Paint black before power-down so wake never flashes stale artwork. */
+ memset(canvas,0,sizeof canvas);plat_show(canvas);
+ screen_saved_raw=-1;screen_fb_blank=plat_screen_power(0);screen_dim=0;
+#ifndef HOST
+ if(!screen_fb_blank&&brightness>=0){
+  int raw=read_level(brightness_path);
+  if(raw>0&&write_backlight_raw(0))screen_saved_raw=raw;
+ }
+ if(!screen_fb_blank&&screen_saved_raw<0)screen_dim=plat_screen_dim(1);
 #endif
+ screen_off=1;
+ return 1;
 }
 static int screen_wake(void){
  if(!screen_off)return 1;
  if(screen_saved_raw>=0&&!write_backlight_raw(screen_saved_raw))return 0;
- screen_saved_raw=-1;screen_off=0;return 1;
+ screen_saved_raw=-1;
+ if(screen_fb_blank&&!plat_screen_power(1))return 0;
+ screen_fb_blank=0;
+ if(screen_dim&&!plat_screen_dim(0))return 0;
+ screen_dim=0;screen_off=0;return 1;
 }
 static int read_level(const char *path){int v=-1;FILE *f=fopen(path,"r");if(f){if(fscanf(f,"%d",&v)!=1)v=-1;fclose(f);}return v;}
 static void probe_brightness(void){
@@ -943,6 +952,7 @@ static page_row_t menu_line(int action,long long ms){
  case OPEN_SOUND:r.label="Sound Design";r.opens=1;break;
  case OPEN_PERFORMANCE:r.label="Performance";r.opens=1;break;
  case OPEN_SETTINGS:r.label="Settings";r.opens=1;break;
+ case SCREEN_OFF_ACTION:r.label="Screen Off";break;
  case EXIT_APP:r.label="Exit";break;
  default:r.label="Download More Wallpapers";r.opens=1;break;
  }
@@ -1190,6 +1200,7 @@ static void menu_action(int row){
  if(action==SHADER_ACTION){shader_mode=(shader_mode+1)%SHADER_COUNT;wall_cached=-1;wall_fade_start=-1;save_wall();menu=0;hidden=1;return;}
  if(action==OPEN_NATURE){menu_parent_row[MENU_NATURE]=row;menu_level=MENU_NATURE;menu_row=0;quick_edit=0;return;}
  if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){quick_edit=!quick_edit;return;}
+ if(action==SCREEN_OFF_ACTION){screen_pending=1;return;}
  if(action==EXIT_APP){exit_pending=1;return;}
  if(action==DOWNLOAD_WALLPAPERS){if(wallpaper_jump_supported()){wallpaper_jump_pending=1;say("Opening Wallpapers");}else say(wallpapers_installed()?"Open Wallpapers from Apps":"Find it in the App Store");return;}
  if(action>=PERSONAL_1&&action<=PERSONAL_4){preset_slot=action-PERSONAL_1;menu_parent_row[MENU_PERSONAL]=row;menu_level=MENU_PERSONAL;menu_row=0;quick_edit=0;return;}
@@ -1317,6 +1328,12 @@ int main(int argc,char **argv){
  if(e.kind=='k'&&e.what=='u'&&e.a==218&&key_note>=0){ambient_note_off(key_note);key_note=-1;}
  if(e.kind=='t'&&e.what=='d'){swipe_x=-1;swipe_moved=0;swipe_from_hidden=0;}
  if(e.kind=='q')done=1;
+ else if(screen_pending){
+  if((e.kind=='k'&&e.a==218&&e.what=='u')||(e.kind=='t'&&e.what=='u')){
+   screen_pending=0;menu=0;editing=0;hidden=1;centre_pending=-1;centre_released=0;swipe_x=-1;wall_fade_start=-1;
+   screen_blank();next=now+250;
+  }else if(e.kind=='k'&&e.a==170&&e.what=='d')screen_pending=0;
+ }
  else if(exit_pending){
   /* Exit on release so the firmware does not receive the remaining key or touch. */
   if((e.kind=='k'&&e.a==218&&e.what=='u')||(e.kind=='t'&&e.what=='u'))done=1;
@@ -1327,7 +1344,12 @@ int main(int argc,char **argv){
   else if(e.kind=='k'&&e.a==170&&e.what=='d'){wallpaper_jump_pending=0;message="";}
  }
  else if(screen_off){
-  if(e.kind=='w'||(e.kind=='k'&&e.what=='d')||(e.kind=='t'&&e.what=='d')){if(screen_wake()){home_presented=0;hidden=1;last_input=now;next=0;wheel_reset(&wheel);centre_pending=-1;centre_released=0;}}
+  if(e.kind=='s'){
+#ifdef HOST
+   memset(canvas,0,sizeof canvas);plat_show(canvas);
+#endif
+  }
+  else if(e.kind=='w'||(e.kind=='k'&&e.what=='d')||(e.kind=='t'&&e.what=='d')){if(screen_wake()){home_presented=0;hidden=1;last_input=now;next=0;wheel_reset(&wheel);centre_pending=-1;centre_released=0;}}
  }
  else if(e.kind=='s'){draw(now);home_presented=0;}
  else if(wave_editor){
@@ -1360,9 +1382,9 @@ int main(int argc,char **argv){
  if(!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&!live_mode&&e.kind=='k'&&e.a==218){
   if(e.what=='u'&&centre_pending>=0)centre_released=1;
   if(e.what=='d'){
-   if(centre_pending>=0&&centre_released&&now-centre_pending<=350){
+   if(centre_pending>=0&&centre_released&&now-centre_pending<=500){
     centre_pending=-1;centre_released=0;editing=0;swipe_x=-1;
-    if(screen_blank()){wall_fade_start=-1;memset(canvas,0,sizeof canvas);plat_show(canvas);next=now+250;}else say("Can't turn off the screen");
+    wall_fade_start=-1;screen_blank();next=now+250;
    }else if(centre_pending<0){centre_pending=now;centre_released=0;}
   }
   if(e.what=='d'||e.what=='u'){last_input=now;wheel_reset(&wheel);e.kind=0;}
@@ -1449,7 +1471,7 @@ int main(int argc,char **argv){
  apply();
  }}
  now=plat_ms();
- if(centre_pending>=0&&now-centre_pending>=350){
+ if(centre_pending>=0&&now-centre_pending>=500){
   if(wave_available()&&selected==0&&!centre_released){if(now-centre_pending>=650){wave_open();wave_ignore_release=1;centre_pending=-1;centre_released=0;last_input=now;next=0;}}
   else{centre_action();centre_pending=-1;centre_released=0;last_input=now;next=0;}
  }

@@ -152,4 +152,6 @@ int plat_audio_start(void (*render)(short *, int)) {
     return 1;
 }
 void plat_audio_stop(void) { if (dev) SDL_CloseAudioDevice(dev), dev = 0; }
+int plat_screen_power(int on){(void)on;return 1;}
+int plat_screen_dim(int on){(void)on;return 1;}
 void plat_close(void) { if (script) fclose(script); else SDL_Quit(); }

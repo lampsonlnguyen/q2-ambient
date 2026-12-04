@@ -181,3 +181,7 @@ The sound, animation and tape screens share an iPod-inspired rounded Menu button
 ### Pixel Shader
 
 Menu → Advanced → Settings → Pixel Shader cycles Off, Soft Pixel, Retro Pixel and Night Pixel. Selecting a style returns to the artwork. The shader uses edge-aware block sampling and an image-derived palette (24–32 colors), with restrained ordered dithering in Retro and subtle silhouette contrast. It runs on wallpaper decode, not each render frame; the cached frame is reused by animations. Off restores the original source without changing files. The setting persists globally; old PIXELART settings remain ignored. This is a procedural raster effect, not AI-generated pixel art.
+
+### Screen Off
+
+Double-press Centre within 500 ms on the artwork or ordinary controls, or choose Screen Off in the main menu. Audio continues. Ambient clears the display and requests FBIOBLANK power-down, matching stock's framebuffer operation. If unavailable, it tries a writable backlight brightness (restored on wake), then firmware dim (when supported) plus a black frame as a fallback, not guaranteed physical power-down. A new key press, wheel movement or touch wakes without invoking its normal action. No root permission is requested. Normal exit restores the display. Hardware validation is required.

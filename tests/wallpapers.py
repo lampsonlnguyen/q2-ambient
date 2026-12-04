@@ -428,3 +428,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert plain!=retro and render_shader(0)==plain
     assert p.read_bytes()==original
 print("Pixel shader opt-in, persistence and reversible source rendering passed")
+
+# Screen-off shortcut and explicit menu command must consume their activation
+# release, keep playback unchanged and wake on a subsequent key.
+with tempfile.TemporaryDirectory() as tmp:
+    d=Path(tmp);shutil.copy2(ROOT/"build/host/q2-ambient",d/"q2-ambient")
+    (d/"wallpapers").mkdir()
+    (d/"wallpapers"/"Screen.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
+    (d/"wallpaper.txt").write_text("-1 0 0\nwallpapers/Screen.rgb565\n50 50 6 0\nVISUALIZER 0\nFILTER all\n")
+    script=d/"screen.txt"
+    script.write_text("0 shot lit\n100 k d 218\n130 k u 218\n420 k d 218\n450 k u 218\n600 shot dark\n800 k d 171\n820 k u 171\n1000 shot awake\n1100 k d 170\n1120 k u 170\n"+"".join(f"{1200+i*100} w -28\n" for i in range(8))+"2200 k d 218\n2220 k u 218\n2400 shot menu_dark\n2600 t d 180 150\n2620 t u 180 150\n2800 shot menu_awake\n")
+    subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
+    def pixel(name):return Image.open(d/f"frames/{name}.ppm").convert("RGB").getpixel((180,150))
+    assert pixel("lit")==pixel("awake")==pixel("menu_awake")== (255,0,0)
+    assert pixel("dark")==pixel("menu_dark")== (0,0,0)
+print("Screen off: double Centre and menu activation, release and wake passed")

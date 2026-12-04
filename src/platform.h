@@ -12,6 +12,8 @@ typedef struct {
 int plat_open(int argc, char **argv);       /* screen + input; 0 on failure */
 int plat_wait(int ms, event_t *e);          /* next event, or 0 after ms */
 void plat_show(const pix *canvas);          /* W x H to the screen */
+int plat_screen_power(int on); /* framebuffer blank/unblank; 1 on success */
+int plat_screen_dim(int on); /* firmware's lowest-lit-level fallback */
 void plat_close(void);
 long long plat_ms(void);                    /* monotonic */
 const char *plat_dir(void);                 /* the binary's folder, for kits and projects */

@@ -185,3 +185,7 @@ Menu → Advanced → Settings → Pixel Shader cycles Off, Soft Pixel, Retro Pi
 ### Screen Off
 
 Double-press Centre within 500 ms on the artwork or ordinary controls, or choose Screen Off in the main menu. Audio continues. Ambient clears the display and requests FBIOBLANK power-down, matching stock's framebuffer operation. If unavailable, it tries a writable backlight brightness (restored on wake), then firmware dim (when supported) plus a black frame as a fallback, not guaranteed physical power-down. A new key press, wheel movement or touch wakes without invoking its normal action. No root permission is requested. Normal exit restores the display. Hardware validation is required.
+
+### Opening Wallpapers from Ambient
+
+Download More Wallpapers hosts the installed `.wallpapers/q2-wallpapers` directly, using the Emu Hub input-relay model. Ambient saves preferences and stops ALSA, waits for the child while forwarding raw firmware input, then rescans artwork and resumes its audio and UI. No firmware patch is required for an installed Wallpapers app. A missing app still requires the native App Store; firmware advertising `wallpaperjump` opens it automatically, otherwise Ambient displays the manual navigation hint. Hold Return to close an unresponsive hosted app; firmware termination of Ambient also ends its child. Physical device validation is required.

@@ -18,6 +18,9 @@
 #include <sys/mman.h>
 #include <sys/socket.h>
 #include <sys/un.h>
+#include <sys/wait.h>
+#include <sys/prctl.h>
+#include <errno.h>
 #include <time.h>
 #include <unistd.h>
 #include "engine.h"
@@ -163,4 +166,63 @@ void plat_close(void) {
     if (mem) munmap(mem, mem_len);
     if (fb >= 0) close(fb);
     if (sock >= 0) close(sock), unlink(INPUT_SOCK);
+}
+
+/* Host the fixed Wallpapers binary just as Emu Hub hosts card games.
+ * Firmware continues addressing Ambient; relay the original datagrams.
+ * Wallpapers does not request audio. No shell or arbitrary app path. */
+int plat_wallpapers(void){
+ const char *bin="/mnt/mmc/.wallpapers/q2-wallpapers";
+ const char *path="/tmp/q2-wallpapers.input.sock";
+ if(access(bin,X_OK))return 0;
+ struct sockaddr_un dst={.sun_family=AF_UNIX,.sun_path="/tmp/q2-wallpapers.input.sock"};
+ pid_t parent=getpid();
+ pid_t child=fork();
+ if(child<0)return 0;
+ if(!child){
+  if(prctl(PR_SET_PDEATHSIG,SIGKILL,0,0,0)<0||getppid()!=parent)_exit(127);
+  execl(bin,bin,(char *)0);_exit(127);
+ }
+ int status=0,ended=0;
+ long long term=-1,back_at=-1;
+ int held[5]={0},keys[]={170,171,218,222,223};
+ while(!ended){
+  pid_t n=waitpid(child,&status,WNOHANG);
+  if(n==child){ended=1;break;}
+  if(n<0&&errno!=EINTR){status=127<<8;break;}
+  long long now=plat_ms();
+  if((quit||(back_at>=0&&now-back_at>=700))&&term<0){kill(child,SIGTERM);term=now;}
+  if(term>=0&&now-term>=1800)kill(child,SIGKILL);
+  struct pollfd fd={sock,POLLIN,0};
+  if(poll(&fd,1,40)>0&&(fd.revents&POLLIN)){
+   char msg[128];ssize_t count=recv(sock,msg,sizeof msg-1,MSG_DONTWAIT);
+   if(count>0){
+    msg[count]=0;char act;int code;
+    if(sscanf(msg,"k %c %d",&act,&code)==2){
+     for(int i=0;i<5;i++)if(code==keys[i])held[i]=act=='d';
+     if(code==170){if(act=='d'&&back_at<0)back_at=now;else if(act=='u')back_at=-1;}
+    }
+    if(term<0)(void)sendto(sock,msg,(size_t)count,MSG_DONTWAIT,(struct sockaddr *)&dst,sizeof dst);
+   }
+  }
+ }
+ unlink(path);
+ /* Consume a release belonging to the child, not Ambient. */
+ long long until=plat_ms()+300;
+ while(!quit&&plat_ms()<until){
+  int any=0;for(int i=0;i<5;i++)any|=held[i];if(!any)break;
+  struct pollfd fd={sock,POLLIN,0};
+  if(poll(&fd,1,20)>0&&(fd.revents&POLLIN)){
+   char msg[128];ssize_t n=recv(sock,msg,sizeof msg-1,MSG_DONTWAIT);
+   if(n>0){msg[n]=0;char a;int k;if(sscanf(msg,"k %c %d",&a,&k)==2&&a=='u')for(int i=0;i<5;i++)if(keys[i]==k)held[i]=0;}
+  }
+ }
+ /* The child may have panned the shared framebuffer. */
+ struct fb_var_screeninfo current;
+ if(ioctl(fb,FBIOGET_VSCREENINFO,&current)==0){
+  var=current;visible=var.yoffset;
+  can_pan=can_pan&&(visible==0||visible==W);
+  back=can_pan?(visible?0:W):visible;
+ }
+ return ended&&WIFEXITED(status)&&WEXITSTATUS(status)==0;
 }

@@ -1202,7 +1202,7 @@ static void menu_action(int row){
  if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){quick_edit=!quick_edit;return;}
  if(action==SCREEN_OFF_ACTION){screen_pending=1;return;}
  if(action==EXIT_APP){exit_pending=1;return;}
- if(action==DOWNLOAD_WALLPAPERS){if(wallpaper_jump_supported()){wallpaper_jump_pending=1;say("Opening Wallpapers");}else say(wallpapers_installed()?"Open Wallpapers from Apps":"Find it in the App Store");return;}
+ if(action==DOWNLOAD_WALLPAPERS){if(wallpapers_installed()||wallpaper_jump_supported()){wallpaper_jump_pending=1;say("Opening Wallpapers");}else say("Find it in the App Store");return;}
  if(action>=PERSONAL_1&&action<=PERSONAL_4){preset_slot=action-PERSONAL_1;menu_parent_row[MENU_PERSONAL]=row;menu_level=MENU_PERSONAL;menu_row=0;quick_edit=0;return;}
  if(action>=OPEN_PRESETS){int next=action-OPEN_PRESETS+MENU_PRESETS;menu_parent_row[next]=row;menu_level=next;menu_row=0;quick_edit=0;return;}
  row=action;
@@ -1342,7 +1342,19 @@ int main(int argc,char **argv){
   else if(e.kind=='k'&&e.a==170&&e.what=='d')exit_pending=0;
  }
  else if(wallpaper_jump_pending){
-  if((e.kind=='k'&&e.a==218&&e.what=='u')||(e.kind=='t'&&e.what=='u')){wallpaper_jump_exit=1;done=1;}
+  if((e.kind=='k'&&e.a==218&&e.what=='u')||(e.kind=='t'&&e.what=='u')){
+   wallpaper_jump_pending=0;
+   if(wallpapers_installed()){
+    save();save_wall();ambient_play(0);plat_audio_stop();audio_ok=0;
+    int ok=plat_wallpapers();
+    scan_wallpapers();wall_fade_start=-1;wall_cached=-1;
+    apply();audio_ok=plat_audio_start(ambient_render);
+    now=plat_ms();wall_changed=env_clock_at=last_input=now;home_presented=0;next=0;
+    wheel_reset(&wheel);centre_pending=-1;centre_released=0;back=-1;
+    say(ok?"Wallpapers refreshed":"Wallpapers closed or failed");
+   }else if(wallpaper_jump_supported()){wallpaper_jump_exit=1;done=1;}
+   else say("Find it in the App Store");
+  }
   else if(e.kind=='k'&&e.a==170&&e.what=='d'){wallpaper_jump_pending=0;message="";}
  }
  else if(screen_off){

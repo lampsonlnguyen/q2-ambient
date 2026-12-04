@@ -62,6 +62,23 @@ int main(int argc,char **argv){
    for(int j=0;j<30;j++)block();
   }
  }
+ /* A latched sample must outlive its original buffer and stop on a second press. */
+ for(int mode=0;mode<3;mode++){
+  ambient_init_quality(123,mode);
+  for(int p=0;p<PARAMS;p++)ambient_param(p,0);
+  ambient_param(VOLUME,100);ambient_param(PITCH,50);ambient_param(TONE,100);
+  short *loop=ambient_sample_buffer();
+  for(unsigned i=0;i<FS/4u;i++)loop[i]=(short)(10000*sin(6.28318530718*440*i/FS));
+  ambient_sample_loaded(FS/4u);ambient_source(1);
+  ambient_note_mode(NOTE_LOOP,80);
+  for(int j=0;j<200;j++)block();
+  ambient_note_on(0);block();ambient_note_off(0);
+  for(int j=0;j<500;j++)block();
+  int heard=0;for(int j=0;j<512;j++)if(abs(out[j])>5)heard=1;assert(heard);
+  ambient_note_on(0);ambient_note_off(0);
+  for(int j=0;j<500;j++)block();
+  for(int j=0;j<512;j++)assert(abs(out[j])<=5);
+ }
  /* Wavetable selector must produce a different signal for sine and saw. */
  static short sine_shape[512],saw_shape[512];
  ambient_init(456);ambient_param(VOLUME,100);ambient_param(DENSITY,0);ambient_param(RATE,0);ambient_param(WAVEFORM,0);ambient_render(sine_shape,256);

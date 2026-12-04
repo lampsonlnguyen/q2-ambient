@@ -38,7 +38,7 @@ dist/ambient.zip: Makefile wallpapers nature $(DIST)/q2-ambient $(DIST)/q2app $(
 host: build/generated/ui_glyphs.h
 	python3 tools/package_wallpapers.py build/host/wallpapers
 	cc $(CFLAGS) -DHOST $$(pkg-config --cflags sdl2) $(SRC) src/platform_sdl.c -o build/host/q2-ambient $$(pkg-config --libs sdl2) -lm -lpthread
-check:
+check: build/generated/ui_glyphs.h
 	mkdir -p build/host
 	cc $(CFLAGS) -fsanitize=address,undefined -g -Isrc src/engine.c src/wav.c tests/check.c -o build/host/check -lm
 	./build/host/check

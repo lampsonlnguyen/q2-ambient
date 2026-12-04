@@ -45,8 +45,11 @@ static void read_look(void){
 }
 static void ui_init(void){
  const char *config=system_config();
- if(!ui_system_language(config,ui_lang))return;
- char path[512];const char *slash=strrchr(config,'/');int n=slash?snprintf(path,sizeof path,"%.*s/q2-lang-%s.tsv",(int)(slash-config),config,ui_lang):snprintf(path,sizeof path,"q2-lang-%s.tsv",ui_lang);
+ ui_labels.count=0;
+ if(!ui_system_language(config,ui_lang)||!strcasecmp(ui_lang,"en"))return;
+ char path[512];int shared=snprintf(path,sizeof path,"%s/q2-resources/ui/%s.tsv",plat_media(),ui_lang);
+ if(shared>0&&(size_t)shared<sizeof path)ui_load(&ui_labels,path,0);
+ const char *slash=strrchr(config,'/');int n=slash?snprintf(path,sizeof path,"%.*s/q2-lang-%s.tsv",(int)(slash-config),config,ui_lang):snprintf(path,sizeof path,"q2-lang-%s.tsv",ui_lang);
  if(n>0&&(size_t)n<sizeof path)ui_load(&ui_labels,path,1);
 }
 static int values[PARAMS]=AMBIENT_DEFAULTS;
@@ -68,7 +71,7 @@ static int hidden=1, auto_mode=1, auto_dj=1, live_mode, tape_view, sleep_index;
 static int touch_note=-1,key_note=-1,dj_chapter,dj_recycle,dj_capture_pending;
 /* Visible menus map to the existing action IDs, preserving all sound features. */
 enum { MENU_ROOT, MENU_PRESETS, MENU_ADVANCED, MENU_SOUND, MENU_PERFORMANCE, MENU_SETTINGS, MENU_PERSONAL, MENU_NATURE };
-enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50, SHADER_ACTION=59, SCREEN_OFF_ACTION=60 };
+enum { OPEN_PRESETS=26, OPEN_ADVANCED, OPEN_SOUND, OPEN_PERFORMANCE, OPEN_SETTINGS, PERSONAL_1=32, PERSONAL_2, PERSONAL_3, PERSONAL_4, DOWNLOAD_WALLPAPERS, EXIT_APP, OPEN_NATURE, NATURE_FIRST=50, SHADER_ACTION=59, SCREEN_OFF_ACTION=60, UPDATE_LANGUAGE=61 };
 static int menu_level,menu_parent_row[8];
 static const int menu_root[]={OPEN_PRESETS,1,2,10,OPEN_ADVANCED,22,DOWNLOAD_WALLPAPERS,EXIT_APP,SCREEN_OFF_ACTION};
 static int wallpaper_jump_pending, wallpaper_jump_exit, exit_pending,screen_pending;
@@ -86,7 +89,7 @@ static const int menu_nature[]={NATURE_FIRST,NATURE_FIRST+1,NATURE_FIRST+2,NATUR
 static const char *const nature_names[]={"Mild Thunder","Rainfall","Flowing Creek","Waterfall","Birdsong","Wind","Wind Chimes","Bells"};
 static int nature_values[NATURE_COUNT];
 static const int menu_performance[]={11,12,13,14};
-static const int menu_settings[]={0,18,21,23,24,SHADER_ACTION};
+static const int menu_settings[]={0,18,21,23,24,SHADER_ACTION,UPDATE_LANGUAGE};
 static int shader_mode;
 static shader_work shader_workspace;
 static const int *menu_entries(int *count){
@@ -921,6 +924,7 @@ static page_row_t menu_line(int action,long long ms){
  if(action>=PERSONAL_1&&action<=PERSONAL_4){int i=action-PERSONAL_1;snprintf(personal[i],sizeof personal[i],"Personal %d",i+1);r.label=personal[i];r.value=ui_tr(personal_exists(i)?"Saved":"Empty");r.opens=1;return r;}
  if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){int i=action-NATURE_FIRST;r.label=ui_tr(nature_names[i]);r.meter=1+nature_values[i];r.editing=quick_edit&&menu_item(menu_row)==action;return r;}
  switch(action){
+ case UPDATE_LANGUAGE:r.label="Update Language";break;
  case SHADER_ACTION:r.label="Pixel Shader";r.value=ui_tr(shader_names[shader_mode]);break;
  case OPEN_NATURE:r.label="Nature Sounds";r.opens=1;break;
  case 0:r.label="Brightness";if(brightness<0)r.value=ui_tr("Unavailable");else{r.meter=1+brightness;r.editing=quick_edit;}break;
@@ -1197,6 +1201,12 @@ static void menu_action(int row){
  message="";
  int count;const int *entries=menu_entries(&count);if(row<0||row>=count)return;
  int action=entries[row];
+ if(action==UPDATE_LANGUAGE){
+  if(!wallpapers_installed()){say("Find it in the App Store");return;}
+  say("Updating language…");draw(plat_ms());
+  if(plat_update_language()){ui_init();say("Language updated");}else say("Language update failed");
+  return;
+ }
  if(action==SHADER_ACTION){shader_mode=(shader_mode+1)%SHADER_COUNT;wall_cached=-1;wall_fade_start=-1;save_wall();menu=0;hidden=1;return;}
  if(action==OPEN_NATURE){menu_parent_row[MENU_NATURE]=row;menu_level=MENU_NATURE;menu_row=0;quick_edit=0;return;}
  if(action>=NATURE_FIRST&&action<NATURE_FIRST+NATURE_COUNT){quick_edit=!quick_edit;return;}
@@ -1347,7 +1357,7 @@ int main(int argc,char **argv){
    if(wallpapers_installed()){
     save();save_wall();ambient_play(0);plat_audio_stop();audio_ok=0;
     int ok=plat_wallpapers();
-    scan_wallpapers();wall_fade_start=-1;wall_cached=-1;
+    scan_wallpapers();ui_init();wall_fade_start=-1;wall_cached=-1;
     apply();audio_ok=plat_audio_start(ambient_render);
     now=plat_ms();wall_changed=env_clock_at=last_input=now;home_presented=0;next=0;
     wheel_reset(&wheel);centre_pending=-1;centre_released=0;back=-1;

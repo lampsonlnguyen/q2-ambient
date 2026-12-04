@@ -189,3 +189,7 @@ Double-press Centre within 500 ms on the artwork or ordinary controls, or choose
 ### Opening Wallpapers from Ambient
 
 Download More Wallpapers hosts the installed `.wallpapers/q2-wallpapers` directly, using the Emu Hub input-relay model. Ambient saves preferences and stops ALSA, waits for the child while forwarding raw firmware input, then rescans artwork and resumes its audio and UI. No firmware patch is required for an installed Wallpapers app. A missing app still requires the native App Store; firmware advertising `wallpaperjump` opens it automatically, otherwise Ambient displays the manual navigation hint. Hold Return to close an unresponsive hosted app; firmware termination of Ambient also ends its child. Physical device validation is required.
+
+### Shared UI language resources
+
+Advanced → Settings → Update Language downloads the selected firmware language through the installed Wallpapers app's headless helper, with HTTPS and SHA-256 validation. Both apps share `/mnt/mmc/q2-resources/ui/<language>.tsv`; local app labels override matching stock labels, and English remains a fallback. Ambient reloads the cache after returning from Wallpapers. The current downloader requires a compatible updated Wallpapers installation. The reading app and its font packs are independent.

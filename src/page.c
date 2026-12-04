@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 #include "page.h"
+#include "ui_glyphs.h"
 #include <fcntl.h>
 #include <math.h>
 #include <sys/mman.h>
@@ -121,10 +122,21 @@ static const glyph_t *glyph(int face,unsigned cp,int px){
  if(g->w>0&&g->h>0&&(g->bits=malloc((size_t)g->w*(size_t)g->h)))stbtt_MakeGlyphBitmap(f,g->bits,g->w,g->h,g->w,scale,scale,index);
  return g;
 }
+static int page_bitmap(unsigned cp){
+ int lo=0,hi=(int)(sizeof ui_glyphs/sizeof ui_glyphs[0]);
+ while(lo<hi){int mid=(lo+hi)/2;if(ui_glyphs[mid].cp<cp)lo=mid+1;else hi=mid;}
+ return lo<(int)(sizeof ui_glyphs/sizeof ui_glyphs[0])&&ui_glyphs[lo].cp==cp?lo:-1;
+}
+static float page_advance(int face,unsigned cp,int px){
+ if(!stbtt_FindGlyphIndex(&faces[face],(int)cp)){
+  int i=page_bitmap(cp);if(i>=0)return (float)ui_glyphs[i].width*px/12.f;
+ }
+ return glyph(face,cp,px)->advance;
+}
 static float measure(int face,const char *s,int px,int track){
  float w=0;
  if(!have[face])return 0; /* no font to read: the page without its words */
- while(*s)w+=glyph(face,next(&s),px)->advance+(float)track;
+ while(*s)w+=page_advance(face,next(&s),px)+(float)track;
  return w>0?w-(float)track:0;
 }
 static void set_text(pix *c,const look_t *l,int x,int y,int w,const char *s,int px,int bold,int align,unsigned rgb,int track){
@@ -144,7 +156,19 @@ static void set_text(pix *c,const look_t *l,int x,int y,int w,const char *s,int 
  int base=y+(box-px)/2+(int)((float)up*stbtt_ScaleForPixelHeight(&faces[face],(float)px)+.5f);
  float pen=(float)x+(align==PAGE_CENTER?((float)w-width)/2:align==PAGE_RIGHT?(float)w-width:0);
  while(*s){
-  const glyph_t *g=glyph(face,next(&s),px);
+  unsigned cp=next(&s);
+  if(!stbtt_FindGlyphIndex(&faces[face],(int)cp)){
+   int i=page_bitmap(cp);
+   if(i>=0){
+    int width=(ui_glyphs[i].width*px+11)/12;
+    for(int yy=0;yy<px;yy++)for(int xx=0;xx<width;xx++){
+     int sx=xx*12/px,sy=yy*12/px;
+     if(sx<ui_glyphs[i].width&&(ui_glyphs[i].bits[sy]&(1u<<sx)))dot(c,(int)floorf(pen+.5f)+xx,y+yy,rgb,255);
+    }
+    pen+=page_advance(face,cp,px)+(float)track;continue;
+   }
+  }
+  const glyph_t *g=glyph(face,cp,px);
   if(g->bits)for(int j=0;j<g->h;j++)for(int i=0;i<g->w;i++)dot(c,(int)floorf(pen+.5f)+g->x+i,base+g->y+j,rgb,g->bits[j*g->w+i]);
   pen+=g->advance+(float)track;
  }

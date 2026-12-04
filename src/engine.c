@@ -30,6 +30,7 @@ const char *ambient_timbre_name(int value){unsigned n=(unsigned)(value<0?0:value
 static atomic_uint held_notes, pressed_notes;
 static float held_env[4];
 static uint32_t held_phase[4];
+static struct {unsigned pos,frac,step; int source; float env;} direct_notes[4];
 static unsigned perf_wait,perf_index;
 static atomic_int rec_state; /* 0 rolling, 1 snapshot requested, 3 frozen snapshot */
 static atomic_int source_enabled;
@@ -216,7 +217,7 @@ void ambient_init_quality(unsigned seed,int quality){
  shimmer_window=(unsigned)(1024*rate_scale);shimmer_window&=~1u;
  external_len=rec_frames=rec_pos=0;rec_ordered=0;
  recycled_len[0]=recycled_len[1]=0;atomic_store(&recycle_active,-1);atomic_store(&recycle_requested,-1);atomic_store(&recycle_enabled,0);external_root=-1;atomic_store(&rec_state,0);atomic_store(&source_enabled,0);
- atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);memset(held_env,0,sizeof held_env);memset(held_phase,0,sizeof held_phase);perf_wait=perf_index=0;
+ atomic_store(&held_notes,0);atomic_store(&pressed_notes,0);memset(held_env,0,sizeof held_env);memset(held_phase,0,sizeof held_phase);perf_wait=perf_index=0;memset(direct_notes,0,sizeof direct_notes);
  hist_write=hist_count=wow=flutter=0;memset(history,0,sizeof history);sleep_level=1;atomic_store(&sleep_gain,1000);atomic_store(&meter,0);
  noise_rng=(seed^0x9e3779b9u)|1u;shimmer_pos=shimmer_phase=diff_pos=0;
  shimmer_feedback=shimmer_low=0;memset(shimmer_buf,0,sizeof shimmer_buf);memset(diff_buf,0,sizeof diff_buf);
@@ -367,7 +368,22 @@ static void render_dsp(short *out,int frames){
  unsigned key=(unsigned)atomic_load(&params[KEY]),scale=(unsigned)atomic_load(&params[SCALE]),octave=(unsigned)atomic_load(&params[OCTAVE]);
  if((key!=tune_key||scale!=tune_scale||octave!=tune_octave)&&transition>=TRANSITION){tune_key=key;tune_scale=scale;tune_octave=octave;change_chord(current_scene,chord);}
  unsigned held=atomic_load(&held_notes),pressed=atomic_exchange(&pressed_notes,0),style=(unsigned)atomic_load(&params[STYLE])*6u/101u;
- for(int i=0;i<4;i++)if(on&&(pressed&(1u<<i))){if(style!=2)bell(i);if(style==0||style==5)grain(i);perf_wait=0;}
+ int direct=atomic_load(&params[TIMBRE])*13/101;
+ if(!direct&&external_len>=2&&atomic_load(&source_enabled))direct=-1;
+ for(int i=0;i<4;i++){
+  if(direct_notes[i].source!=direct||!on)direct_notes[i].env=0;
+  if(on&&(pressed&(1u<<i))){
+   if(direct){
+    int root=direct<0?external_root:direct<=10?60:-1;
+    float ratio=root<0?1.f:powf(2.f,(chord_note(current_scene,chord,i,1)-root)/12.f);
+    ratio*=powf(2.f,2.f*p[PITCH]-1.f);
+    if(ratio<.125f)ratio=.125f;
+    if(ratio>4.f)ratio=4.f;
+    direct_notes[i].pos=direct_notes[i].frac=0;direct_notes[i].step=(unsigned)(ratio*time_scale*65536.f);
+    direct_notes[i].source=direct;direct_notes[i].env=1.f;
+   }else{if(style!=2)bell(i);if(style==0||style==5)grain(i);perf_wait=0;}
+  }
+ }
  uint32_t perf_pitch[4]={0};for(int i=0;i<4;i++)if((held&(1u<<i))||held_env[i]>.000001f)perf_pitch[i]=chord_step(current_scene,chord,i,1);
  /* RT60 mapping, recalculated once per callback rather than per sample. */
  float rt=1.5f+58.5f*smooth[DECAY]*smooth[DECAY];
@@ -408,7 +424,7 @@ static void render_dsp(short *out,int frames){
    a+=x*(1-bells[i].pan);b+=x*bells[i].pan;
   }
   /* Six playable styles: soft repeats, sustain, swell, arp, rolled chord, grain stream. */
-  if(on&&held){if(perf_wait)perf_wait--;else{
+  if(on&&held&&!direct){if(perf_wait)perf_wait--;else{
     unsigned n=perf_index++%4u;for(unsigned j=0;j<4&&!(held&(1u<<n));j++)n=(n+1)%4u;
     if(style==0){bell((int)n);grain((int)n);perf_wait=dsp_rate;}
     else if(style==3){bell((int)((n+perf_index)%4));perf_wait=dsp_rate/3u;}
@@ -416,11 +432,25 @@ static void render_dsp(short *out,int frames){
     else if(style==5){grain((int)n);perf_wait=dsp_rate/12u;}else perf_wait=dsp_rate/4u;
   }}else perf_wait=0;
   for(int i=0;i<4;i++){
-   float target=(on&&(held&(1u<<i))&&(style==1||style==2))?.085f:0;
+   float target=(on&&!direct&&(held&(1u<<i))&&(style==1||style==2))?.085f:0;
    /* Independent attack and release: swell rises slowly, release avoids abrupt note cuts. */
    float coeff=target>held_env[i]?(style==2?.000035f:.00035f):.000075f;
    held_env[i]+=(target-held_env[i])*(coeff*time_scale);
    if(held_env[i]>.000001f){held_phase[i]+=perf_pitch[i];float v=(osc(held_phase[i])+(perf_pitch[i]<1073741824u?.12f*osc(held_phase[i]*2u):0))*held_env[i];a+=v*.65f;b+=v*.65f;}
+  }
+  for(int i=0;i<4;i++)if(direct_notes[i].env>.0001f){
+   unsigned len=direct_notes[i].source<0?external_len:BUILTIN_LEN;
+   const short *src=direct_notes[i].source<0?external:instruments[direct_notes[i].source-1];
+   unsigned pos=direct_notes[i].pos;
+   if(len<2||pos>=len-1){direct_notes[i].env=0;continue;}
+   float frac=direct_notes[i].frac/65536.f;
+   float attack=pos<128?pos/128.f:1.f;
+   float tail=len-pos<256?(len-pos)/256.f:1.f;
+   float x=(src[pos]*(1-frac)+src[pos+1]*frac)/32768.f*.20f*direct_notes[i].env*attack*tail;
+   a+=x;b+=x;
+   unsigned advance=direct_notes[i].frac+direct_notes[i].step;
+   direct_notes[i].pos+=advance>>16;direct_notes[i].frac=advance&65535u;
+   if(!(held&(1u<<i)))direct_notes[i].env*=1.f-.00015f*time_scale;
   }
   /* Capture dry pad/bell mix before grains and effects: no recursive feedback. */
   if(on&&!hold){

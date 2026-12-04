@@ -350,7 +350,9 @@ static void render_dsp(short *out,int frames){
   /* Smooth control values every eighth sample; expensive control work stays off the hot path. */
   if((f&7)==0)for(int j=0;j<PARAMS;j++)smooth[j]+=(p[j]-smooth[j])*(.003993f*time_scale);
   wave_select=smooth[WAVEFORM]*3.f;
-  level+=((float)on-level)*(.0001f*time_scale);
+  /* Pause fades to silence within about one second, including nature sounds. */
+  level+=((float)on-level)*((on?.0001f:.00025f)*time_scale);
+  if(!on&&level<.00003f)level=0;
   if(on&&!hold&&++tick>=chord_length&&transition>=TRANSITION){if(composition_request==9&&++piece_chords>=16){composition=1+(composition+rnd()%7)%8;piece_chords=motif_pos=0;}change_chord(current_scene,(chord+1)%(composition?8:4));}
   if(on&&!hold&&bell_wait>0&&--bell_wait==0){if(composition){unsigned step=motif_pos++%8;unsigned k=composition-1;if(smooth[RATE]>.001f&&((composition!=4&&composition!=8)||step%3==0))bell(phrases[k][step]);bell_wait=(unsigned)(dsp_rate*(note_tenths[k]*.1f)*(1.5f-smooth[RATE])*(.85f+(rnd()%301)/1000.f));}else{if(smooth[RATE]>.001f)bell(next_motif());bell_wait=(unsigned)(dsp_rate*(.6f+8.f*(1-smooth[RATE]))*(.7f+(rnd()%601)/1000.f));}}
   for(int j=0;j<3;j++)mood[j]+=(((unsigned)j==current_scene?1.f:0.f)-mood[j])*(.00002f*time_scale);

@@ -724,7 +724,32 @@ static void wall_title_overlay(long long ms,pix c){
   int i=(top+y)*W+left+x;canvas[i]=env_mix(old[y][x],canvas[i],(unsigned)(alpha*256/500));
  }
 }
-static void menu_button(pix c){rect(262,12,63,34,0xff101622);rect(262,12,63,1,c);rect(262,45,63,1,c);rect(262,12,1,34,c);rect(324,12,1,34,c);for(int i=0;i<3;i++)rect(269,22+i*4,10,2,c);outlined(285,26,"MENU",c);}
+/* iPod-inspired inset pill: an understated edge, subtle face shading and
+ * centered native-font lettering. Keep the original generous touch target. */
+static void menu_button(pix c){
+ enum { X=262,Y=14,BW=63,BH=30,R=15 };
+ pix base=0xff000000u|look.page,ink=0xff000000u|look.ink;
+ pix edge=blend(base,ink,look_classic(&look)?88:65);
+ pix top=blend(base,ink,look_classic(&look)?43:23);
+ pix bottom=blend(base,ink,look_classic(&look)?9:15);
+ /* Four subpixel samples smooth the curved edge without a float or buffer. */
+ for(int y=0;y<BH;y++)for(int x=0;x<BW;x++){
+  int outer=0,inner=0;
+  for(int sy=1;sy<=3;sy+=2)for(int sx=1;sx<=3;sx+=2){
+   int px=x*4+sx,py=y*4+sy;
+   int dx=px<R*4?R*4-px:px>(BW-R)*4?px-(BW-R)*4:0,dy=py-R*4;
+   int d=dx*dx+dy*dy;
+   outer+=d<=R*R*16;inner+=d<=(R-1)*(R-1)*16;
+  }
+  if(!outer)continue;
+  pix face=blend(top,bottom,y*256/(BH-1));
+  pix *p=&canvas[(Y+y)*W+X+x];
+  *p=blend(*p,edge,outer*64);
+  if(inner)*p=blend(*p,face,inner*64);
+ }
+ /* MENU alone evokes the clickwheel's printed key; no hamburger icon. */
+ page_text(canvas,&look,X+5,Y+BH/2-7,BW-10,ui_tr("Menu"),15,1,PAGE_CENTER,look.ink);
+}
 static void edit_marker(int x,int y,pix c){rect(x-25,y-25,51,2,c);rect(x-25,y+24,51,2,c);rect(x-25,y-25,2,51,c);rect(x+24,y-25,2,51,c);}
 static void tint(int y0,int y1,pix color,int alpha){
  for(int y=y0;y<y1;y++)for(int x=0;x<W;x++)canvas[y*W+x]=blend(canvas[y*W+x],color,alpha);

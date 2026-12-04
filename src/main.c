@@ -8,6 +8,7 @@
 #include "page.h"
 #include "wav.h"
 #include "wall_png.h"
+#include "knob.h"
 #include "ui_language.h"
 #include "ui_glyphs.h"
 #include <sys/stat.h>
@@ -680,17 +681,8 @@ static void landscape(long long ms,int top,int h){
 }
 /* Pixel instrument dial: dark face, radial ticks and a clear pointer. */
 static void dial(int x,int y,int value,int active,pix c){
- for(int dy=-16;dy<=16;dy++)for(int dx=-16;dx<=16;dx++){
-  int d=dx*dx+dy*dy;if(d<=256)rect(x+dx,y+dy,1,1,d>=196?0xff39425a:0xff182136);
- }
- for(int i=0;i<=10;i++){
-  float a=2.35619449f+i*.4712389f;
-  int dx=(int)(cosf(a)*22),dy=(int)(sinf(a)*22);
-  rect(x+dx-1,y+dy-1,2,2,i*10<=value?c:0xff596174);
- }
- float a=2.35619449f+value*.04712389f;
- for(int j=4;j<=13;j++)rect(x+(int)(cosf(a)*j),y+(int)(sinf(a)*j),2,2,c);
- if(active)rect(x-17,y+39,34,1,c);
+ (void)c;
+ knob_draw(canvas,W,H,x,y,value,active,0);
 }
 static void outlined(int x,int y,const char *s,pix c){
  text(x-1,y, s,1,0xff0c1020);text(x+1,y,s,1,0xff0c1020);
@@ -750,7 +742,7 @@ static void menu_button(pix c){
  /* MENU alone evokes the clickwheel's printed key; no hamburger icon. */
  page_text(canvas,&look,X+5,Y+BH/2-7,BW-10,ui_tr("Menu"),15,1,PAGE_CENTER,look.ink);
 }
-static void edit_marker(int x,int y,pix c){rect(x-25,y-25,51,2,c);rect(x-25,y+24,51,2,c);rect(x-25,y-25,2,51,c);rect(x+24,y-25,2,51,c);}
+static void edit_marker(int x,int y,pix c){(void)c;knob_focus(canvas,W,H,x,y);}
 static void tint(int y0,int y1,pix color,int alpha){
  for(int y=y0;y<y1;y++)for(int x=0;x<W;x++)canvas[y*W+x]=blend(canvas[y*W+x],color,alpha);
 }

@@ -45,6 +45,23 @@ int main(int argc,char **argv){
   int heard=0;for(int k=0;k<800;k++){block();for(int j=0;j<512;j++)if(abs(out[j])>5)heard=1;}assert(heard);
   ambient_play(0);for(int k=0;k<200;k++)block();for(int j=0;j<512;j++)assert(abs(out[j])<=1);
  }
+ /* Instrument pads must produce distinct signals with the backing layers muted. */
+ static short piano_pad[512];
+ for(int mode=0;mode<3;mode++){
+  for(int instrument=1;instrument<=12;instrument++){
+   ambient_init_quality(123,mode);
+   ambient_param(VOLUME,100);ambient_param(PAD_GAIN,0);ambient_param(GRAIN_GAIN,0);ambient_param(BELL_GAIN,0);
+   ambient_param(DENSITY,0);ambient_param(RATE,0);ambient_param(TIMBRE,(instrument*101+12)/13);
+   for(int j=0;j<200;j++)block();
+   ambient_note_on(0);int heard=0;
+   for(int j=0;j<30;j++){block();for(int k=0;k<512;k++)if(abs(out[k])>5)heard=1;}
+   assert(heard);
+   if(instrument==1)memcpy(piano_pad,out,sizeof piano_pad);
+   if(instrument==2)assert(memcmp(piano_pad,out,sizeof piano_pad)!=0);
+   ambient_note_off(0);
+   for(int j=0;j<30;j++)block();
+  }
+ }
  /* Wavetable selector must produce a different signal for sine and saw. */
  static short sine_shape[512],saw_shape[512];
  ambient_init(456);ambient_param(VOLUME,100);ambient_param(DENSITY,0);ambient_param(RATE,0);ambient_param(WAVEFORM,0);ambient_render(sine_shape,256);

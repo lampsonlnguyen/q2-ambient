@@ -532,7 +532,9 @@ static char sample_paths[SAMPLE_SLOTS][512];
 static int sample_count, sample_index;
 #define PACK_SLOTS 16
 static char pack_names[PACK_SLOTS][32];
+enum { BUILTIN_ROWS=13 };
 static int pack_count, pack_index=-1, pack_open, pack_row;
+static int timbre_value(int row){return (row*101+12)/13;}
 static const char *message="";
 static long long message_until;
 static void say(const char *s){message=s;message_until=plat_ms()+2000;}
@@ -1013,9 +1015,10 @@ static void draw(long long ms){
   toast(ms);plat_show(canvas);return;
  }
  if(pack_open){
-  page_row_t rows[PACK_SLOTS]={0};for(int i=0;i<pack_count;i++)rows[i].label=pack_names[i];
-  page_list(canvas,&look,ui_tr("Instrument Packs"),0,rows,pack_count,pack_row);
-  if(!pack_count)page_note(canvas,&look,ui_tr("No instrument packs"));
+  page_row_t rows[BUILTIN_ROWS+PACK_SLOTS]={0};
+  for(int i=0;i<BUILTIN_ROWS;i++)rows[i].label=ambient_timbre_name(timbre_value(i));
+  for(int i=0;i<pack_count;i++)rows[BUILTIN_ROWS+i].label=pack_names[i];
+  page_list(canvas,&look,ui_tr("Instrument Packs"),0,rows,BUILTIN_ROWS+pack_count,pack_row);
   toast(ms);plat_show(canvas);return;
  }
  if(factory_open){
@@ -1231,7 +1234,7 @@ static void menu_action(int row){
  case 20:help_page=0;help_open=1;break;
  case 21:say(share_io(1)?"Sound exported":"Can't export");break;
  case 22:say(share_io(0)?"Sound imported":"Check shared/import.txt");break;
- case 23:pack_row=pack_index>=0?pack_index:0;pack_open=1;break;
+ case 23:pack_row=values[TIMBRE]*13/101; if(!pack_row&&sample_on&&pack_index>=0)pack_row=BUILTIN_ROWS+pack_index;pack_open=1;break;
  }
 }
 static void export_record(void){
@@ -1436,11 +1439,21 @@ int main(int argc,char **argv){
   if(accept||cancel){if(cancel){wallpaper=wall_previous;wall_mode=wall_previous_mode;wall_random=wall_previous_random;strcpy(wall_filter,wall_previous_filter);wall_cached=-1;}else save_wall();wall_picker=0;wheel_reset(&wheel);}
  }
  else if(pack_open){
-  int accept=0;
-  if(e.kind=='w'&&pack_count){int prev=pack_row;pack_row=wheel_clamp(pack_row,wheel_steps(&wheel,e.a,now),pack_count-1);if(prev!=pack_row)plat_wheel_click();}
-  else if(e.kind=='k'&&e.what=='d'){if(e.a==170)pack_open=0;else if(e.a==218)accept=1;else if(pack_count&&e.a==222)pack_row=wheel_clamp(pack_row,-1,pack_count-1);else if(pack_count&&e.a==223)pack_row=wheel_clamp(pack_row,1,pack_count-1);}
-  else if(e.kind=='t'&&e.what=='d'){int row=page_hit(&look,0,pack_row,pack_count,e.b);if(row>=0){pack_row=row;accept=1;}}
-  if(accept&&pack_count){if(load_pack(pack_row,1)){say(audio_ok?"Instrument loaded":"Can't start audio");pack_open=0;}else say("Can't load the instrument");}
+  int accept=0,count=BUILTIN_ROWS+pack_count;
+  if(e.kind=='w'&&count){int prev=pack_row;pack_row=wheel_clamp(pack_row,wheel_steps(&wheel,e.a,now),count-1);if(prev!=pack_row)plat_wheel_click();}
+  else if(e.kind=='k'&&e.what=='d'){if(e.a==170)pack_open=0;else if(e.a==218)accept=1;else if(pack_count&&e.a==222)pack_row=wheel_clamp(pack_row,-1,count-1);else if(pack_count&&e.a==223)pack_row=wheel_clamp(pack_row,1,count-1);}
+  else if(e.kind=='t'&&e.what=='d'){int row=page_hit(&look,0,pack_row,count,e.b);if(row>=0){pack_row=row;accept=1;}}
+  if(accept){
+    int ok=1;
+    if(pack_row<BUILTIN_ROWS){values[TIMBRE]=timbre_value(pack_row);sample_on=0;ambient_source(0);}
+    else ok=load_pack(pack_row-BUILTIN_ROWS,1);
+    if(ok){
+     playing=1;frozen=0;auto_mode=0;auto_dj=0;live_mode=1;tape_view=0;animation_page=0;hidden=0;editing=0;selected=0;
+     ambient_notes_off();touch_note=key_note=-1;pack_open=0;menu=0;
+     if(!audio_ok)audio_ok=plat_audio_start(ambient_render);
+     say(audio_ok?"Instrument loaded":"Can't start audio");
+    }else say("Can't load the instrument");
+   }
  }
  else if(factory_open){
  if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now),previous=factory_row;factory_row=wheel_clamp(factory_row,n,FACTORY_COUNT-1);if(previous!=factory_row)plat_wheel_click();}

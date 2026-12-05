@@ -16,7 +16,7 @@ Both CC0 1.0. Converted to short mono PCM clips, filtered, normalized and faded 
 - Hemlock stream — Dirtslayer, public domain, https://commons.wikimedia.org/wiki/File:Hemlock_stream.ogg
 - Water fall — Benzband, CC BY-SA 3.0, https://commons.wikimedia.org/wiki/File:Water_fall.ogg ; adapted waterfall.wav is distributed under https://creativecommons.org/licenses/by-sa/3.0/ .
 - Howling wind — Tvabutzku1234, CC0 1.0, https://commons.wikimedia.org/wiki/File:Howling_wind.ogg
-- Thunder — Bidgee, CC BY 3.0, https://commons.wikimedia.org/wiki/File:Thunder.ogg ; https://creativecommons.org/licenses/by/3.0/ .
+- Thunder Claps — Jonathan Hunt (Interactii), CC BY-SA 4.0, https://commons.wikimedia.org/wiki/File:Thunder_Claps.ogg ; adapted thunder.wav (excerpt, filtering, mono conversion, fades and gain) distributed under https://creativecommons.org/licenses/by-sa/4.0/ .
 - St. Paul’s bell-ringing practice — Tom Ackroyd, CC0 1.0, https://commons.wikimedia.org/wiki/File:St._Paul%E2%80%99s_bell-ringing_practice.oga
 All converted to short mono PCM, high-pass filtered, level adjusted and crossfaded or faded. The audio assets keep their respective licenses, separate from the program's GPL.
 

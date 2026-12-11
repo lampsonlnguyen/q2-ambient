@@ -43,7 +43,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.1.0-beta.1')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.1.0-beta.2')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -57,7 +57,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.1.0-beta.1' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.1.0-beta.2' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq ambient.zip; then
@@ -83,4 +83,4 @@ jobs:
           fi
           flags=()
           case "$RELEASE_TAG" in *-*) flags+=(--prerelease);; esac
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "Instrument playground: 12 built-in instruments, external WAV packs, One Shot, Sustain and Infinite Loop, adjustable crossfade and persistent settings. Physical Q2 validation pending."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "Fix immediate Centre button response on artwork and ordinary controls; preserve double-press screen off and Wave Area hold. Add input regression coverage. Physical Q2 validation pending."

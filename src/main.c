@@ -1333,7 +1333,7 @@ int main(int argc,char **argv){
  for(unsigned i=0;i<sizeof instrument_files/sizeof *instrument_files;i++){char path[512];int n=snprintf(path,sizeof path,"%s/instruments/builtin/%s.wav",plat_dir(),instrument_files[i]);if(n>0&&(size_t)n<sizeof path)ambient_instrument_load((int)i,path);}
  scan_samples();scan_packs();restore_source();apply();audio_ok=plat_audio_start(ambient_render);hidden=!live_mode&&!tape_view;wall_changed=env_clock_at=plat_ms();
  int home_presented=0,home_wall=-1;long long next=0,back=-1,last_input=plat_ms(),next_scene=last_input+180000,next_evolve=last_input+30000,next_chapter=last_input+180000,next_save=last_input+15000;
- wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0,swipe_x=-1,swipe_y=0,swipe_from_hidden=0,swipe_moved=0;long long settings_save=0,centre_pending=-1;int centre_released=0;
+ wheel_t wheel;wheel_init(&wheel,plat_wheel_pct());int done=0,swipe_x=-1,swipe_y=0,swipe_from_hidden=0,swipe_moved=0;long long settings_save=0,centre_pending=-1;int centre_released=0,centre_applied=0;
  while(!done){
  event_t e;long long now=plat_ms();
  if(plat_wait(next>now?(int)(next-now):0,&e)){
@@ -1377,7 +1377,7 @@ int main(int argc,char **argv){
   }
   else if(e.kind=='w'||(e.kind=='k'&&e.what=='d')||(e.kind=='t'&&e.what=='d')){if(screen_wake()){home_presented=0;hidden=1;last_input=now;next=0;wheel_reset(&wheel);centre_pending=-1;centre_released=0;}}
  }
- else if(e.kind=='s'){if(centre_pending>=0&&centre_released&&now-centre_pending>=500){centre_action();centre_pending=-1;centre_released=0;last_input=now;}draw(now);home_presented=0;}
+ else if(e.kind=='s'){if(centre_pending>=0&&centre_released&&now-centre_pending>=500){if(!centre_applied)centre_action();centre_pending=-1;centre_released=0;last_input=now;}draw(now);home_presented=0;}
  else if(wave_editor){
   home_presented=0;next=0;last_input=now;
   if(e.kind=='w'){int n=wheel_steps(&wheel,e.a,now);wave_set(wave_draft[2*wave_selected]+(wave_axis?0:n),wave_draft[2*wave_selected+1]+(wave_axis?n:0));}
@@ -1403,19 +1403,38 @@ int main(int argc,char **argv){
  }
  else {
  home_presented=0;next=0;
- /* Defer a single Centre action only on the ordinary playback view. Menu
-  * confirmation and live note attacks remain immediate. */
+ /* Reveal controls or toggle knob editing on the first press. Keep the
+  * double-press window without postponing ordinary Centre feedback.
+  * Defer animation switches (a double press must not change a setting)
+  * and distinguish a short Wave Area Type press from its long hold. */
  if(!menu&&!wall_picker&&!pack_open&&!factory_open&&!help_open&&!live_mode&&e.kind=='k'&&e.a==218){
-  if(e.what=='u'&&centre_pending>=0)centre_released=1;
+  if(e.what=='u'&&centre_pending>=0){
+   centre_released=1;
+   if(!centre_applied&&!(animation_page&&selected>=4&&!hidden)){
+    centre_action();centre_applied=1;
+   }
+  }
   if(e.what=='d'){
    if(centre_pending>=0&&centre_released&&now-centre_pending<=500){
     centre_pending=-1;centre_released=0;editing=0;swipe_x=-1;
     wall_fade_start=-1;screen_blank();next=now+250;
-   }else if(centre_pending<0){centre_pending=now;centre_released=0;}
+   }else{
+    if(centre_pending>=0&&now-centre_pending>500&&centre_released){
+     if(!centre_applied)centre_action();
+     centre_pending=-1;
+    }
+    if(centre_pending<0){
+     centre_pending=now;centre_released=0;centre_applied=0;
+     if(hidden||(!(animation_page&&selected>=4)&&!(wave_available()&&selected==0))){
+      centre_action();centre_applied=1;
+     }
+    }
+   }
   }
-  if(e.what=='d'||e.what=='u'){last_input=now;wheel_reset(&wheel);e.kind=0;}
+  if(e.what=='d'||e.what=='u'){last_input=now;settings_save=now+1500;wheel_reset(&wheel);e.kind=0;}
  }else if(centre_pending>=0&&(e.kind=='w'||(e.kind=='k'&&e.what=='d')||(e.kind=='t'&&e.what=='d'))){
-  centre_action();centre_pending=-1;centre_released=0;
+  if(!centre_applied)centre_action();
+  centre_pending=-1;centre_released=0;
  }
  if(e.kind=='w'||(e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')){last_input=now;settings_save=now+1500;}
  if(e.kind!='w'&&((e.kind=='t'&&e.what=='d')||(e.kind=='k'&&e.what=='d')))wheel_reset(&wheel);
@@ -1509,8 +1528,8 @@ int main(int argc,char **argv){
  }}
  now=plat_ms();
  if(centre_pending>=0&&now-centre_pending>=500){
-  if(wave_available()&&selected==0&&!centre_released){if(now-centre_pending>=650){wave_open();wave_ignore_release=1;centre_pending=-1;centre_released=0;last_input=now;next=0;}}
-  else{centre_action();centre_pending=-1;centre_released=0;last_input=now;next=0;}
+  if(!centre_applied&&wave_available()&&selected==0&&!centre_released){if(now-centre_pending>=650){wave_open();wave_ignore_release=1;centre_pending=-1;centre_released=0;last_input=now;next=0;}}
+  else{if(!centre_applied){centre_action();last_input=now;next=0;}centre_pending=-1;centre_released=0;}
  }
  if(back>=0&&now-back>=800)done=1;
  if(sleep_end){long long left=sleep_end-now;
@@ -1541,7 +1560,7 @@ int main(int argc,char **argv){
   next=now+(wall_fade_start>=0||now<wall_title_until?80:still?500:hidden?(environment==ENV_OFF?(visualizer&&playing&&audio_ok?100:500):80):(environment==ENV_OFF?100:80));
    if(hidden&&volume_until>now&&volume_until<next)next=volume_until;
  }
- if(centre_pending>=0){long long deadline=centre_pending+((wave_available()&&selected==0&&!centre_released)?650:500);if(deadline<next)next=deadline;}
+ if(centre_pending>=0){long long deadline=centre_pending+((!centre_applied&&wave_available()&&selected==0&&!centre_released)?650:500);if(deadline<next)next=deadline;}
  if(back>=0&&back+800<next)next=back+800;
  }
  (void)screen_wake();ambient_play(0);plat_audio_stop();if(ambient_record_status()==3)export_record();save();if(wall_picker){wallpaper=wall_previous;wall_mode=wall_previous_mode;wall_random=wall_previous_random;strcpy(wall_filter,wall_previous_filter);}save_wall();plat_close();return wallpaper_jump_exit?42:0;

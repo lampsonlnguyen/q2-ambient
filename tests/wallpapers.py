@@ -329,7 +329,7 @@ with tempfile.TemporaryDirectory() as tmp:
     w=d/"wallpapers";w.mkdir()
     (w/"A.rgb565").write_bytes(struct.pack("<H",0xf800)*120000)
     script=d/"tap.txt"
-    script.write_text("0 shot home\n100 t d 180 150\n120 t u 184 152\n200 shot tap\n300 k d 170\n320 k u 170\n400 shot hidden\n500 t d 180 100\n520 t m 180 160\n540 t u 180 100\n600 shot drag\n700 k d 218\n720 k u 218\n1200 shot centre\n")
+    script.write_text("0 shot home\n100 t d 180 150\n120 t u 184 152\n200 shot tap\n300 k d 170\n320 k u 170\n400 shot hidden\n500 t d 180 100\n520 t m 180 160\n540 t u 180 100\n600 shot drag\n700 k d 218\n710 shot centre_down\n720 k u 218\n740 shot centre\n1250 shot centre_settled\n1300 k d 218\n1310 shot editing\n1320 k u 218\n1850 shot editing_settled\n1900 k d 218\n1910 shot finished\n1920 k u 218\n")
     subprocess.run([str(d/"q2-ambient"),"--script",str(script),str(d/"frames")],check=True)
     def frame(name):
         return Image.open(d/f"frames/{name}.ppm").convert("RGB")
@@ -339,8 +339,14 @@ with tempfile.TemporaryDirectory() as tmp:
     assert frame("hidden").getpixel(point)==frame("home").getpixel(point)
     assert frame("drag").getpixel(point)==frame("home").getpixel(point)
     assert frame("tap").getpixel(point)!=frame("home").getpixel(point)
-    assert frame("tap").getpixel(point)==frame("centre").getpixel(point)
-print("Artwork tap reveals controls; drag stays hidden; Centre parity passed")
+    assert frame("tap").getpixel(point)==frame("centre_down").getpixel(point)==frame("centre").getpixel(point)
+    # The edit hint must change immediately, survive the double-press timeout,
+    # and return to its original appearance on the next single press.
+    def hint(name):return frame(name).crop((40,206,335,222)).tobytes()
+    assert hint("centre")==hint("centre_settled")==hint("finished")
+    assert hint("editing")!=hint("centre")
+    assert hint("editing")==hint("editing_settled")
+print("Artwork tap, immediate Centre reveal and edit, timeout and drag passed")
 
 # Animation switches retain the existing rotation settings.
 with tempfile.TemporaryDirectory() as tmp:

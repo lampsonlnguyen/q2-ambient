@@ -2,6 +2,19 @@
 
 An independent ambient instrument for the Shanling Q2 running [Q2 Pod](https://github.com/DiamondBond/q2-pod). Based on music engine from Groovebox. 
 
+<!-- q2-readme-screenshots -->
+## Screenshots
+
+Actual 375 × 320 app UI captured from the host renderer replay (2026-12-11).
+
+<p align="center">
+  <img src="docs/screenshots/controls.png" width="240" alt="Instrument controls">
+  <img src="docs/screenshots/ambient.png" width="240" alt="Ambient display">
+  <img src="docs/screenshots/live-pad.png" width="240" alt="Live pads">
+</p>
+
+<!-- /q2-readme-screenshots -->
+
 ## Installation
 
 Install Ambient through Q2 Pod's App Store when available, or extract the entire `ambient.zip` at the SD card root. Open Library → Apps → Ambient. Back up personal files before updating. Q2 Pod 1.9.6 or newer is the intended baseline. Releases are experimental until verified on physical hardware.

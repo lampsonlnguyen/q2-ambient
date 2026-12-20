@@ -4,6 +4,7 @@
  * What the device and the host window both provide. */
 #ifndef PLATFORM_H
 #define PLATFORM_H
+#include <stddef.h>
 #include "groovebox.h"
 typedef struct {
     char kind, what; /* 'k' d|u, 'w', 't' d|m|u, or 0 for none; 'q' = quit asked (TERM) */
@@ -18,6 +19,7 @@ void plat_close(void);
 int plat_wallpapers(void); /* run installed Wallpapers, relay input, wait for exit */
 long long plat_ms(void);                    /* monotonic */
 const char *plat_dir(void);                 /* the binary's folder, for kits and projects */
+int wallpapers_program(char *out, size_t cap); /* main.c: Wallpapers' program, root or .q2/apps */
 const char *plat_media(void);               /* the card's root: Load browses it, exports land in it */
 int plat_audio_start(void (*render)(short *stereo, int frames)); /* argv-chosen output; 0 on failure */
 void plat_audio_stop(void);

@@ -79,7 +79,19 @@ static int wallpaper_jump_supported(void){
  FILE *f=fopen(path,"r");if(!f)return 0;char line[2048];int ok=0;
  if(fgets(line,sizeof line,f)){char *p=strtok(line," \t\r\n");while(p){if(!strcmp(p,"wallpaperjump")){ok=1;break;}p=strtok(NULL," \t\r\n");}}fclose(f);return ok;
 }
-static int wallpapers_installed(void){char path[512];int n=snprintf(path,sizeof path,"%s/.wallpapers/q2-wallpapers",plat_media());return n>0&&(size_t)n<sizeof path&&access(path,X_OK)==0;}
+/* Wallpapers' program, where Q2 Pod keeps it: .q2/apps/wallpapers when it is there and its q2app
+ * says relocatable=1 (Q2 Pod 2.x), else .wallpapers at the card's root. 0 if it doesn't fit. */
+int wallpapers_program(char *out,size_t cap){
+ char manifest[512],text[512]="";int n=snprintf(out,cap,"%s/.q2/apps/wallpapers/q2-wallpapers",plat_media());
+ if(n>0&&(size_t)n<cap&&access(out,X_OK)==0){
+  snprintf(manifest,sizeof manifest,"%s/.q2/apps/wallpapers/q2app",plat_media());
+  FILE *f=fopen(manifest,"r");size_t got=f?fread(text,1,510,f):0;if(f)fclose(f);text[got]=0;
+  for(char *line=strtok(text,"\n");line;line=strtok(NULL,"\n"))if(!strcmp(line,"relocatable=1")||!strcmp(line,"relocatable=1\r"))return 1;
+ }
+ n=snprintf(out,cap,"%s/.wallpapers/q2-wallpapers",plat_media());
+ return n>0&&(size_t)n<cap;
+}
+static int wallpapers_installed(void){char path[512];return wallpapers_program(path,sizeof path)&&access(path,X_OK)==0;}
 static const int menu_presets[]={20,PERSONAL_1,PERSONAL_2,PERSONAL_3,PERSONAL_4};
 static const int menu_personal[]={6,5};
 static const int menu_advanced[]={3,OPEN_SOUND,OPEN_PERFORMANCE,9,OPEN_SETTINGS};

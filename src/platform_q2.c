@@ -66,6 +66,8 @@ int plat_open(int argc, char **argv) {
     snprintf(dir, sizeof dir, "%s", argc > 0 ? argv[0] : "");
     char *slash = strrchr(dir, '/');
     if (slash) *slash = 0;
+    else if (getenv("Q2_APP_DIR") && *getenv("Q2_APP_DIR"))   /* Q2 Pod 2.x: .ambient or .q2/apps/ambient */
+        snprintf(dir, sizeof dir, "%s", getenv("Q2_APP_DIR"));
     else strcpy(dir, ".");
 
     fb = open("/dev/fb0", O_RDWR | O_CLOEXEC);
@@ -172,15 +174,17 @@ void plat_close(void) {
  * Firmware continues addressing Ambient; relay the original datagrams.
  * Wallpapers does not request audio. No shell or arbitrary app path. */
 int plat_wallpapers(void){
- const char *bin="/mnt/mmc/.wallpapers/q2-wallpapers";
+ char bin[512],app_dir[512];
  const char *path="/tmp/q2-wallpapers.input.sock";
- if(access(bin,X_OK))return 0;
+ if(!wallpapers_program(bin,sizeof bin)||access(bin,X_OK))return 0;
+ snprintf(app_dir,sizeof app_dir,"%s",bin);*strrchr(app_dir,'/')=0;
  struct sockaddr_un dst={.sun_family=AF_UNIX,.sun_path="/tmp/q2-wallpapers.input.sock"};
  pid_t parent=getpid();
  pid_t child=fork();
  if(child<0)return 0;
  if(!child){
   if(prctl(PR_SET_PDEATHSIG,SIGKILL,0,0,0)<0||getppid()!=parent)_exit(127);
+  setenv("Q2_APP_DIR",app_dir,1);   /* its own folder, not Ambient's */
   execl(bin,bin,(char *)0);_exit(127);
  }
  int status=0,ended=0;

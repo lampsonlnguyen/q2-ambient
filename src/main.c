@@ -9,6 +9,7 @@
 #include "page.h"
 #include "wav.h"
 #include "wall_png.h"
+#include "save_file.h"
 #include "knob.h"
 #include "ui_language.h"
 #include "ui_glyphs.h"
@@ -266,7 +267,7 @@ static int wave_save(void){
  if(mkdir(dir,0755)&&errno!=EEXIST)return 0;
  FILE *f=fopen(tmp,"w");if(!f)return 0;
  int ok=fprintf(f,"%s\nPOLY1 %d %d %d %d %d %d %d %d\n",wave_key,wave_draft[0],wave_draft[1],wave_draft[2],wave_draft[3],wave_draft[4],wave_draft[5],wave_draft[6],wave_draft[7])>0;
- if(fclose(f))ok=0;
+ ok=save_file_close(f,ok);
  if(ok&&rename(tmp,path)==0){memcpy(wave_area,wave_draft,sizeof wave_area);return 1;}
  unlink(tmp);return 0;
 }
@@ -444,7 +445,7 @@ static void save_wall(void){
  FILE *f=fopen(t,"w");if(!f)return;
  int ok=fprintf(f,"%d %d %d\n%s\n%d %d %d %d\n",wall_ids[wallpaper],wall_mode,environment,WALL_COUNT?wall_paths[wallpaper]:"",env_density,env_speed,wall_interval,wall_random)>0;
  if(ok)ok=fprintf(f,"VISUALIZER %d\nFILTER %s\nSHADER1 %d\n",visualizer,wall_filter,shader_mode)>0;
- if(fclose(f))ok=0;
+ ok=save_file_close(f,ok);
  if(ok){if(rename(t,p))unlink(t);}else unlink(t);
 }
 static void load_wall(void){
@@ -1149,7 +1150,7 @@ static int preset_io(int write){
  FILE *fp=fopen(tmp,"w");if(!fp)return 0;
  int ok=fprintf(fp,"%d %d %d %d %d %d\n",scene,values[0],values[1],values[2],values[3],sample_on)>0;
  if(ok)ok=write_extra(fp);
- if(fclose(fp)!=0)ok=0;
+ ok=save_file_close(fp,ok);
  if(ok&&rename(tmp,path)==0)return 1;
  unlink(tmp);return 0;
  }
@@ -1317,14 +1318,21 @@ static void restore_source(void){
 static void save(void){
  char p[512],tmp[512];
  if(!wall_full_path(p,sizeof p,"state.txt")||!wall_full_path(tmp,sizeof tmp,"state.tmp"))return;
- FILE *f=fopen(tmp,"w");if(!f)return;
+ /* Runs every 15 seconds: only a change is written, as each write waits for the card. */
+ static char *saved;static size_t saved_size;
+ char *text=NULL;size_t size=0;
+ FILE *f=open_memstream(&text,&size);if(!f)return;
  int ok=fprintf(f,"%d %d %d %d %d\n",scene,values[0],values[1],values[2],values[3])>0;
  if(ok)ok=write_extra(f);
  if(ok)ok=write_session(f);
  if(ok){ok=fprintf(f,"NATURE1")>0;for(int i=0;i<NATURE_COUNT&&ok;i++)ok=fprintf(f," %d",nature_values[i])>0;if(ok)ok=fputc('\n',f)!=EOF;}
  if(ok)ok=fprintf(f,"NOTEMODE1 %d %d\n",instrument_mode,instrument_fade)>0;
  if(fclose(f))ok=0;
- if(ok){if(rename(tmp,p))unlink(tmp);}else unlink(tmp);
+ if(!ok||(saved&&size==saved_size&&!memcmp(text,saved,size))){free(text);return;}
+ f=fopen(tmp,"w");if(!f){free(text);return;}
+ ok=save_file_close(f,fwrite(text,1,size,f)==size);
+ if(ok&&rename(tmp,p)==0){free(saved);saved=text;saved_size=size;return;}
+ unlink(tmp);free(text);
 }
 static void load(void){
  char p[512];if(!wall_full_path(p,sizeof p,"state.txt"))return;

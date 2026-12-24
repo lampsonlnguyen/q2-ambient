@@ -43,7 +43,7 @@ jobs:
           path: dist/ambient.zip
           if-no-files-found: error
   release:
-    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.1.1')
+    if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'Release v1.1.2')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -57,7 +57,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.1.1' }}
+          RELEASE_TAG: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.1.2' }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             if gh release view "$RELEASE_TAG" --json assets --jq '.assets[].name' | grep -Fxq ambient.zip; then
@@ -83,4 +83,4 @@ jobs:
           fi
           flags=()
           case "$RELEASE_TAG" in *-*) flags+=(--prerelease);; esac
-          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "Fix immediate Centre button response on artwork and ordinary controls; preserve double-press screen off and Wave Area hold. Add input regression coverage. Physical Q2 validation pending."
+          gh release create "$RELEASE_TAG" dist/ambient.zip --target "$GITHUB_SHA" "${flags[@]}" --title "$RELEASE_TAG" --notes "Safer saves: settings, presets and wave areas are written out to the card before they replace the old file, so a power cut should no longer leave an empty one. The session is saved only when something changed, not every 15 seconds. Physical Q2 validation pending."
